@@ -86,7 +86,7 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBox x:Name="InputTextBox" Grid.Row="0" MinHeight="60" MaxHeight="140" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" PreviewKeyDown="InputTextBox_PreviewKeyDown" Tag="输入消息... (Enter 发送，Shift + Enter 换行)"/>
+                    <TextBox x:Name="InputTextBox" Grid.Row="0" MinHeight="60" MaxHeight="140" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextPrimary}" FontSize="14" PreviewKeyDown="InputTextBox_PreviewKeyDown" Tag="输入消息... (Enter 发送，Shift + Enter 换行)"/>
 
                     <Grid Grid.Row="1" Margin="0,8,0,0">
                         <TextBlock x:Name="TokenUsageText" Text="Prompt: 0 | Completion: 0 | Total: 0" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center"/>

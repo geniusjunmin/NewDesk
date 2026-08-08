@@ -36,7 +36,7 @@
 
             <!-- Output Text Area -->
             <ScrollViewer x:Name="ResultScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12">
-                <TextBox x:Name="ResultTextBox" FontSize="14" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" IsReadOnly="True" Text="请点击上方按钮处理剪贴板文本..."/>
+                <TextBox x:Name="ResultTextBox" FontSize="14" TextWrapping="Wrap" AcceptsReturn="True" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextPrimary}" IsReadOnly="True" Text="请点击上方按钮处理剪贴板文本..."/>
             </ScrollViewer>
 
             <!-- Footer -->

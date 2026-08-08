@@ -24,13 +24,13 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Text="⚡" FontSize="20" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <TextBox x:Name="QuickInputTextBox" Grid.Column="1" FontSize="16" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" PreviewKeyDown="QuickInputTextBox_PreviewKeyDown" Tag="提问 AI 助手... (Enter 快捷搜索，Esc 退出)"/>
+                <TextBox x:Name="QuickInputTextBox" Grid.Column="1" FontSize="16" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" PreviewKeyDown="QuickInputTextBox_PreviewKeyDown" Tag="提问 AI 助手... (Enter 快捷搜索，Esc 退出)"/>
                 <Button x:Name="SendQuickButton" Grid.Column="2" Content="发送 ➔" Style="{StaticResource ModernButton}" Padding="12,4" Click="SendQuickButton_Click"/>
             </Grid>
 
             <!-- Result Panel -->
             <ScrollViewer x:Name="ResultScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,0,0,8">
-                <TextBlock x:Name="ResultTextBlock" Text="输入问题按下 Enter，获取 AI 极速回答..." FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="ResultTextBlock" Text="输入问题按下 Enter，获取 AI 极速回答..." FontSize="14" Foreground="{DynamicResource TextSecondary}" TextWrapping="Wrap"/>
             </ScrollViewer>
 
             <!-- Actions Footer -->

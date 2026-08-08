@@ -206,7 +206,7 @@ public partial class AiAssistantView : UserControl
         {
             Text = isUser ? "你" : "🤖 NewDesk AI",
             Style = (Style)FindResource("CaptionTextStyle"),
-            Foreground = isUser ? new SolidColorBrush(Color.FromArgb(180, 255, 255, 255)) : (Brush)FindResource("TextSecondaryBrush"),
+            Foreground = isUser ? new SolidColorBrush(Color.FromArgb(180, 255, 255, 255)) : (Brush)FindResource("TextSecondary"),
             Margin = new Thickness(0, 0, 0, 4)
         };
         panel.Children.Add(headerText);
@@ -218,7 +218,7 @@ public partial class AiAssistantView : UserControl
             {
                 Header = "💡 推理摘要",
                 IsExpanded = false,
-                Foreground = (Brush)FindResource("TextSecondaryBrush"),
+                Foreground = (Brush)FindResource("TextSecondary"),
                 Margin = new Thickness(0, 0, 0, 6),
                 Content = new TextBlock
                 {
@@ -237,7 +237,7 @@ public partial class AiAssistantView : UserControl
             Text = msg.Content,
             FontSize = 14,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = isUser ? Brushes.White : (Brush)FindResource("TextPrimaryBrush")
+            Foreground = isUser ? Brushes.White : (Brush)FindResource("TextPrimary")
         };
         panel.Children.Add(contentText);
 
@@ -315,7 +315,7 @@ public partial class AiAssistantView : UserControl
         {
             Text = "🤖 NewDesk AI",
             Style = (Style)FindResource("CaptionTextStyle"),
-            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            Foreground = (Brush)FindResource("TextSecondary"),
             Margin = new Thickness(0, 0, 0, 4)
         });
         var aiTextBlock = new TextBlock
@@ -323,7 +323,7 @@ public partial class AiAssistantView : UserControl
             Text = "⟳ 正在思考...",
             FontSize = 14,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = (Brush)FindResource("TextPrimaryBrush")
+            Foreground = (Brush)FindResource("TextPrimary")
         };
         aiPanel.Children.Add(aiTextBlock);
         aiBorder.Child = aiPanel;
@@ -423,7 +423,7 @@ public partial class AiAssistantView : UserControl
             {
                 Text = $"{info.Icon} {info.Title} · {info.Detail}",
                 FontSize = 12,
-                Foreground = (Brush)FindResource("TextSecondaryBrush")
+                Foreground = (Brush)FindResource("TextSecondary")
             }
         };
     }

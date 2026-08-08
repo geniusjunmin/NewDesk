@@ -21,7 +21,7 @@
                         <Border Padding="8,6">
                             <StackPanel>
                                 <TextBlock Text="{Binding Name}" Style="{StaticResource Header2TextStyle}"/>
-                                <TextBlock Text="{Binding Url}" Style="{StaticResource CaptionTextStyle}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock Text="{Binding Url}" Style="{StaticResource CaptionTextStyle}" Foreground="{DynamicResource TextSecondary}"/>
                             </StackPanel>
                         </Border>
                     </DataTemplate>

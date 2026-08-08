@@ -23,7 +23,7 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBlock Text="🔍" FontSize="18" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <TextBox x:Name="SearchTextBox" Grid.Column="1" FontSize="16" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" TextChanged="SearchTextBox_TextChanged" PreviewKeyDown="SearchTextBox_PreviewKeyDown" Tag="输入命令名称 (例如: 密码, 壁纸, AI, 锁屏)..."/>
+                <TextBox x:Name="SearchTextBox" Grid.Column="1" FontSize="16" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" TextChanged="SearchTextBox_TextChanged" PreviewKeyDown="SearchTextBox_PreviewKeyDown" Tag="输入命令名称 (例如: 密码, 壁纸, AI, 锁屏)..."/>
             </Grid>
 
             <!-- Commands List -->

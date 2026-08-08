@@ -80,7 +80,7 @@ public partial class AiQuickWindow : Window
 
         _isGenerating = true;
         SendQuickButton.IsEnabled = false;
-        ResultTextBlock.Foreground = (Brush)FindResource("TextPrimaryBrush");
+        ResultTextBlock.Foreground = (Brush)FindResource("TextPrimary");
         ResultTextBlock.Text = "⟳ 正在生成回答...";
         _streamCts = new CancellationTokenSource();
 
