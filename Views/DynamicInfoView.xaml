@@ -132,21 +132,6 @@
                         <TextBlock Text="API URL 接口地址：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
                         <TextBox x:Name="ApiUrlTextBox" Text="https://wttr.in/Beijing?format=j1" Margin="0,0,0,12"/>
 
-                        <TextBlock Text="实时更新方式：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="UpdateModeComboBox" SelectedIndex="0" Margin="0,0,0,8">
-                            <ComboBoxItem Content="自动（ws/wss 使用 WebSocket，其余使用 HTTP 轮询）" Tag="Auto"/>
-                            <ComboBoxItem Content="HTTP 定时轮询" Tag="HttpPolling"/>
-                            <ComboBoxItem Content="Server-Sent Events (SSE)" Tag="ServerSentEvents"/>
-                            <ComboBoxItem Content="WebSocket" Tag="WebSocket"/>
-                        </ComboBox>
-                        <TextBlock Text="HTTP 轮询间隔（秒，最低 2 秒）：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="HttpRefreshSecondsTextBox" Text="60" Margin="0,0,0,4"/>
-                        <TextBlock Text="同一数据源只建立一个请求或推送连接；值未变化时不会重绘桌面。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-
-                        <TextBlock Text="WebSocket 连接后的订阅消息（可选）：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="WebSocketSubscribeMessageTextBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50" Margin="0,0,0,12"
-                                 ToolTip="某些行情服务要求连接成功后发送 JSON 订阅消息；不需要时保持为空。"/>
-
                         <TextBlock Text="提取类型：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
                         <ComboBox x:Name="ExtractionTypeComboBox" SelectedIndex="0" Margin="0,0,0,12">
                             <ComboBoxItem Content="JSONPath" Tag="JsonPath"/>

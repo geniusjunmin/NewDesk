@@ -429,14 +429,14 @@ public partial class WallpaperEditorWindow : Window
             ConfigureDynamicElementButton.Content = "配置当前动态数据源";
             DynamicSourceSummaryText.Text = source == null
                 ? "当前元素引用的数据源不存在。点击下方按钮可选择或重新配置数据源。"
-                : $"数据源：{source.Name}　转换：{GetTransformModeLabel(source.TransformMode)}　更新：{GetUpdateModeLabel(source)}";
+                : $"数据源：{source.Name}　转换：{GetTransformModeLabel(source.TransformMode)}";
             return;
         }
 
         DynamicElementKindText.Text = "API 动态文本";
         ConfigureDynamicElementButton.Content = "配置 API 提取与数据转换";
         string endpoint = string.IsNullOrWhiteSpace(element.ApiUrl) ? "尚未配置 API 地址" : "API 地址已配置";
-        DynamicSourceSummaryText.Text = $"{endpoint}　转换：{GetLegacyTransformModeLabel(element)}　刷新：{Math.Max(2, element.ApiRefreshIntervalSeconds)} 秒";
+        DynamicSourceSummaryText.Text = $"{endpoint}　转换：{GetLegacyTransformModeLabel(element)}";
     }
 
     private static string GetTransformModeLabel(DynamicDataTransformMode mode) => mode switch
@@ -455,15 +455,6 @@ public partial class WallpaperEditorWindow : Window
             return "自动换算 B / KB / MB / GB";
         return "直接显示";
     }
-
-    private static string GetUpdateModeLabel(DynamicDataSource source) =>
-        DynamicDataRefreshCoordinator.ResolveUpdateMode(source) switch
-        {
-            DynamicDataUpdateMode.WebSocket => "WebSocket 推送",
-            DynamicDataUpdateMode.ServerSentEvents => "SSE 推送",
-            _ when source.Type == DynamicDataSourceType.AiText => $"{Math.Max(1, source.RefreshIntervalMinutes)} 分钟",
-            _ => $"{Math.Max(2, source.RefreshIntervalSeconds)} 秒"
-        };
 
     private void ConfigureDynamicElementButton_Click(object sender, RoutedEventArgs e)
     {

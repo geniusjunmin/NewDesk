@@ -16,14 +16,6 @@ public enum DynamicDataTransformMode
     Script
 }
 
-public enum DynamicDataUpdateMode
-{
-    Auto,
-    HttpPolling,
-    ServerSentEvents,
-    WebSocket
-}
-
 public class DynamicDataSource
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -33,9 +25,6 @@ public class DynamicDataSource
     // HTTP Source Config
     public string Url { get; set; } = string.Empty;
     public string Method { get; set; } = "GET";
-    public DynamicDataUpdateMode UpdateMode { get; set; } = DynamicDataUpdateMode.Auto;
-    public int RefreshIntervalSeconds { get; set; } = 60;
-    public string WebSocketSubscribeMessage { get; set; } = string.Empty;
     public Dictionary<string, string> Headers { get; set; } = new();
     public Dictionary<string, string> SecretHeaders { get; set; } = new();
 

@@ -133,7 +133,6 @@ public static class WallpaperService
         SystemEvents.DisplaySettingsChanged += async (s, e) =>
         {
             await Task.Delay(2000);
-            DesktopTextOverlayService.Stop();
             await RefreshAsync();
         };
 
@@ -142,17 +141,13 @@ public static class WallpaperService
 
     public static void StartAutoRefresh(WallpaperState state)
     {
-        _refreshTimer?.Stop();
-        _refreshTimer = null;
+        StopAutoRefresh();
         _currentState = state;
-        _ = DesktopTextOverlayService.StartAsync(state);
 
         if (state.RefreshIntervalMinutes > 0)
         {
-            // Text values are refreshed by DynamicDataRefreshCoordinator without
-            // regenerating the wallpaper bitmap. This timer is retained only for
-            // date/background compatibility and uses a conservative interval.
-            _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+            _refreshTimer = new DispatcherTimer();
+            _refreshTimer.Interval = TimeSpan.FromMinutes(state.RefreshIntervalMinutes);
             _refreshTimer.Tick += async (s, e) => await RefreshAsync();
             _refreshTimer.Start();
         }
@@ -163,7 +158,6 @@ public static class WallpaperService
         _refreshTimer?.Stop();
         _refreshTimer = null;
         _currentState = null;
-        DesktopTextOverlayService.Stop();
     }
 
     public static void StartRotation(List<WallpaperState> wallpapers, int intervalMinutes, WallpaperRotationMode mode)
@@ -243,10 +237,7 @@ public static class WallpaperService
         if (renderContext == null)
         {
             var sources = DynamicDataService.LoadSources();
-            // Applying the static background must not wait for third-party APIs.
-            // Cached values are shown immediately and the overlay coordinator then
-            // refreshes each shared source independently in the background.
-            renderContext = WallpaperTextRenderer.CreateCachedRenderContext(sources);
+            renderContext = await BuildRenderContextAsync(state, sources);
         }
 
         string bgPath = ResolveAssetPath(state.BackgroundImagePath, state.BackgroundAssetId);
@@ -257,11 +248,11 @@ public static class WallpaperService
             return OperationResult.Fail("WPF Dispatcher 不可用，无法应用桌面壁纸。");
         }
 
-        OperationResult applyResult = await Application.Current.Dispatcher.InvokeAsync(() =>
+        return await Application.Current.Dispatcher.InvokeAsync(() =>
         {
             if (_desktopWallpaperComUnavailable)
             {
-                return ApplyFallbackWallpaper(state, renderContext, bgPath, includeText: false);
+                return ApplyFallbackWallpaper(state, renderContext, bgPath);
             }
 
             object? desktopWallpaperObject = null;
@@ -302,8 +293,7 @@ public static class WallpaperService
                             state,
                             new Size(pixelWidth, pixelHeight),
                             bgImage,
-                            renderContext,
-                            includeText: false);
+                            renderContext);
                     }
 
                     var rtb = new RenderTargetBitmap(pixelWidth, pixelHeight, 96, 96, PixelFormats.Pbgra32);
@@ -328,7 +318,7 @@ public static class WallpaperService
                 if (!anySuccess)
                 {
                     AppDataPath.LogInfo("IDesktopWallpaper could not apply any monitor; using compatibility mode.");
-                    return ApplyFallbackWallpaper(state, renderContext, bgPath, includeText: false);
+                    return ApplyFallbackWallpaper(state, renderContext, bgPath);
                 }
                 try { desktopWallpaper.SetPosition(NativeMethods.DesktopWallpaperPosition.Fill); }
                 catch (Exception ex) { AppDataPath.LogError("IDesktopWallpaper.SetPosition", ex); }
@@ -339,7 +329,7 @@ public static class WallpaperService
                 AppDataPath.LogError($"Multi-monitor wallpaper rendering failed: {ex.Message}", ex);
                 if (ex.HResult == unchecked((int)0x80040154))
                     _desktopWallpaperComUnavailable = true;
-                var fallback = ApplyFallbackWallpaper(state, renderContext, bgPath, includeText: false);
+                var fallback = ApplyFallbackWallpaper(state, renderContext, bgPath);
                 return fallback.IsSuccess
                     ? fallback
                     : OperationResult.Fail($"壁纸应用失败；兼容模式也未成功：{fallback.Message}", fallback.Exception ?? ex);
@@ -353,15 +343,6 @@ public static class WallpaperService
                 }
             }
         });
-
-        if (!applyResult.IsSuccess) return applyResult;
-        bool overlayStarted = await DesktopTextOverlayService.StartAsync(state, renderContext);
-        if (overlayStarted)
-            return OperationResult.Success("壁纸背景与鼠标穿透实时文字层已应用。");
-
-        AppDataPath.LogError("Desktop overlay unavailable", new InvalidOperationException("No overlay window could be created."));
-        return await Application.Current.Dispatcher.InvokeAsync(() =>
-            ApplyFallbackWallpaper(state, renderContext, bgPath, includeText: true));
     }
 
     internal static OperationResult ApplyFallbackWallpaper(
@@ -370,8 +351,7 @@ public static class WallpaperService
         string? backgroundPath,
         IReadOnlyList<NativeMethods.MONITORINFOEX>? monitorOverride = null,
         Func<string, bool>? wallpaperSetter = null,
-        string? outputPath = null,
-        bool includeText = true)
+        string? outputPath = null)
     {
         try
         {
@@ -420,8 +400,7 @@ public static class WallpaperService
                             state,
                             new Size(width, height),
                             background,
-                            renderContext,
-                            includeText);
+                            renderContext);
                     }
                     var monitorBitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
                     monitorBitmap.Render(monitorVisual);
@@ -515,7 +494,7 @@ public static class WallpaperService
         Func<TextElementState, Task<string>>? legacyApiFetcher = null)
     {
         dataSourceFetcher ??= source => DynamicDataService.FetchValueAsync(source);
-        legacyApiFetcher ??= element => FetchLegacyApiValueAsync(
+        legacyApiFetcher ??= element => GetApiTextAsync(
             element.ApiUrl!, element.ApiRegex, element.ApiFormatting, element.ApiPrefix, element.ApiSuffix, element.ApiTransformScript);
 
         var sourceMap = sources.ToDictionary(source => source.Id, source => source, StringComparer.OrdinalIgnoreCase);
@@ -551,29 +530,26 @@ public static class WallpaperService
         };
     }
 
-    internal static async Task<string> FetchLegacyApiValueAsync(
+    private static async Task<string> GetApiTextAsync(
         string url,
         string? regex,
         string? formatting,
         string? prefix = null,
         string? suffix = null,
-        string? transformScript = null,
-        CancellationToken cancellationToken = default)
+        string? transformScript = null)
     {
         try
         {
-            string content = await HttpClient.GetStringAsync(url, cancellationToken);
-            string extractedValue = content;
-            if (!string.IsNullOrEmpty(regex))
-            {
-                var match = Regex.Match(content, regex, RegexOptions.None, TimeSpan.FromMilliseconds(500));
-                if (!match.Success) return "(Regex Fail)";
-                extractedValue = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
-            }
+            string content = await HttpClient.GetStringAsync(url);
+            if (string.IsNullOrEmpty(regex)) return content;
+
+            var match = Regex.Match(content, regex);
+            if (!match.Success) return "(Regex Fail)";
+
+            string extractedValue = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
             extractedValue = ApplyApiFormatting(extractedValue, formatting, transformScript);
             return (prefix ?? "") + extractedValue + (suffix ?? "");
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch { return "(API Fail)"; }
     }
 

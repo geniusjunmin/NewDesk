@@ -64,15 +64,6 @@ public partial class DynamicInfoView : UserControl
         SourceTypeComboBox.SelectedIndex = source.Type == DynamicDataSourceType.AiText ? 1 : 0;
         SourceNameTextBox.Text = source.Name;
         ApiUrlTextBox.Text = source.Url;
-        UpdateModeComboBox.SelectedIndex = source.UpdateMode switch
-        {
-            DynamicDataUpdateMode.HttpPolling => 1,
-            DynamicDataUpdateMode.ServerSentEvents => 2,
-            DynamicDataUpdateMode.WebSocket => 3,
-            _ => 0
-        };
-        HttpRefreshSecondsTextBox.Text = Math.Max(2, source.RefreshIntervalSeconds).ToString();
-        WebSocketSubscribeMessageTextBox.Text = source.WebSocketSubscribeMessage;
         ApiRegexTextBox.Text = source.ExtractionRule;
         ExtractionTypeComboBox.SelectedIndex = source.ExtractionType switch
         {
@@ -104,17 +95,6 @@ public partial class DynamicInfoView : UserControl
         source.Name = string.IsNullOrWhiteSpace(SourceNameTextBox.Text) ? "未命名数据源" : SourceNameTextBox.Text.Trim();
         source.Type = SourceTypeComboBox.SelectedIndex == 1 ? DynamicDataSourceType.AiText : DynamicDataSourceType.Http;
         source.Url = ApiUrlTextBox.Text.Trim();
-        source.UpdateMode = UpdateModeComboBox.SelectedIndex switch
-        {
-            1 => DynamicDataUpdateMode.HttpPolling,
-            2 => DynamicDataUpdateMode.ServerSentEvents,
-            3 => DynamicDataUpdateMode.WebSocket,
-            _ => DynamicDataUpdateMode.Auto
-        };
-        source.RefreshIntervalSeconds = int.TryParse(HttpRefreshSecondsTextBox.Text, out int refreshSeconds)
-            ? Math.Max(2, refreshSeconds)
-            : 60;
-        source.WebSocketSubscribeMessage = WebSocketSubscribeMessageTextBox.Text.Trim();
         source.ExtractionRule = ApiRegexTextBox.Text.Trim();
         source.ExtractionType = (ExtractionTypeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "JsonPath";
         source.FormatPrefix = ApiPrefixTextBox.Text;
@@ -183,11 +163,6 @@ public partial class DynamicInfoView : UserControl
             {
                 Name = "Test Source",
                 Url = url,
-                UpdateMode = _selectedSource?.UpdateMode ?? DynamicDataUpdateMode.Auto,
-                RefreshIntervalSeconds = int.TryParse(HttpRefreshSecondsTextBox.Text, out int refreshSeconds)
-                    ? Math.Max(2, refreshSeconds)
-                    : 60,
-                WebSocketSubscribeMessage = WebSocketSubscribeMessageTextBox.Text.Trim(),
                 ExtractionType = (ExtractionTypeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "JsonPath",
                 ExtractionRule = ApiRegexTextBox.Text.Trim(),
                 FormatPrefix = ApiPrefixTextBox.Text,
@@ -199,10 +174,7 @@ public partial class DynamicInfoView : UserControl
                 SecretHeaders = _selectedSource != null ? new Dictionary<string, string>(_selectedSource.SecretHeaders) : new()
             };
 
-            DynamicDataUpdateMode resolvedMode = DynamicDataRefreshCoordinator.ResolveUpdateMode(tempSource);
-            var result = resolvedMode is DynamicDataUpdateMode.ServerSentEvents or DynamicDataUpdateMode.WebSocket
-                ? await DynamicDataService.TestPushSourceAsync(tempSource)
-                : await DynamicDataService.TestSourceAsync(tempSource);
+            var result = await DynamicDataService.TestSourceAsync(tempSource);
             PreviewResultText.Text = result.Success ? result.Value : result.Error;
             if (!result.Success)
             {
@@ -213,12 +185,6 @@ public partial class DynamicInfoView : UserControl
 
             try
             {
-                if (string.IsNullOrWhiteSpace(result.RawContent))
-                {
-                    JsonSelectorBorder.Visibility = Visibility.Collapsed;
-                    ToastManager.Show("连接成功", "已收到第一条实时推送数据。", ToastType.Success);
-                    return;
-                }
                 using var doc = JsonDocument.Parse(result.RawContent);
                 PopulateJsonTree(doc.RootElement);
                 JsonSelectorBorder.Visibility = Visibility.Visible;

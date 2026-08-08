@@ -15,8 +15,6 @@ public static class BuiltInDynamicDataPresetFactory
             Type = DynamicDataSourceType.Http,
             Url = $"https://wttr.in/{encodedCity}?format=j1",
             Method = "GET",
-            UpdateMode = DynamicDataUpdateMode.HttpPolling,
-            RefreshIntervalSeconds = 300,
             ExtractionType = "JsonPath",
             ExtractionRule = "$.current_condition[0].temp_C",
             FormatPrefix = $"{normalizedCity}：",

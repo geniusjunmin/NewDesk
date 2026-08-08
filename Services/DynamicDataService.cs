@@ -1,15 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
-using System.Net.WebSockets;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Threading;
 using System.Threading.Tasks;
 using NewDesk.Models;
 using NewDesk.Models.Ai;
@@ -54,31 +49,11 @@ public sealed class DynamicDataTestResult
     public string Error { get; init; } = string.Empty;
 }
 
-public sealed class DynamicDataRuntimeResult
-{
-    public bool Success { get; init; }
-    public bool NotModified { get; init; }
-    public string Value { get; init; } = string.Empty;
-    public string Error { get; init; } = string.Empty;
-}
-
 public static class DynamicDataService
 {
-    private const int MaxPushMessageBytes = 1024 * 1024;
     private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(10) };
     internal static Func<HttpRequestMessage, Task<HttpResponseMessage>>? HttpSenderOverride { get; set; }
     private static List<DynamicDataSource> _sources = new();
-    private static readonly object PersistenceLock = new();
-    private static readonly ConcurrentDictionary<string, HttpValidationState> HttpValidationStates =
-        new(StringComparer.OrdinalIgnoreCase);
-
-    public static event EventHandler? SourcesChanged;
-
-    private sealed class HttpValidationState
-    {
-        public string? ETag { get; set; }
-        public DateTimeOffset? LastModified { get; set; }
-    }
 
     private static readonly HashSet<string> SensitiveHeaders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -165,9 +140,7 @@ public static class DynamicDataService
             }
 
             _sources = sources;
-            var result = SaveSourcesInternal(_sources);
-            if (result.IsSuccess) SourcesChanged?.Invoke(null, EventArgs.Empty);
-            return result;
+            return SaveSourcesInternal(_sources);
         }
         catch (Exception ex)
         {
@@ -180,11 +153,8 @@ public static class DynamicDataService
     {
         try
         {
-            lock (PersistenceLock)
-            {
-                string json = JsonSerializer.Serialize(sources, new JsonSerializerOptions { WriteIndented = true });
-                SafeFileWriter.WriteAllText(AppDataPath.DynamicDataFile, json);
-            }
+            string json = JsonSerializer.Serialize(sources, new JsonSerializerOptions { WriteIndented = true });
+            SafeFileWriter.WriteAllText(AppDataPath.DynamicDataFile, json);
             return OperationResult.Success("保存成功。");
         }
         catch (Exception ex)
@@ -192,8 +162,6 @@ public static class DynamicDataService
             return OperationResult.Fail($"写入数据文件失败: {ex.Message}", ex);
         }
     }
-
-    internal static OperationResult PersistRuntimeCache() => SaveSourcesInternal(_sources);
 
     public static async Task<string> FetchValueAsync(DynamicDataSource source, bool forceRefresh = false)
     {
@@ -245,248 +213,6 @@ public static class DynamicDataService
         source.LastError = null;
         SaveSourcesInternal(_sources);
         return testResult.Value;
-    }
-
-    public static async Task<DynamicDataRuntimeResult> FetchRuntimeValueAsync(
-        DynamicDataSource source,
-        CancellationToken cancellationToken = default)
-    {
-        if (source.Type == DynamicDataSourceType.AiText)
-        {
-            try
-            {
-                string value = await FetchAiTextSourceAsync(source);
-                return new DynamicDataRuntimeResult
-                {
-                    Success = string.IsNullOrWhiteSpace(source.LastError),
-                    Value = value,
-                    Error = source.LastError ?? string.Empty
-                };
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                MarkRuntimeError(source, ex.Message);
-                return new DynamicDataRuntimeResult { Value = source.LastCachedValue ?? "——", Error = ex.Message };
-            }
-        }
-
-        try
-        {
-            bool hasSecrets = source.SecretHeaders.Count > 0;
-            EndpointSecurityPolicy.ValidateEndpoint(source.Url, hasSecrets);
-            using var request = CreateHttpRequest(source);
-            string validationKey = string.Join("\u001f", source.Id, source.Url);
-            var validation = HttpValidationStates.GetOrAdd(validationKey, _ => new HttpValidationState());
-            if (!string.IsNullOrWhiteSpace(validation.ETag))
-                request.Headers.TryAddWithoutValidation("If-None-Match", validation.ETag);
-            if (validation.LastModified.HasValue)
-                request.Headers.IfModifiedSince = validation.LastModified;
-
-            using var response = HttpSenderOverride != null
-                ? await HttpSenderOverride(request)
-                : await HttpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
-            if (response.StatusCode == HttpStatusCode.NotModified && !string.IsNullOrEmpty(source.LastCachedValue))
-            {
-                source.LastSuccessfulTime = DateTime.Now;
-                source.LastError = null;
-                return new DynamicDataRuntimeResult
-                {
-                    Success = true,
-                    NotModified = true,
-                    Value = source.LastCachedValue
-                };
-            }
-
-            response.EnsureSuccessStatusCode();
-            string rawContent = await response.Content.ReadAsStringAsync(cancellationToken);
-            var result = ProcessRuntimePayload(source, rawContent);
-            if (!result.Success) return result;
-
-            validation.ETag = response.Headers.ETag?.ToString();
-            validation.LastModified = response.Content.Headers.LastModified;
-            return result;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            MarkRuntimeError(source, ex.Message);
-            AppDataPath.LogError($"DynamicDataService.FetchRuntimeValueAsync ({source.Name})", ex);
-            return new DynamicDataRuntimeResult
-            {
-                Value = source.LastCachedValue ?? "——",
-                Error = ex.Message
-            };
-        }
-    }
-
-    public static DynamicDataRuntimeResult ProcessRuntimePayload(DynamicDataSource source, string rawContent)
-    {
-        var extraction = ExtractValue(rawContent, source.ExtractionType, source.ExtractionRule);
-        if (!extraction.IsSuccess)
-        {
-            MarkRuntimeError(source, extraction.ErrorMessage);
-            return new DynamicDataRuntimeResult { Value = source.LastCachedValue ?? "——", Error = extraction.ErrorMessage };
-        }
-
-        var transformed = DynamicValueTransformService.Apply(
-            extraction.Value,
-            source.TransformMode,
-            source.TransformScript);
-        if (!transformed.IsSuccess)
-        {
-            MarkRuntimeError(source, transformed.Error);
-            return new DynamicDataRuntimeResult { Value = source.LastCachedValue ?? "——", Error = transformed.Error };
-        }
-
-        string value = (source.FormatPrefix ?? "") + transformed.Value + (source.FormatSuffix ?? "");
-        source.LastCachedValue = value;
-        source.LastCachedTime = DateTime.Now;
-        source.LastSuccessfulTime = DateTime.Now;
-        source.LastError = null;
-        return new DynamicDataRuntimeResult { Success = true, Value = value };
-    }
-
-    public static async Task RunPushStreamAsync(
-        DynamicDataSource source,
-        Func<DynamicDataRuntimeResult, Task> onValue,
-        CancellationToken cancellationToken)
-    {
-        if (source.UpdateMode == DynamicDataUpdateMode.WebSocket ||
-            (source.UpdateMode == DynamicDataUpdateMode.Auto &&
-             Uri.TryCreate(source.Url, UriKind.Absolute, out var autoUri) &&
-             (autoUri.Scheme == "ws" || autoUri.Scheme == "wss")))
-        {
-            await RunWebSocketStreamAsync(source, onValue, cancellationToken);
-            return;
-        }
-
-        await RunServerSentEventsAsync(source, onValue, cancellationToken);
-    }
-
-    public static async Task<DynamicDataTestResult> TestPushSourceAsync(
-        DynamicDataSource source,
-        TimeSpan? timeout = null)
-    {
-        using var cancellation = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(10));
-        DynamicDataRuntimeResult? captured = null;
-        try
-        {
-            await RunPushStreamAsync(source, result =>
-            {
-                captured = result;
-                cancellation.Cancel();
-                return Task.CompletedTask;
-            }, cancellation.Token);
-        }
-        catch (OperationCanceledException) when (captured != null || cancellation.IsCancellationRequested)
-        {
-            // Expected after the first message or when the test timeout expires.
-        }
-        catch (Exception ex)
-        {
-            return new DynamicDataTestResult { Error = ex.Message };
-        }
-
-        return captured == null
-            ? new DynamicDataTestResult { Error = "等待实时数据超时，未收到 SSE/WebSocket 消息。" }
-            : new DynamicDataTestResult
-            {
-                Success = captured.Success,
-                Value = captured.Value,
-                Error = captured.Error
-            };
-    }
-
-    private static async Task RunServerSentEventsAsync(
-        DynamicDataSource source,
-        Func<DynamicDataRuntimeResult, Task> onValue,
-        CancellationToken cancellationToken)
-    {
-        EndpointSecurityPolicy.ValidateEndpoint(source.Url, source.SecretHeaders.Count > 0);
-        using var request = CreateHttpRequest(source);
-        request.Headers.Accept.ParseAdd("text/event-stream");
-        using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var reader = new StreamReader(stream);
-        var payload = new StringBuilder();
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            string? line = await reader.ReadLineAsync(cancellationToken);
-            if (line == null) break;
-            if (line.Length == 0)
-            {
-                if (payload.Length > 0)
-                {
-                    var result = ProcessRuntimePayload(source, payload.ToString());
-                    payload.Clear();
-                    await onValue(result);
-                }
-                continue;
-            }
-            if (line.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
-            {
-                if (payload.Length + line.Length > MaxPushMessageBytes)
-                    throw new InvalidOperationException("SSE 单条消息超过 1 MB 安全限制。");
-                if (payload.Length > 0) payload.Append('\n');
-                payload.Append(line[5..].TrimStart());
-            }
-        }
-    }
-
-    private static async Task RunWebSocketStreamAsync(
-        DynamicDataSource source,
-        Func<DynamicDataRuntimeResult, Task> onValue,
-        CancellationToken cancellationToken)
-    {
-        EndpointSecurityPolicy.ValidateEndpoint(source.Url, source.SecretHeaders.Count > 0);
-        using var socket = new ClientWebSocket();
-        foreach (var pair in GetResolvedHeaders(source))
-            socket.Options.SetRequestHeader(pair.Key, pair.Value);
-        socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
-        await socket.ConnectAsync(new Uri(source.Url), cancellationToken);
-        if (!string.IsNullOrWhiteSpace(source.WebSocketSubscribeMessage))
-        {
-            byte[] subscription = Encoding.UTF8.GetBytes(source.WebSocketSubscribeMessage);
-            await socket.SendAsync(subscription, WebSocketMessageType.Text, endOfMessage: true, cancellationToken);
-        }
-
-        byte[] buffer = new byte[8192];
-        using var message = new MemoryStream();
-        while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
-        {
-            WebSocketReceiveResult received = await socket.ReceiveAsync(buffer, cancellationToken);
-            if (received.MessageType == WebSocketMessageType.Close) break;
-            if (received.MessageType != WebSocketMessageType.Text) continue;
-            if (message.Length + received.Count > MaxPushMessageBytes)
-                throw new InvalidOperationException("WebSocket 单条消息超过 1 MB 安全限制。");
-            message.Write(buffer, 0, received.Count);
-            if (!received.EndOfMessage) continue;
-
-            string payload = Encoding.UTF8.GetString(message.GetBuffer(), 0, checked((int)message.Length));
-            message.SetLength(0);
-            await onValue(ProcessRuntimePayload(source, payload));
-        }
-    }
-
-    private static Dictionary<string, string> GetResolvedHeaders(DynamicDataSource source)
-    {
-        var result = new Dictionary<string, string>(source.Headers, StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in source.SecretHeaders)
-        {
-            string? value = SecretStorageService.GetSecret(pair.Value);
-            if (!string.IsNullOrEmpty(value)) result[pair.Key] = value;
-        }
-        return result;
-    }
-
-    private static void MarkRuntimeError(DynamicDataSource source, string error)
-    {
-        source.LastError = error;
-        source.LastErrorTime = DateTime.Now;
     }
 
     public static async Task<DynamicDataTestResult> TestSourceAsync(DynamicDataSource source)

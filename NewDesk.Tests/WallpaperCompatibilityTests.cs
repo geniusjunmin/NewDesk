@@ -60,13 +60,6 @@ public class WallpaperCompatibilityTests
     }
 
     [Fact]
-    public void LegacyApiClone_PreservesRealtimeRefreshInterval()
-    {
-        var element = new TextElementState { DynamicType = "Api", ApiRefreshIntervalSeconds = 3 };
-        Assert.Equal(3, element.Clone().ApiRefreshIntervalSeconds);
-    }
-
-    [Fact]
     public void DataSourceElement_RendersCachedValue()
     {
         var element = new TextElementState { DynamicType = "DataSource", DataSourceId = "weather", Text = "fallback" };
@@ -132,47 +125,6 @@ public class WallpaperCompatibilityTests
             }
 
             Assert.InRange(leftEdges.Max() - leftEdges.Min(), 0, 1);
-        });
-    }
-
-    [Fact]
-    public void AppliedBackground_CanExcludeTextForRealtimeOverlay()
-    {
-        WallpaperImageAnalysisTests.RunSta(() =>
-        {
-            var state = new WallpaperState
-            {
-                BackgroundMode = WallpaperBackgroundMode.Solid,
-                BackgroundColor1 = "#000000",
-                DesignWidth = 200,
-                DesignHeight = 80,
-                TextElements =
-                [
-                    new TextElementState { Text = "LIVE", X = 10, Y = 10, FontSize = 32, Color = "#FFFFFF" }
-                ]
-            };
-
-            byte[] backgroundOnly = Render(includeText: false);
-            byte[] complete = Render(includeText: true);
-
-            Assert.False(backgroundOnly.SequenceEqual(complete));
-
-            byte[] Render(bool includeText)
-            {
-                var visual = new DrawingVisual();
-                using (var drawing = visual.RenderOpen())
-                    WallpaperPreviewRenderer.DrawWallpaperPreview(
-                        drawing,
-                        state,
-                        new Size(200, 80),
-                        renderContext: new WallpaperRenderContext(),
-                        includeText: includeText);
-                var bitmap = new RenderTargetBitmap(200, 80, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(visual);
-                var pixels = new byte[200 * 80 * 4];
-                bitmap.CopyPixels(pixels, 200 * 4, 0);
-                return pixels;
-            }
         });
     }
 

@@ -10,14 +10,6 @@ namespace NewDesk;
 /// </summary>
 public partial class App : System.Windows.Application
 {
-    protected override void OnExit(ExitEventArgs e)
-    {
-        DesktopTextOverlayService.Stop();
-        WallpaperService.StopRotation();
-        WallpaperService.StopAutoRefresh();
-        base.OnExit(e);
-    }
-
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);

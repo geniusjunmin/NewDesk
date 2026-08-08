@@ -87,9 +87,6 @@
                             </ComboBox>
                             <TextBlock Text="支持：replace、regexReplace、add、subtract、multiply、divide、round、format、prefix、suffix、upper、lower、trim、bytes" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <TextBox x:Name="FormattingTextBox" MinHeight="90" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,8" Visibility="Collapsed" TextChanged="FormatPreview_Changed"/>
-                            <TextBlock Text="实时刷新间隔（秒，最低 2 秒）：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
-                            <TextBox x:Name="RefreshIntervalSecondsTextBox" Text="60" Margin="0,0,0,4"/>
-                            <TextBlock Text="多个元素使用相同 API 配置时只请求一次；数据未变化时不会重绘。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Expander>
                 </Border>

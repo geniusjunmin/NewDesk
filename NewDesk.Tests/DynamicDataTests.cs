@@ -1,7 +1,6 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using NewDesk.Models;
 using NewDesk.Services;
 using NewDesk.Services.Security;
@@ -151,99 +150,6 @@ public sealed class DynamicDataTests : IDisposable
 
         Assert.Equal(DynamicDataTransformMode.Script, reloaded.TransformMode);
         Assert.Equal(source.TransformScript, reloaded.TransformScript);
-    }
-
-    [Fact]
-    public void RealtimeConfiguration_SaveAndReload_PreservesTransportAndInterval()
-    {
-        var source = JsonSource();
-        source.UpdateMode = DynamicDataUpdateMode.WebSocket;
-        source.RefreshIntervalSeconds = 3;
-        source.WebSocketSubscribeMessage = "{\"type\":\"subscribe\"}";
-
-        Assert.True(DynamicDataService.SaveSources([source]).IsSuccess);
-        var reloaded = DynamicDataService.LoadSources().Single(item => item.Id == source.Id);
-
-        Assert.Equal(DynamicDataUpdateMode.WebSocket, reloaded.UpdateMode);
-        Assert.Equal(3, reloaded.RefreshIntervalSeconds);
-        Assert.Equal(source.WebSocketSubscribeMessage, reloaded.WebSocketSubscribeMessage);
-    }
-
-    [Fact]
-    public async Task RuntimeHttpFetch_UsesConditionalRequestAndKeepsCachedValueOn304()
-    {
-        int requests = 0;
-        bool sentEtag = false;
-        DynamicDataService.HttpSenderOverride = request =>
-        {
-            requests++;
-            if (requests == 1)
-            {
-                var response = JsonResponse("{\"temperature\":\"18\"}");
-                response.Headers.ETag = new EntityTagHeaderValue("\"weather-v1\"");
-                return Task.FromResult(response);
-            }
-
-            sentEtag = request.Headers.IfNoneMatch.Any(tag => tag.Tag == "\"weather-v1\"");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotModified));
-        };
-        var source = JsonSource();
-
-        var first = await DynamicDataService.FetchRuntimeValueAsync(source);
-        var second = await DynamicDataService.FetchRuntimeValueAsync(source);
-
-        Assert.True(first.Success);
-        Assert.Equal("18", first.Value);
-        Assert.True(second.Success);
-        Assert.True(second.NotModified);
-        Assert.Equal("18", second.Value);
-        Assert.True(sentEtag);
-    }
-
-    [Fact]
-    public void PushPayload_UsesSameExtractionAndSafeTransformPipeline()
-    {
-        var source = JsonSource();
-        source.TransformMode = DynamicDataTransformMode.Script;
-        source.TransformScript = "{\"version\":1,\"steps\":[{\"op\":\"multiply\",\"value\":2}]}";
-        source.FormatSuffix = "°";
-
-        var result = DynamicDataService.ProcessRuntimePayload(source, "{\"temperature\":\"18\"}");
-
-        Assert.True(result.Success, result.Error);
-        Assert.Equal("36°", result.Value);
-    }
-
-    [Fact]
-    public async Task RealtimeCoordinator_SharesOneRequestAcrossElements()
-    {
-        int requests = 0;
-        DynamicDataService.HttpSenderOverride = _ =>
-        {
-            Interlocked.Increment(ref requests);
-            return Task.FromResult(JsonResponse("{\"temperature\":\"18\"}"));
-        };
-        var source = JsonSource();
-        source.RefreshIntervalSeconds = 30;
-        var state = new WallpaperState
-        {
-            TextElements =
-            [
-                new TextElementState { DynamicType = "DataSource", DataSourceId = source.Id },
-                new TextElementState { DynamicType = "DataSource", DataSourceId = source.Id }
-            ]
-        };
-        var published = new TaskCompletionSource<WallpaperRenderContext>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var coordinator = new DynamicDataRefreshCoordinator(state, [source]);
-        coordinator.ContextChanged += context => published.TrySetResult(context);
-
-        coordinator.Start();
-        Task completed = await Task.WhenAny(published.Task, Task.Delay(TimeSpan.FromSeconds(3)));
-
-        Assert.Same(published.Task, completed);
-        WallpaperRenderContext context = await published.Task;
-        Assert.Equal("18", context.DataSourceValues[source.Id]);
-        Assert.Equal(1, requests);
     }
 
     [Fact]

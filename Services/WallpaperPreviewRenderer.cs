@@ -14,11 +14,9 @@ public static class WallpaperPreviewRenderer
         WallpaperState state,
         Size renderSize,
         ImageSource? bgImage = null,
-        WallpaperRenderContext? renderContext = null,
-        bool includeText = true)
+        WallpaperRenderContext? renderContext = null)
     {
         WallpaperBackgroundRenderer.Draw(dc, state, renderSize, bgImage);
-        if (!includeText) return;
         DrawWallpaperPreview(
             dc,
             state.TextElements,

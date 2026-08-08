@@ -38,7 +38,6 @@ public partial class MainWindow : Window
 
         // Hook Session Lock / Switch event
         SystemEvents.SessionSwitch += SystemEvents_SessionSwitch;
-        SystemEvents.PowerModeChanged += SystemEvents_PowerModeChanged;
 
         // Key bindings (Ctrl+F, Ctrl+N, Ctrl+,)
         KeyDown += MainWindow_KeyDown;
@@ -290,19 +289,10 @@ public partial class MainWindow : Window
 
     private void SystemEvents_SessionSwitch(object sender, SessionSwitchEventArgs e)
     {
-        if (e.Reason == SessionSwitchReason.SessionLock)
+        if (e.Reason == SessionSwitchReason.SessionLock && _settings.LockOnWindowsLock)
         {
-            DesktopTextOverlayService.PauseUpdates();
-            if (_settings.LockOnWindowsLock) LockVault();
+            LockVault();
         }
-        else if (e.Reason == SessionSwitchReason.SessionUnlock)
-            DesktopTextOverlayService.ResumeUpdates();
-    }
-
-    private static void SystemEvents_PowerModeChanged(object sender, PowerModeChangedEventArgs e)
-    {
-        if (e.Mode == PowerModes.Suspend) DesktopTextOverlayService.PauseUpdates();
-        else if (e.Mode == PowerModes.Resume) DesktopTextOverlayService.ResumeUpdates();
     }
 
     private void ResetAutoLockTimer()
@@ -335,7 +325,6 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (!_settings.EnableWallpaper) return;
             string path = AppDataPath.WallpapersFile;
             if (File.Exists(path))
             {
@@ -353,7 +342,7 @@ public partial class MainWindow : Window
                         var state = wallpaperStates.FirstOrDefault(w => w.Name == _settings.CurrentWallpaperName);
                         if (state != null)
                         {
-                            _ = ActivateCurrentWallpaperAsync(state);
+                            WallpaperService.StartAutoRefresh(state);
                         }
                     }
                 }
@@ -362,22 +351,6 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             AppDataPath.LogError("StartWallpaperService", ex);
-        }
-    }
-
-    private static async Task ActivateCurrentWallpaperAsync(WallpaperState state)
-    {
-        try
-        {
-            // Rebuild once on startup so wallpapers created by older versions do
-            // not retain baked-in text underneath the new realtime overlay.
-            var result = await WallpaperService.GenerateAndSetWallpaperAsync(state);
-            if (result.IsSuccess) WallpaperService.StartAutoRefresh(state);
-            else AppDataPath.LogError("ActivateCurrentWallpaperAsync", result.Exception ?? new InvalidOperationException(result.Message));
-        }
-        catch (Exception ex)
-        {
-            AppDataPath.LogError("ActivateCurrentWallpaperAsync", ex);
         }
     }
 
