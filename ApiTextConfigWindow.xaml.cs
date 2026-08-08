@@ -245,15 +245,8 @@ public partial class ApiTextConfigWindow : Window
             {
                 string value = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
                 
-                // Formatting
-                if (ApiFormattingComboBox.SelectedIndex == 1) // B -> MB/GB
-                {
-                    if (long.TryParse(value, out long b))
-                    {
-                        if (b >= 1024 * 1024 * 1024) value = (b / 1024.0 / 1024.0 / 1024.0).ToString("F2") + " GB";
-                        else value = (b / 1024.0 / 1024.0).ToString("F2") + " MB";
-                    }
-                }
+                string? formatting = (ApiFormattingComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString();
+                value = WallpaperService.ApplyApiFormatting(value, formatting);
                 
                 // Apply Prefix/Suffix
                 string result = ApiPrefixTextBox.Text + value + ApiSuffixTextBox.Text;

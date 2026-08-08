@@ -542,9 +542,34 @@ public static class WallpaperService
             if (!match.Success) return "(Regex Fail)";
 
             string extractedValue = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
+            extractedValue = ApplyApiFormatting(extractedValue, formatting);
             return (prefix ?? "") + extractedValue + (suffix ?? "");
         }
         catch { return "(API Fail)"; }
+    }
+
+    internal static string ApplyApiFormatting(string value, string? formatting)
+    {
+        if (string.IsNullOrWhiteSpace(formatting) ||
+            !formatting.Contains("B -> MB/GB", StringComparison.OrdinalIgnoreCase))
+        {
+            return value;
+        }
+
+        if (!decimal.TryParse(
+                value.Trim(),
+                NumberStyles.Number | NumberStyles.AllowExponent,
+                CultureInfo.InvariantCulture,
+                out decimal bytes) || bytes < 0)
+        {
+            return value;
+        }
+
+        const decimal bytesPerMegabyte = 1024m * 1024m;
+        const decimal bytesPerGigabyte = bytesPerMegabyte * 1024m;
+        return bytes >= bytesPerGigabyte
+            ? (bytes / bytesPerGigabyte).ToString("F2", CultureInfo.InvariantCulture) + " GB"
+            : (bytes / bytesPerMegabyte).ToString("F2", CultureInfo.InvariantCulture) + " MB";
     }
 
     public static List<WallpaperState> GetDefaultPresets()

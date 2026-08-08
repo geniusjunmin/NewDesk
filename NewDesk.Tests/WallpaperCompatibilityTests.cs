@@ -31,6 +31,24 @@ public class WallpaperCompatibilityTests
         Assert.Equal("18", WallpaperTextRenderer.ResolveElementText(element, context));
     }
 
+    [Theory]
+    [InlineData("104857600", "100.00 MB")]
+    [InlineData("1610612736", "1.50 GB")]
+    [InlineData("1177505287", "1.10 GB")]
+    public void LegacyApiByteFormatting_ConvertsBytesToReadableUnits(string raw, string expected)
+    {
+        string formatted = WallpaperService.ApplyApiFormatting(raw, "流量单位转换 (B -> MB/GB)");
+
+        Assert.Equal(expected, formatted);
+    }
+
+    [Fact]
+    public void LegacyApiByteFormatting_InvalidOrDisabledValueStaysUnchanged()
+    {
+        Assert.Equal("123456", WallpaperService.ApplyApiFormatting("123456", "无"));
+        Assert.Equal("unknown", WallpaperService.ApplyApiFormatting("unknown", "流量单位转换 (B -> MB/GB)"));
+    }
+
     [Fact]
     public void DataSourceElement_RendersCachedValue()
     {
