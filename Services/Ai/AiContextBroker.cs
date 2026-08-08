@@ -14,7 +14,9 @@ public class AiContextResult
 
 public static class AiContextBroker
 {
-    public static AiContextResult BuildContextPrompt(AiDataCategory requestedCategories = AiDataCategory.None)
+    public static AiContextResult BuildContextPrompt(
+        AiDataCategory requestedCategories = AiDataCategory.None,
+        AiDataCategory oneTimeAllowedCategories = AiDataCategory.None)
     {
         var settings = SettingsService.LoadSettings();
         var sb = new StringBuilder();
@@ -43,7 +45,8 @@ public static class AiContextBroker
         }
 
         // 2. Wallpaper Context
-        if (settings.AllowAiWallpaperContext && requestedCategories.HasFlag(AiDataCategory.Wallpaper))
+        if ((settings.AllowAiWallpaperContext || oneTimeAllowedCategories.HasFlag(AiDataCategory.Wallpaper)) &&
+            requestedCategories.HasFlag(AiDataCategory.Wallpaper))
         {
             sb.AppendLine($"[当前桌面壁纸: {settings.CurrentWallpaperName ?? "默认壁纸"}]");
             included |= AiDataCategory.Wallpaper;

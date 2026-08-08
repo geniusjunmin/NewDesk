@@ -205,6 +205,8 @@
         <!-- Bottom Action Bar -->
         <Grid Grid.Row="2">
             <Button x:Name="BackButton" Content="返回" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Width="100" Click="BackButton_Click" Visibility="Collapsed"/>
+            <Button x:Name="AiSetupButton" Content="✨ AI 帮我完成设置" Style="{StaticResource SecondaryButton}"
+                    HorizontalAlignment="Center" Width="170" Click="AiSetupButton_Click"/>
             <Button x:Name="NextButton" Content="下一步" Style="{StaticResource ModernButton}" HorizontalAlignment="Right" Width="120" Click="NextButton_Click"/>
         </Grid>
     </Grid>

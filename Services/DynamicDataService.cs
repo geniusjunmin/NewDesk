@@ -332,7 +332,7 @@ public static class DynamicDataService
         return source.LastCachedValue ?? "——";
     }
 
-    private static ExtractionResult ExtractValue(string rawContent, string extractionType, string rule)
+    public static ExtractionResult Extract(string rawContent, string extractionType, string rule)
     {
         if (string.IsNullOrEmpty(rule) || extractionType == "Raw") return ExtractionResult.Success(rawContent);
 
@@ -365,6 +365,9 @@ public static class DynamicDataService
 
         return ExtractionResult.Success(rawContent);
     }
+
+    private static ExtractionResult ExtractValue(string rawContent, string extractionType, string rule) =>
+        Extract(rawContent, extractionType, rule);
 
     public static List<DynamicDataSource> GetDefaultPresets()
     {

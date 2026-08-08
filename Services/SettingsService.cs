@@ -42,7 +42,7 @@ public static class SettingsService
         try
         {
             string json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(AppDataPath.SettingsFile, json);
+            SafeFileWriter.WriteAllText(AppDataPath.SettingsFile, json);
         }
         catch (Exception ex)
         {

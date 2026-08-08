@@ -31,7 +31,7 @@ public static class LocalModelScannerService
             var models = await provider.GetModelsAsync(cancellationToken);
             if (models.Count > 0)
             {
-                ollamaConfig.SelectedModel = models[0].Id;
+                ollamaConfig.AvailableModels = models.Select(model => model.Id).ToList();
                 detectedList.Add(ollamaConfig);
             }
         }
@@ -53,7 +53,7 @@ public static class LocalModelScannerService
             var models = await provider.GetModelsAsync(cancellationToken);
             if (models.Count > 0)
             {
-                lmStudioConfig.SelectedModel = models[0].Id;
+                lmStudioConfig.AvailableModels = models.Select(model => model.Id).ToList();
                 detectedList.Add(lmStudioConfig);
             }
         }

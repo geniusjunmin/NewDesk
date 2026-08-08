@@ -24,7 +24,8 @@ public enum AiDataCategory
     PasswordMetadata = 16,
     Logs = 32,
     Clipboard = 64,
-    SystemInfo = 128
+    SystemInfo = 128,
+    AppSettings = 256
 }
 
 public static class AiPrivacyGuard
@@ -33,7 +34,8 @@ public static class AiPrivacyGuard
         AiProviderConfig provider,
         DataSensitivity sensitivity,
         AiDataCategory categories,
-        string rawPrompt)
+        string rawPrompt,
+        AiDataCategory oneTimeAllowedCategories = AiDataCategory.None)
     {
         var settings = SettingsService.LoadSettings();
 
@@ -60,11 +62,15 @@ public static class AiPrivacyGuard
         {
             throw new InvalidOperationException("【隐私防护动效】当前未授权 AI 访问提醒事项上下文。");
         }
-        if (categories.HasFlag(AiDataCategory.Wallpaper) && !settings.AllowAiWallpaperContext)
+        if (categories.HasFlag(AiDataCategory.Wallpaper) &&
+            !settings.AllowAiWallpaperContext &&
+            !IsAllowedOneTime(AiDataCategory.Wallpaper, oneTimeAllowedCategories))
         {
             throw new InvalidOperationException("【隐私防护动效】当前未授权 AI 访问壁纸上下文。");
         }
-        if (categories.HasFlag(AiDataCategory.DynamicData) && !settings.AllowAiDynamicDataContext)
+        if (categories.HasFlag(AiDataCategory.DynamicData) &&
+            !settings.AllowAiDynamicDataContext &&
+            !IsAllowedOneTime(AiDataCategory.DynamicData, oneTimeAllowedCategories))
         {
             throw new InvalidOperationException("【隐私防护动效】当前未授权 AI 访问动态数据上下文。");
         }
@@ -80,5 +86,16 @@ public static class AiPrivacyGuard
         {
             throw new InvalidOperationException("【隐私防护动效】当前未授权 AI 访问系统设备信息。");
         }
+        if (categories.HasFlag(AiDataCategory.AppSettings) &&
+            !IsAllowedOneTime(AiDataCategory.AppSettings, oneTimeAllowedCategories))
+        {
+            throw new InvalidOperationException("【隐私防护动效】当前请求未获得一次性应用设置摘要授权。");
+        }
+    }
+
+    private static bool IsAllowedOneTime(AiDataCategory category, AiDataCategory grants)
+    {
+        const AiDataCategory allowed = AiDataCategory.AppSettings | AiDataCategory.Wallpaper | AiDataCategory.DynamicData;
+        return allowed.HasFlag(category) && grants.HasFlag(category);
     }
 }

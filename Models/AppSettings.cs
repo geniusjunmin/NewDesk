@@ -91,7 +91,7 @@ public class AppSettings
     public bool AllowCloudFallback { get; set; } = false;
     public bool AllowBackgroundCloudRequests { get; set; } = false;
 
-    public string LastRunVersion { get; set; } = "2.2.4";
+    public string LastRunVersion { get; set; } = Services.AppVersionService.Current;
 
     public AppSettings()
     {

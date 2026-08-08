@@ -1,0 +1,131 @@
+<Window x:Class="NewDesk.Dialogs.AiSmartSetupDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AI 智能设置" Width="980" Height="700" MinWidth="820" MinHeight="600"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource WindowBackground}">
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,18">
+            <TextBlock Text="✨ AI 智能设置" Style="{StaticResource Header1TextStyle}"/>
+            <TextBlock x:Name="StepSubtitleText" Text="告诉 NewDesk 你希望怎么使用电脑" Style="{StaticResource CaptionTextStyle}" Margin="0,6,0,0"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid x:Name="IntentStepPanel">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <TextBox x:Name="IntentTextBox" Grid.Row="0" MinHeight="145" Padding="14" AcceptsReturn="True"
+                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         ToolTip="例如：隐私优先，只用本地 AI，深色主题，壁纸每小时切换，桌面显示日期和天气。"/>
+                <WrapPanel Grid.Row="1" Margin="0,14,0,14">
+                    <Button Content="隐私优先" Tag="隐私优先" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
+                    <Button Content="效率优先" Tag="效率优先" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
+                    <Button Content="简洁模式" Tag="简洁模式" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
+                    <Button Content="本地 AI" Tag="尽量使用本地 AI" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
+                    <Button Content="深色模式" Tag="使用深色模式" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
+                    <Button Content="桌面信息丰富" Tag="桌面信息丰富" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
+                    <Button Content="只设计壁纸" Tag="只设计壁纸" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
+                </WrapPanel>
+                <Border Grid.Row="2" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="当前 AI" Style="{StaticResource Header2TextStyle}"/>
+                        <TextBlock x:Name="ProviderText" Margin="0,8,0,0" Style="{StaticResource BodyTextStyle}"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="LoadingStepPanel" Visibility="Collapsed">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="400">
+                    <ProgressBar IsIndeterminate="True" Height="6" Margin="0,0,0,24"/>
+                    <TextBlock Text="AI 正在分析" Style="{StaticResource Header2TextStyle}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="✓ 当前设置&#x0a;✓ AI Provider&#x0a;✓ 当前桌面&#x0a;✓ DynamicData&#x0a;✓ 显示器尺寸"
+                               Style="{StaticResource BodyTextStyle}" Margin="0,18,0,0" LineHeight="28"/>
+                </StackPanel>
+            </Grid>
+
+            <Grid x:Name="ReviewStepPanel" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="2*"/>
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="设置变更" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,10"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="DiffItemsControl">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="0,0,0,1" Padding="0,10">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" Margin="0,2,10,0"/>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
+                                                    <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                                                        <Run Text="{Binding CurrentValue}"/><Run Text="  →  "/><Run Text="{Binding RecommendedValue}" FontWeight="SemiBold"/>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Reason}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                                    <TextBlock Text="{Binding RiskLevel}" Foreground="{DynamicResource WarningBrush}" FontSize="11" Margin="0,3,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Text="方案摘要" Style="{StaticResource Header2TextStyle}"/>
+                        <TextBlock x:Name="PlanTitleText" FontWeight="SemiBold" Margin="0,10,0,4" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="PlanSummaryText" Style="{StaticResource BodyTextStyle}" TextWrapping="Wrap"/>
+                        <Border x:Name="WallpaperPreviewPlaceholder" Background="{DynamicResource SurfaceSecondaryBackground}" CornerRadius="8" Height="180" Margin="0,16,0,0" ClipToBounds="True">
+                            <Grid>
+                                <Image x:Name="WallpaperPreviewImage" Stretch="UniformToFill"/>
+                                <TextBlock x:Name="WallpaperPreviewText" Text="该方案不包含壁纸修改" Style="{StaticResource CaptionTextStyle}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="20"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel x:Name="ClarificationPanel" Visibility="Collapsed" Margin="0,16,0,0">
+                            <TextBlock Text="AI 需要你补充" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="QuestionsText" TextWrapping="Wrap" Margin="0,6,0,6"/>
+                            <TextBox x:Name="ClarificationAnswerTextBox" MinHeight="60" AcceptsReturn="True" TextWrapping="Wrap"/>
+                            <Button Content="回答并重新分析" Style="{StaticResource SecondaryButton}" Margin="0,8,0,0" Click="AnswerClarification_Click"/>
+                        </StackPanel>
+                        <CheckBox x:Name="PrivacyApprovalCheckBox" Visibility="Collapsed" Margin="0,16,0,0"
+                                  Content="我同意以上 AI 数据权限变化" Foreground="{DynamicResource WarningBrush}"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,18,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Content="取消" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="Cancel_Click"/>
+                <Button x:Name="StopButton" Content="停止生成" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Visibility="Collapsed" Click="Stop_Click"/>
+                <Button x:Name="RegenerateButton" Content="重新生成" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Visibility="Collapsed" Click="Regenerate_Click"/>
+                <Button x:Name="AnalyzeButton" Content="✨ 分析并建议" Style="{StaticResource ModernButton}" Margin="8,0,0,0" Click="Analyze_Click"/>
+                <Button x:Name="SafeApplyButton" Content="只应用安全项" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Visibility="Collapsed" Click="SafeApply_Click"/>
+                <Button x:Name="ApplyButton" Content="应用我确认的配置" Style="{StaticResource ModernButton}" Margin="8,0,0,0" Visibility="Collapsed" Click="Apply_Click"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

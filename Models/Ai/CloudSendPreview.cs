@@ -13,5 +13,6 @@ public class CloudSendPreview
     public bool IncludesDynamicDataContext { get; set; }
     public bool IncludesClipboard { get; set; }
     public bool IncludesSystemInfo { get; set; }
+    public bool IncludesAppSettings { get; set; }
     public string SanitizedPreview { get; set; } = string.Empty;
 }

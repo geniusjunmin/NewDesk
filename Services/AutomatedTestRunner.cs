@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using NewDesk.Dialogs;
 using NewDesk.Models;
 using NewDesk.Models.Ai;
+using NewDesk.Models.Ai.Configuration;
 using NewDesk.Services.Ai;
 using NewDesk.Services.Ai.Tools;
 using NewDesk.Services.Security;
@@ -185,7 +186,7 @@ public static class AutomatedTestRunner
                 mainWindow.NavigateTo("Help");
             });
 
-            RunTest("Dialog Windows Instantiation (ConfirmDialog, SetupWizardWindow, ApiDataWizardWindow)", () =>
+            RunTest("Dialog Windows Instantiation (setup, API, AI smart setup and wallpaper designer)", () =>
             {
                 var settings = SettingsService.LoadSettings();
                 var confirm = new ConfirmDialog("Test Title", "Test Message");
@@ -193,6 +194,19 @@ public static class AutomatedTestRunner
 
                 var testElem = new TextElementState { Text = "Test API", DynamicType = "Api" };
                 var apiWizard = new ApiDataWizardWindow(testElem);
+                var smartSetup = new AiSmartSetupDialog(AiSetupMode.SuggestOnly);
+                var wallpaperDesigner = new AiWallpaperDesignerDialog();
+                var localProvider = new AiProviderConfig
+                {
+                    Kind = AiProviderKind.Ollama,
+                    Name = "Test Ollama",
+                    BaseUrl = "http://localhost:11434/v1",
+                    AvailableModels = ["test-model"]
+                };
+                var bootstrapService = new AiSetupBootstrapService(saveProvider: _ => { });
+                var bootstrap = new AiSetupBootstrapDialog(
+                    new AiSetupBootstrapResult { DetectedProviders = [localProvider] },
+                    bootstrapService);
             });
 
             RunTest("WallpaperEditorWindow 3-Column Editor Instantiation & State Loading", () =>

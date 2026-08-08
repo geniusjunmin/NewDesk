@@ -46,6 +46,7 @@ public partial class WallpaperEditorWindow : Window
     public WallpaperEditorWindow(WallpaperState? wallpaperState = null)
     {
         InitializeComponent();
+        _currentWallpaper = wallpaperState;
 
         _undoManager.StateChanged += (s, e) => UpdateUndoRedoButtons();
 
@@ -172,6 +173,7 @@ public partial class WallpaperEditorWindow : Window
         {
             BackgroundImage.Source = null;
         }
+        ApplyEditorBackground(state);
 
         CanvasBorder.Width = _currentWallpaper.DesignWidth;
         CanvasBorder.Height = _currentWallpaper.DesignHeight;
@@ -513,6 +515,90 @@ public partial class WallpaperEditorWindow : Window
     private void SaveButton_Click(object sender, RoutedEventArgs e)
     {
         SaveCurrentWallpaper();
+    }
+
+    private void AiDesignButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new AiWallpaperDesignerDialog(_currentWallpaper) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Draft == null || dialog.SavedAndApplied) return;
+        if (_currentWallpaper != null)
+        {
+            int index = _wallpapers.IndexOf(_currentWallpaper);
+            if (index >= 0) _wallpapers[index] = dialog.Draft;
+            else _wallpapers.Add(dialog.Draft);
+        }
+        else
+        {
+            _wallpapers.Add(dialog.Draft);
+        }
+        SelectWallpaper(dialog.Draft);
+        _isDirty = true;
+        UpdateWindowTitle();
+    }
+
+    private void AiOptimizeElementButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentWallpaper == null || _selectedElement == null)
+        {
+            ToastManager.Show("AI 优化布局", "请先选择一个文字元素。", ToastType.Info);
+            return;
+        }
+
+        string prompt = $"只优化当前选中元素的布局和视觉效果：类型={_selectedElement.DynamicType ?? "Text"}，" +
+                        $"位置=({_selectedElement.X:F0},{_selectedElement.Y:F0})，字体大小={_selectedElement.FontSize:F0}。";
+        var dialog = new AiWallpaperDesignerDialog(_currentWallpaper, prompt, editorOnly: true) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Draft == null) return;
+        var candidate = dialog.Draft.TextElements
+            .OrderBy(element => Math.Abs(element.ZIndex - _selectedElement.ZIndex))
+            .FirstOrDefault();
+        if (candidate == null) return;
+
+        _undoManager.PushSnapshot(_currentWallpaper.TextElements);
+        _selectedElement.X = candidate.X;
+        _selectedElement.Y = candidate.Y;
+        _selectedElement.FontSize = candidate.FontSize;
+        _selectedElement.FontFamily = candidate.FontFamily;
+        _selectedElement.Color = candidate.Color;
+        _selectedElement.Alignment = candidate.Alignment;
+        _selectedElement.Bold = candidate.Bold;
+        _selectedElement.Italic = candidate.Italic;
+        _selectedElement.Underline = candidate.Underline;
+        _selectedElement.ShadowEnabled = candidate.ShadowEnabled;
+        _selectedElement.StrokeEnabled = candidate.StrokeEnabled;
+        _selectedElement.BackgroundEnabled = candidate.BackgroundEnabled;
+        if (AllowAiContentCheckBox.IsChecked == true)
+        {
+            _selectedElement.Text = candidate.Text;
+            _selectedElement.DynamicType = candidate.DynamicType;
+            _selectedElement.DataSourceId = candidate.DataSourceId;
+        }
+        _isDirty = true;
+        RenderCanvasElements();
+        UpdatePropertiesPanel();
+        UpdateWindowTitle();
+    }
+
+    private void ApplyEditorBackground(WallpaperState state)
+    {
+        if (state.BackgroundMode == WallpaperBackgroundMode.LinearGradient)
+        {
+            Color first = ParseColor(state.BackgroundColor1, Color.FromRgb(15, 23, 42));
+            Color second = ParseColor(state.BackgroundColor2, Color.FromRgb(30, 41, 59));
+            double radians = state.BackgroundGradientAngle * Math.PI / 180;
+            double x = Math.Cos(radians) * 0.5;
+            double y = Math.Sin(radians) * 0.5;
+            CanvasBorder.Background = new LinearGradientBrush(first, second, new Point(0.5 - x, 0.5 - y), new Point(0.5 + x, 0.5 + y));
+        }
+        else
+        {
+            CanvasBorder.Background = new SolidColorBrush(ParseColor(state.BackgroundColor1, Color.FromRgb(15, 23, 42)));
+        }
+    }
+
+    private static Color ParseColor(string value, Color fallback)
+    {
+        try { return (Color)ColorConverter.ConvertFromString(value); }
+        catch { return fallback; }
     }
 
     // Phase 27: Save wallpapers via WallpaperService

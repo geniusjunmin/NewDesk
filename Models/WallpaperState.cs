@@ -3,11 +3,23 @@ using System.Collections.Generic;
 
 namespace NewDesk.Models;
 
+public enum WallpaperBackgroundMode
+{
+    Auto,
+    Image,
+    Solid,
+    LinearGradient
+}
+
 public class WallpaperState
 {
     public string Name { get; set; } = string.Empty;
     public string? BackgroundImagePath { get; set; }
     public string? BackgroundAssetId { get; set; }
+    public WallpaperBackgroundMode BackgroundMode { get; set; } = WallpaperBackgroundMode.Auto;
+    public string BackgroundColor1 { get; set; } = "#0F172A";
+    public string BackgroundColor2 { get; set; } = "#1E293B";
+    public double BackgroundGradientAngle { get; set; } = 135;
     public List<TextElementState> TextElements { get; set; } = new();
     public int RefreshIntervalMinutes { get; set; } = 0; // 0 means disabled
     public double DesignWidth { get; set; } = 1920; // Default fallback

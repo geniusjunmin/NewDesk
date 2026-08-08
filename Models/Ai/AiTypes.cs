@@ -52,6 +52,9 @@ public class AiProviderConfig
     public bool IsEnabled { get; set; } = true;
     public bool IsDefault { get; set; } = false;
 
+    [JsonIgnore]
+    public List<string> AvailableModels { get; set; } = new();
+
     // Overrides
     public bool? SupportsToolsOverride { get; set; }
     public bool? SupportsVisionOverride { get; set; }
@@ -72,6 +75,7 @@ public class AiProviderConfig
             TimeoutSeconds = this.TimeoutSeconds,
             IsEnabled = this.IsEnabled,
             IsDefault = this.IsDefault,
+            AvailableModels = new List<string>(this.AvailableModels),
             SupportsToolsOverride = this.SupportsToolsOverride,
             SupportsVisionOverride = this.SupportsVisionOverride,
             SupportsStructuredOutputOverride = this.SupportsStructuredOutputOverride

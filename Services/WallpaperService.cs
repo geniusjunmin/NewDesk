@@ -278,10 +278,8 @@ public static class WallpaperService
 
                         WallpaperPreviewRenderer.DrawWallpaperPreview(
                             dc,
-                            state.TextElements,
+                            state,
                             new Size(pixelWidth, pixelHeight),
-                            state.DesignWidth > 0 ? state.DesignWidth : 1920,
-                            state.DesignHeight > 0 ? state.DesignHeight : 1080,
                             bgImage,
                             renderContext);
                     }

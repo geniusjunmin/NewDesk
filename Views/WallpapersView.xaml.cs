@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using NewDesk.Dialogs;
@@ -47,22 +45,7 @@ public partial class WallpapersView : UserControl
             };
             IntervalComboBox.SelectedIndex = index;
 
-            // Load Wallpaper states
-            string path = AppDataPath.WallpapersFile;
-            if (!File.Exists(path) && File.Exists(Path.Combine(AppContext.BaseDirectory, "wallpapers.json")))
-            {
-                path = Path.Combine(AppContext.BaseDirectory, "wallpapers.json");
-            }
-
-            if (File.Exists(path))
-            {
-                string json = File.ReadAllText(path);
-                _wallpapers = JsonSerializer.Deserialize<List<WallpaperState>>(json) ?? new List<WallpaperState>();
-            }
-            else
-            {
-                _wallpapers = new List<WallpaperState>();
-            }
+            _wallpapers = WallpaperService.LoadWallpapers();
 
             WallpaperGalleryItemsControl.ItemsSource = null;
             WallpaperGalleryItemsControl.ItemsSource = _wallpapers;
@@ -78,17 +61,15 @@ public partial class WallpapersView : UserControl
         }
     }
 
-    private void SaveWallpapers()
+    private bool SaveWallpapers()
     {
-        try
+        var result = WallpaperService.SaveWallpapers(_wallpapers);
+        if (!result.IsSuccess)
         {
-            string json = JsonSerializer.Serialize(_wallpapers, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(AppDataPath.WallpapersFile, json);
+            ToastManager.Show("保存失败", result.Message, ToastType.Error);
+            return false;
         }
-        catch (Exception ex)
-        {
-            AppDataPath.LogError("WallpapersView.SaveWallpapers", ex);
-        }
+        return true;
     }
 
     private void RotationSettings_Changed(object sender, RoutedEventArgs e)
@@ -149,8 +130,8 @@ public partial class WallpapersView : UserControl
         var editor = new WallpaperEditorWindow(newState) { Owner = Window.GetWindow(this) };
         if (editor.ShowDialog() == true)
         {
-            _wallpapers.Add(newState);
-            SaveWallpapers();
+            if (!_wallpapers.Contains(newState)) _wallpapers.Add(newState);
+            if (!SaveWallpapers()) return;
             LoadData();
             ToastManager.Show("成功", "新壁纸模板创建成功。", ToastType.Success);
         }
@@ -161,15 +142,38 @@ public partial class WallpapersView : UserControl
         ShowAddWallpaperDialog();
     }
 
+    private void AiDesignWallpaperButton_Click(object sender, RoutedEventArgs e)
+    {
+        var current = _wallpapers.FirstOrDefault(wallpaper =>
+            string.Equals(wallpaper.Name, _settings.CurrentWallpaperName, StringComparison.Ordinal));
+        var dialog = new AiWallpaperDesignerDialog(current) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true) return;
+        if (dialog.SavedAndApplied)
+        {
+            LoadData();
+            return;
+        }
+        if (dialog.Draft != null)
+        {
+            var editor = new WallpaperEditorWindow(dialog.Draft) { Owner = Window.GetWindow(this) };
+            if (editor.ShowDialog() == true) LoadData();
+        }
+    }
+
     private async void ApplyWallpaper_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button btn && btn.Tag is WallpaperState state)
         {
+            var result = await WallpaperService.GenerateAndSetWallpaperAsync(state);
+            if (!result.IsSuccess)
+            {
+                ToastManager.Show("壁纸应用失败", result.Message, ToastType.Error);
+                return;
+            }
+
             _settings.CurrentWallpaperName = state.Name;
             SettingsService.SaveSettings(_settings);
-
             WallpaperService.StartAutoRefresh(state);
-            await WallpaperService.RefreshAsync();
             ToastManager.Show("壁纸应用成功", $"已成功将“{state.Name}”设为当前壁纸。", ToastType.Success);
         }
     }
@@ -181,7 +185,7 @@ public partial class WallpapersView : UserControl
             var editor = new WallpaperEditorWindow(state) { Owner = Window.GetWindow(this) };
             if (editor.ShowDialog() == true)
             {
-                SaveWallpapers();
+                if (!SaveWallpapers()) return;
                 LoadData();
                 ToastManager.Show("成功", "壁纸配置更新成功。", ToastType.Success);
             }
@@ -200,7 +204,7 @@ public partial class WallpapersView : UserControl
             if (dialog.ShowDialog() == true)
             {
                 _wallpapers.Remove(state);
-                SaveWallpapers();
+                if (!SaveWallpapers()) return;
                 LoadData();
                 ToastManager.Show("已删除", $"已删除壁纸“{state.Name}”。", ToastType.Info);
             }

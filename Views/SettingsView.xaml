@@ -12,8 +12,46 @@
                 </StackPanel>
             </Grid>
 
+            <Border Style="{StaticResource CardStyle}" BorderBrush="#8B5CF6" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="✨ AI 智能设置" Style="{StaticResource Header2TextStyle}"/>
+                    <TextBlock Text="告诉 NewDesk 你希望怎么使用电脑；AI 只生成方案，确认后才会事务化应用。"
+                               Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,12" TextWrapping="Wrap"/>
+                    <TextBox x:Name="SmartSetupPromptTextBox" MinHeight="88" Padding="12" AcceptsReturn="True" TextWrapping="Wrap"
+                             ToolTip="例如：隐私优先，只用本地 AI，深色主题，壁纸每小时切换，桌面显示日期和天气。"/>
+                    <WrapPanel Margin="0,12,0,8">
+                        <Button Content="✨ 分析并建议" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="AnalyzeSmartSetup_Click"/>
+                        <Button Content="⚡ 一键智能配置" Style="{StaticResource ModernButton}" Margin="0,0,8,8" Click="ApplySmartSetup_Click"/>
+                        <Button Content="🖼 只配置桌面" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="WallpaperSmartSetup_Click"/>
+                        <Button Content="↶ 撤销上次 AI 设置" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="UndoSmartSetup_Click"/>
+                        <Button Content="🩺 检查设置" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="RunDiagnostics_Click"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="DiagnosticsSummaryText" Style="{StaticResource CaptionTextStyle}"
+                               Margin="0,0,0,8" TextWrapping="Wrap"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="CurrentAiText" VerticalAlignment="Center" Style="{StaticResource CaptionTextStyle}"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button x:Name="SmartScanLocalButton" Content="自动寻找本地 AI" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="ScanLocalModelsButton_Click"/>
+                            <Button Content="配置 AI 服务" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="AddAiProviderButton_Click"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <TabControl x:Name="ManualSettingsTabs" Margin="0,4,0,14" SelectionChanged="ManualSettingsTabs_SelectionChanged">
+                <TabItem Header="常用设置"/>
+                <TabItem Header="AI 与隐私"/>
+                <TabItem Header="快捷键"/>
+                <TabItem Header="安全"/>
+                <TabItem Header="数据与高级"/>
+            </TabControl>
+
             <!-- Section 0: AI & LLM Service Configuration -->
-            <Border Style="{StaticResource CardStyle}">
+            <Border x:Name="AiProvidersSection" Style="{StaticResource CardStyle}" Visibility="Collapsed">
                 <StackPanel>
                     <Grid Margin="0,0,0,12">
                         <Grid.ColumnDefinitions>
@@ -63,7 +101,7 @@
             </Border>
 
             <!-- Section 0.5: AI Privacy & Network Controls (Phase 16) -->
-            <Border Style="{StaticResource CardStyle}">
+            <Border x:Name="AiPrivacySection" Style="{StaticResource CardStyle}" Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock Text="🛡️ AI 隐私与网络安全控制" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,12"/>
                     <TextBlock Text="所有本地机密（主密码、密码文段、TOTP 密钥、API Key）永远不会发送给 AI。" Style="{StaticResource CaptionTextStyle}" Foreground="#38BDF8" Margin="0,0,0,12"/>
@@ -104,7 +142,7 @@
             </Border>
 
             <!-- Section 1: General Settings -->
-            <Border Style="{StaticResource CardStyle}">
+            <Border x:Name="GeneralSettingsSection" Style="{StaticResource CardStyle}">
                 <StackPanel>
                     <TextBlock Text="常规设置" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,12"/>
 
@@ -125,7 +163,7 @@
             </Border>
 
             <!-- Section 2: Hotkeys (Phase 17) -->
-            <Border Style="{StaticResource CardStyle}">
+            <Border x:Name="HotkeySettingsSection" Style="{StaticResource CardStyle}" Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock Text="⌨️ 全局快捷键配置" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,12"/>
 
@@ -176,7 +214,7 @@
             </Border>
 
             <!-- Section 3: Notifications -->
-            <Border Style="{StaticResource CardStyle}">
+            <Border x:Name="NotificationSettingsSection" Style="{StaticResource CardStyle}">
                 <StackPanel>
                     <TextBlock Text="通知与提醒" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,12"/>
 
@@ -204,7 +242,7 @@
             </Border>
 
             <!-- Section 4: Security & Password Vault -->
-            <Border Style="{StaticResource CardStyle}">
+            <Border x:Name="SecuritySettingsSection" Style="{StaticResource CardStyle}" Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock Text="安全与密码库" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,12"/>
 
@@ -243,7 +281,7 @@
             </Border>
 
             <!-- Section 5: Features Toggle -->
-            <Border Style="{StaticResource CardStyle}">
+            <Border x:Name="FeatureSettingsSection" Style="{StaticResource CardStyle}">
                 <StackPanel>
                     <TextBlock Text="功能模块展示" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,12"/>
                     <CheckBox x:Name="EnablePasswordsCheckBox" Content="密码管理" Style="{StaticResource ToggleSwitchStyle}" IsChecked="True" Click="ImmediateSave_Click" Margin="0,0,0,8"/>
@@ -254,7 +292,7 @@
             </Border>
 
             <!-- Section 6: Appearance & Theme -->
-            <Border Style="{StaticResource CardStyle}">
+            <Border x:Name="ThemeSettingsSection" Style="{StaticResource CardStyle}">
                 <StackPanel>
                     <TextBlock Text="外观主题" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,12"/>
                     <StackPanel Orientation="Horizontal">
@@ -266,7 +304,7 @@
             </Border>
 
             <!-- Section 7: Data & Backup -->
-            <Border Style="{StaticResource CardStyle}">
+            <Border x:Name="DataSettingsSection" Style="{StaticResource CardStyle}" Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock Text="数据与便携备份" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,12"/>
 
@@ -296,7 +334,7 @@
             </Border>
 
             <!-- Section 8: Re-run Setup Wizard -->
-            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,24">
+            <Border x:Name="AdvancedSettingsSection" Style="{StaticResource CardStyle}" Margin="0,0,0,24" Visibility="Collapsed">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>

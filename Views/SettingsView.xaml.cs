@@ -10,6 +10,9 @@ using NewDesk.Models;
 using NewDesk.Models.Ai;
 using NewDesk.Services;
 using NewDesk.Services.Security;
+using NewDesk.Models.Ai.Configuration;
+using NewDesk.Services.Ai;
+using NewDesk.Services.Ai.Configuration;
 using ThemeMode = NewDesk.Models.ThemeMode;
 
 namespace NewDesk.Views;
@@ -89,6 +92,8 @@ public partial class SettingsView : UserControl
             TxtClipboardAiHotkey.Text = _settings.ClipboardAiHotkey?.ToString() ?? "Ctrl + Shift + A";
 
             LoadAiProvidersList();
+            UpdateSmartSetupProviderStatus();
+            RefreshDiagnosticsSummary();
         }
         catch (Exception ex)
         {
@@ -108,6 +113,107 @@ public partial class SettingsView : UserControl
             AiProvidersListView.ItemsSource = providers;
         }
         catch { }
+    }
+
+    private void UpdateSmartSetupProviderStatus()
+    {
+        var provider = AiProviderRegistry.GetDefaultProvider();
+        if (provider == null)
+        {
+            CurrentAiText.Text = "当前 AI：尚未配置 AI。";
+            return;
+        }
+
+        bool isLocal = NetworkEndpointClassifier.IsLocalEndpoint(provider.BaseUrl);
+        CurrentAiText.Text = $"当前 AI：{provider.Name} / {provider.SelectedModel} · {(isLocal ? "🏠 本地" : "☁ Cloud")}";
+    }
+
+    private SettingsDiagnosticIssue[] GetDiagnosticIssues() => SettingsDiagnosticsService.Diagnose(
+        _settings,
+        WallpaperService.LoadWallpapers(),
+        DynamicDataService.LoadSources(),
+        AiProviderRegistry.GetAllProviders());
+
+    private void RefreshDiagnosticsSummary()
+    {
+        var issues = GetDiagnosticIssues();
+        DiagnosticsSummaryText.Text = issues.Length == 0
+            ? "🩺 设置检查：未发现明显问题"
+            : $"🩺 设置检查：{issues.Count(issue => issue.Severity == SettingsDiagnosticSeverity.Error)} 个错误，" +
+              $"{issues.Count(issue => issue.Severity == SettingsDiagnosticSeverity.Warning)} 个警告";
+    }
+
+    private void RunDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        var issues = GetDiagnosticIssues();
+        string message = issues.Length == 0
+            ? "未发现明显的设置问题。"
+            : string.Join("\n\n", issues.Select(issue =>
+                $"[{issue.Severity}] {issue.Title}\n{issue.Message}"));
+        MessageBox.Show(Window.GetWindow(this), message, "NewDesk 设置检查", MessageBoxButton.OK,
+            issues.Any(issue => issue.Severity == SettingsDiagnosticSeverity.Error)
+                ? MessageBoxImage.Error
+                : MessageBoxImage.Information);
+        RefreshDiagnosticsSummary();
+    }
+
+    private async void AnalyzeSmartSetup_Click(object sender, RoutedEventArgs e) =>
+        await OpenSmartSetupAsync(AiSetupMode.SuggestOnly);
+
+    private async void ApplySmartSetup_Click(object sender, RoutedEventArgs e) =>
+        await OpenSmartSetupAsync(AiSetupMode.SmartApply);
+
+    private void WallpaperSmartSetup_Click(object sender, RoutedEventArgs e)
+    {
+        var wallpapers = WallpaperService.LoadWallpapers();
+        var settings = SettingsService.LoadSettings();
+        var current = wallpapers.FirstOrDefault(wallpaper =>
+            string.Equals(wallpaper.Name, settings.CurrentWallpaperName, StringComparison.Ordinal));
+        var dialog = new AiWallpaperDesignerDialog(current) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true && dialog.SavedAndApplied) LoadSettingsUI();
+    }
+
+    private async Task OpenSmartSetupAsync(AiSetupMode mode)
+    {
+        var owner = Window.GetWindow(this);
+        if (await AiSetupBootstrapCoordinator.EnsureProviderAsync(owner, openManualEditorWhenNotDetected: true) == null)
+        {
+            UpdateSmartSetupProviderStatus();
+            return;
+        }
+
+        var dialog = new AiSmartSetupDialog(mode, SmartSetupPromptTextBox.Text)
+        {
+            Owner = owner
+        };
+        if (dialog.ShowDialog() == true) LoadSettingsUI();
+    }
+
+    private async void UndoSmartSetup_Click(object sender, RoutedEventArgs e)
+    {
+        var result = await new AiConfigurationApplyService().UndoLatestAsync();
+        ToastManager.Show(
+            result.IsSuccess ? "已撤销 AI 设置" : "撤销失败",
+            result.Message,
+            result.IsSuccess ? ToastType.Success : ToastType.Error);
+        if (result.IsSuccess) LoadSettingsUI();
+    }
+
+    private void ManualSettingsTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AiProvidersSection == null) return;
+        int selected = ManualSettingsTabs.SelectedIndex;
+        SetSectionVisibility(selected == 0, GeneralSettingsSection, NotificationSettingsSection, FeatureSettingsSection, ThemeSettingsSection);
+        SetSectionVisibility(selected == 1, AiProvidersSection, AiPrivacySection);
+        SetSectionVisibility(selected == 2, HotkeySettingsSection);
+        SetSectionVisibility(selected == 3, SecuritySettingsSection);
+        SetSectionVisibility(selected == 4, DataSettingsSection, AdvancedSettingsSection);
+    }
+
+    private static void SetSectionVisibility(bool visible, params FrameworkElement[] sections)
+    {
+        foreach (var section in sections)
+            section.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void AddAiProviderButton_Click(object sender, RoutedEventArgs e)
@@ -157,19 +263,18 @@ public partial class SettingsView : UserControl
 
         try
         {
-            var detected = await Services.Ai.LocalModelScannerService.ScanLocalModelsAsync();
-            if (detected.Count > 0)
+            var provider = await AiSetupBootstrapCoordinator.EnsureProviderAsync(
+                Window.GetWindow(this),
+                openManualEditorWhenNotDetected: false);
+            if (provider != null)
             {
-                foreach (var p in detected)
-                {
-                    Services.Ai.AiProviderRegistry.SaveProvider(p);
-                }
                 LoadAiProvidersList();
-                ToastManager.Show("扫描成功", $"检测到 {detected.Count} 个本地 LLM 服务 (Ollama / LM Studio) 并已自动添加！", ToastType.Success);
+                UpdateSmartSetupProviderStatus();
+                ToastManager.Show("已选择本地 AI", $"{provider.Name} / {provider.SelectedModel}", ToastType.Success);
             }
             else
             {
-                ToastManager.Show("未检测到本地模型", "未在本地端口 (11434/1234) 检测到运行中的 Ollama 或 LM Studio。", ToastType.Info);
+                ToastManager.Show("未选择本地模型", "没有检测到本地 AI，或你跳过了本次选择。", ToastType.Info);
             }
         }
         catch (Exception ex)

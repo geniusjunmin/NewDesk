@@ -4,6 +4,9 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using NewDesk.Dialogs;
+using NewDesk.Models.Ai.Configuration;
+using NewDesk.Services;
 
 namespace NewDesk.Views;
 
@@ -43,8 +46,25 @@ public partial class CommandPaletteWindow : Window
             new PaletteCommandItem { Title = "🤖 导航至 AI 助手", Description = "与本地/云端 LLM 大语言模型对话", ShortcutKey = "Alt+5", Action = () => mainWindow.NavigateTo("AiAssistant") },
             new PaletteCommandItem { Title = "⚙ 导航至 系统设置", Description = "管理配置文件、快捷键与主题外观", ShortcutKey = "Alt+6", Action = () => mainWindow.NavigateTo("Settings") },
             new PaletteCommandItem { Title = "🔒 锁定密码库", Description = "立即清空内存中的主密码并恢复锁定状态", ShortcutKey = "Ctrl+L", Action = () => Services.DataService.MasterPassword = null },
-            new PaletteCommandItem { Title = "🖼 轮播下一张桌面壁纸", Description = "触发 1 次桌面壁纸轮播", ShortcutKey = "Ctrl+W", Action = () => _ = Services.WallpaperService.RotateNextAsync() }
+            new PaletteCommandItem { Title = "🖼 轮播下一张桌面壁纸", Description = "触发 1 次桌面壁纸轮播", ShortcutKey = "Ctrl+W", Action = () => _ = Services.WallpaperService.RotateNextAsync() },
+            new PaletteCommandItem { Title = "✨ AI 智能设置", Description = "用自然语言分析并安全配置 NewDesk", Action = () => _ = OpenAiSmartSetupAsync(mainWindow) },
+            new PaletteCommandItem { Title = "✨ AI 设计桌面", Description = "生成可预览、可撤销的桌面布局", Action = () => _ = OpenAiWallpaperDesignerAsync(mainWindow) }
         };
+    }
+
+    private static async Task OpenAiSmartSetupAsync(MainWindow owner)
+    {
+        if (await AiSetupBootstrapCoordinator.EnsureProviderAsync(owner, openManualEditorWhenNotDetected: true) == null) return;
+        new AiSmartSetupDialog(AiSetupMode.SmartApply) { Owner = owner }.ShowDialog();
+    }
+
+    private static async Task OpenAiWallpaperDesignerAsync(MainWindow owner)
+    {
+        if (await AiSetupBootstrapCoordinator.EnsureProviderAsync(owner, openManualEditorWhenNotDetected: true) == null) return;
+        var settings = SettingsService.LoadSettings();
+        var current = WallpaperService.LoadWallpapers().FirstOrDefault(wallpaper =>
+            string.Equals(wallpaper.Name, settings.CurrentWallpaperName, StringComparison.Ordinal));
+        new AiWallpaperDesignerDialog(current) { Owner = owner }.ShowDialog();
     }
 
     private void FilterCommands(string query)

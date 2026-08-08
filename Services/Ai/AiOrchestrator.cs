@@ -33,6 +33,10 @@ public class AiTurnRequest
     public IProgress<ToolExecutionDisplayInfo>? ToolExecutionProgress { get; set; }
     public bool EnableTools { get; set; } = false;
     public HashSet<string> AllowedToolNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public string? SystemPromptOverride { get; set; }
+    public double? Temperature { get; set; }
+    public int? MaxTokens { get; set; }
+    public AiDataCategory OneTimeAllowedCategories { get; set; } = AiDataCategory.None;
 }
 
 public enum AiTaskProfile
@@ -71,19 +75,29 @@ public static class AiOrchestrator
         var outboundMessages = AiOutboundContextBuilder.BuildMessages(turnRequest.ConversationHistory, turnRequest.UserPrompt);
 
         // 4. Build Context
-        var contextResult = AiContextBroker.BuildContextPrompt(turnRequest.RequestedContextCategories);
+        var contextResult = AiContextBroker.BuildContextPrompt(
+            turnRequest.RequestedContextCategories,
+            turnRequest.OneTimeAllowedCategories);
 
         // 5. Calculate Actual Categories
         var actualCategories = turnRequest.DataCategories | contextResult.IncludedCategories;
 
         // 6. Privacy Guard Validation
         string sanitizedPrompt = SecretRedactor.Redact(turnRequest.UserPrompt);
-        AiPrivacyGuard.ValidateRequest(providerConfig, turnRequest.DataSensitivity, actualCategories, sanitizedPrompt);
+        AiPrivacyGuard.ValidateRequest(
+            providerConfig,
+            turnRequest.DataSensitivity,
+            actualCategories,
+            sanitizedPrompt,
+            turnRequest.OneTimeAllowedCategories);
 
         // 7. System Prompt Construction
-        string systemPrompt = string.IsNullOrEmpty(contextResult.Prompt)
+        string baseSystemPrompt = string.IsNullOrWhiteSpace(turnRequest.SystemPromptOverride)
             ? "你是一个专业、高效的 Windows 桌面 AI 助手。"
-            : $"你是一个专业、高效的 Windows 桌面 AI 助手。\n\n{contextResult.Prompt}";
+            : turnRequest.SystemPromptOverride;
+        string systemPrompt = string.IsNullOrEmpty(contextResult.Prompt)
+            ? baseSystemPrompt
+            : $"{baseSystemPrompt}\n\n{contextResult.Prompt}";
 
         // 8. Cloud Mode & Consent Handling
         var settings = SettingsService.LoadSettings();
@@ -149,6 +163,8 @@ public static class AiOrchestrator
                 Model = turnRequest.ModelOverride ?? providerConfig.SelectedModel,
                 Messages = outboundMessages,
                 SystemPrompt = systemPrompt,
+                Temperature = turnRequest.Temperature ?? 0.7,
+                MaxTokens = turnRequest.MaxTokens ?? 4096,
                 Stream = providerConfig.Streaming && progress != null && currentRound == 1,
                 Tools = toolDefs
             };

@@ -11,6 +11,24 @@ public static class WallpaperPreviewRenderer
 {
     public static void DrawWallpaperPreview(
         DrawingContext dc,
+        WallpaperState state,
+        Size renderSize,
+        ImageSource? bgImage = null,
+        WallpaperRenderContext? renderContext = null)
+    {
+        WallpaperBackgroundRenderer.Draw(dc, state, renderSize, bgImage);
+        DrawWallpaperPreview(
+            dc,
+            state.TextElements,
+            renderSize,
+            state.DesignWidth,
+            state.DesignHeight,
+            bgImage: null,
+            renderContext);
+    }
+
+    public static void DrawWallpaperPreview(
+        DrawingContext dc,
         List<TextElementState> layers,
         Size renderSize,
         double designWidth = 1920,
@@ -20,7 +38,7 @@ public static class WallpaperPreviewRenderer
     {
         if (renderSize.Width <= 0 || renderSize.Height <= 0) return;
 
-        // 1. Draw Background Image
+        // Legacy overload: callers can still supply an image directly.
         if (bgImage != null)
         {
             dc.DrawImage(bgImage, new Rect(0, 0, renderSize.Width, renderSize.Height));

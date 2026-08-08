@@ -38,6 +38,10 @@ public partial class CloudAiConsentDialog : Window
         {
             PanelContextItems.Children.Add(CreateContextItem("✓ 系统设备信息（OS、MachineName、ProcessorCount、.NET Version）"));
         }
+        if (preview.IncludesAppSettings)
+        {
+            PanelContextItems.Children.Add(CreateContextItem("✓ 应用设置摘要（不含密码、密钥和本地路径）"));
+        }
     }
 
     private TextBlock CreateContextItem(string text)

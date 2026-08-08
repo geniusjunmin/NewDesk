@@ -28,7 +28,7 @@ public class BackupManifest
 
 public static class BackupService
 {
-    public const string CurrentBackupVersion = "2.2.4";
+    public const string CurrentBackupVersion = AppVersionService.Current;
     private static readonly HashSet<string> WhitelistedDataFiles = new(StringComparer.OrdinalIgnoreCase)
     {
         "app_settings.json",

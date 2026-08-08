@@ -10,6 +10,8 @@
                     <TextBlock Text="⚡ 动态信息与 API 配置" Style="{StaticResource Header1TextStyle}"/>
                     <TextBlock Text="通过 API 或预设模板获取天气、温度等动态文本并展示在桌面" Style="{StaticResource SubHeaderTextStyle}" Margin="0,4,0,0"/>
                 </StackPanel>
+                <Button Content="✨ AI 帮我配置" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Style="{StaticResource ModernButton}" Click="AiConfigureButton_Click"/>
             </Grid>
 
             <Border Style="{StaticResource CardStyle}" Padding="16" Margin="0,0,0,16">
@@ -119,6 +121,14 @@
                     <StackPanel Margin="8,12,8,8">
                         <TextBlock Text="数据源名称：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
                         <TextBox x:Name="SourceNameTextBox" Margin="0,0,0,12"/>
+
+                        <TextBlock Text="数据源类型：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="SourceTypeComboBox" SelectedIndex="0" Margin="0,0,0,12" SelectionChanged="SourceTypeComboBox_SelectionChanged">
+                            <ComboBoxItem Content="HTTP API" Tag="Http"/>
+                            <ComboBoxItem Content="AI Text" Tag="AiText"/>
+                        </ComboBox>
+
+                        <StackPanel x:Name="HttpSettingsPanel">
                         <TextBlock Text="API URL 接口地址：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
                         <TextBox x:Name="ApiUrlTextBox" Text="https://wttr.in/Beijing?format=j1" Margin="0,0,0,12"/>
 
@@ -140,6 +150,22 @@
 
                         <TextBlock Text="格式化字符串 (Formatting)：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
                         <TextBox x:Name="ApiFormattingTextBox" Text="{}{0}" Margin="0,0,0,8"/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="AiTextSettingsPanel" Visibility="Collapsed">
+                            <TextBlock Text="AI Provider：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="AiTextProviderComboBox" DisplayMemberPath="Name" SelectedValuePath="ProviderId" Margin="0,0,0,12" SelectionChanged="AiTextProvider_SelectionChanged"/>
+                            <TextBlock Text="模型：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="AiTextModelTextBox" Margin="0,0,0,12"/>
+                            <TextBlock Text="Prompt：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="AiTextPromptTextBox" MinHeight="80" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                            <TextBlock Text="刷新间隔（分钟）：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="AiTextRefreshTextBox" Text="15" Margin="0,0,0,12"/>
+                            <TextBlock Text="缓存 TTL（分钟）：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
+                            <TextBox x:Name="AiTextCacheTtlTextBox" Text="15" Margin="0,0,0,12"/>
+                            <CheckBox x:Name="AiTextAllowBackgroundCloudCheckBox" Content="允许此数据源后台调用 Cloud AI" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="AiTextCloudPermissionStatusText" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap"/>
+                        </StackPanel>
                     </StackPanel>
                 </Expander>
             </Border>

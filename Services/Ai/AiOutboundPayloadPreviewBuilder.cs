@@ -59,6 +59,7 @@ public static class AiOutboundPayloadPreviewBuilder
             IncludesDynamicDataContext = actualCategories.HasFlag(AiDataCategory.DynamicData),
             IncludesClipboard = actualCategories.HasFlag(AiDataCategory.Clipboard),
             IncludesSystemInfo = actualCategories.HasFlag(AiDataCategory.SystemInfo),
+            IncludesAppSettings = actualCategories.HasFlag(AiDataCategory.AppSettings),
             SanitizedPreview = sb.ToString()
         };
     }
