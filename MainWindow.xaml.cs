@@ -342,7 +342,7 @@ public partial class MainWindow : Window
                         var state = wallpaperStates.FirstOrDefault(w => w.Name == _settings.CurrentWallpaperName);
                         if (state != null)
                         {
-                            WallpaperService.StartAutoRefresh(state);
+                            _ = RestoreCurrentWallpaperAsync(state);
                         }
                     }
                 }
@@ -351,6 +351,27 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             AppDataPath.LogError("StartWallpaperService", ex);
+        }
+    }
+
+    private static async Task RestoreCurrentWallpaperAsync(WallpaperState state)
+    {
+        try
+        {
+            // A previous realtime-overlay build may have left a background-only
+            // bitmap active. Recompose the configured text once at startup, then
+            // return to the existing low-frequency minute-based refresh policy.
+            var result = await WallpaperService.GenerateAndSetWallpaperAsync(state);
+            if (result.IsSuccess)
+                WallpaperService.StartAutoRefresh(state);
+            else
+                AppDataPath.LogError(
+                    "RestoreCurrentWallpaperAsync",
+                    result.Exception ?? new InvalidOperationException(result.Message));
+        }
+        catch (Exception ex)
+        {
+            AppDataPath.LogError("RestoreCurrentWallpaperAsync", ex);
         }
     }
 
