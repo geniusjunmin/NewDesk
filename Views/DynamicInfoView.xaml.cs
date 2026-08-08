@@ -20,9 +20,15 @@ public partial class DynamicInfoView : UserControl
     private List<DynamicDataSource> _sources = new();
     private DynamicDataSource? _selectedSource;
     private string _selectedPreset = "Weather";
+    private readonly string? _initialSourceId;
 
-    public DynamicInfoView()
+    public DynamicInfoView() : this(null)
     {
+    }
+
+    public DynamicInfoView(string? initialSourceId)
+    {
+        _initialSourceId = initialSourceId;
         InitializeComponent();
         Loaded += DynamicInfoView_Loaded;
     }
@@ -44,7 +50,8 @@ public partial class DynamicInfoView : UserControl
 
         if (_sources.Count > 0)
         {
-            _selectedSource = _sources[0];
+            _selectedSource = _sources.FirstOrDefault(source =>
+                string.Equals(source.Id, _initialSourceId, StringComparison.Ordinal)) ?? _sources[0];
             SourceListBox.ItemsSource = _sources;
             SourceListBox.SelectedItem = _selectedSource;
             PopulateSourceToUI(_selectedSource);

@@ -19,6 +19,7 @@ using NewDesk.Models.Ai.Configuration;
 using NewDesk.Services;
 using NewDesk.Services.Ai;
 using NewDesk.Services.Ai.Configuration;
+using NewDesk.Views;
 
 namespace NewDesk;
 
@@ -375,6 +376,7 @@ public partial class WallpaperEditorWindow : Window
                 ContentTextBox.Text = "";
                 PositionXTextBox.Text = "0";
                 PositionYTextBox.Text = "0";
+                DynamicDataPropertiesCard.Visibility = Visibility.Collapsed;
                 return;
             }
 
@@ -400,11 +402,97 @@ public partial class WallpaperEditorWindow : Window
             BackgroundCheckBox.IsChecked = _selectedElement.BackgroundEnabled;
 
             ContentTextBox.Text = _selectedElement.Text;
+            UpdateDynamicDataProperties(_selectedElement);
         }
         finally
         {
             _isInitializing = false;
         }
+    }
+
+    private void UpdateDynamicDataProperties(TextElementState element)
+    {
+        bool isDataSource = element.DynamicType == "DataSource" || !string.IsNullOrWhiteSpace(element.DataSourceId);
+        bool isLegacyApi = element.DynamicType == "Api" ||
+                           (element.Text.Contains("{API数据}", StringComparison.Ordinal) && !isDataSource);
+
+        DynamicDataPropertiesCard.Visibility = isDataSource || isLegacyApi
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        if (DynamicDataPropertiesCard.Visibility != Visibility.Visible) return;
+
+        if (isDataSource)
+        {
+            DynamicDataSource? source = DynamicDataService.LoadSources()
+                .FirstOrDefault(item => string.Equals(item.Id, element.DataSourceId, StringComparison.Ordinal));
+            DynamicElementKindText.Text = "新版动态数据源";
+            ConfigureDynamicElementButton.Content = "配置当前动态数据源";
+            DynamicSourceSummaryText.Text = source == null
+                ? "当前元素引用的数据源不存在。点击下方按钮可选择或重新配置数据源。"
+                : $"数据源：{source.Name}　转换：{GetTransformModeLabel(source.TransformMode)}";
+            return;
+        }
+
+        DynamicElementKindText.Text = "API 动态文本";
+        ConfigureDynamicElementButton.Content = "配置 API 提取与数据转换";
+        string endpoint = string.IsNullOrWhiteSpace(element.ApiUrl) ? "尚未配置 API 地址" : "API 地址已配置";
+        DynamicSourceSummaryText.Text = $"{endpoint}　转换：{GetLegacyTransformModeLabel(element)}";
+    }
+
+    private static string GetTransformModeLabel(DynamicDataTransformMode mode) => mode switch
+    {
+        DynamicDataTransformMode.ByteSize => "自动换算 B / KB / MB / GB",
+        DynamicDataTransformMode.Script => "安全转换脚本",
+        _ => "直接显示"
+    };
+
+    private static string GetLegacyTransformModeLabel(TextElementState element)
+    {
+        if (!string.IsNullOrWhiteSpace(element.ApiTransformScript) ||
+            element.ApiFormatting?.Contains("转换脚本", StringComparison.OrdinalIgnoreCase) == true)
+            return "安全转换脚本";
+        if (element.ApiFormatting?.Contains("B -> MB/GB", StringComparison.OrdinalIgnoreCase) == true)
+            return "自动换算 B / KB / MB / GB";
+        return "直接显示";
+    }
+
+    private void ConfigureDynamicElementButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedElement == null) return;
+
+        bool isDataSource = _selectedElement.DynamicType == "DataSource" ||
+                            !string.IsNullOrWhiteSpace(_selectedElement.DataSourceId);
+        if (isDataSource)
+        {
+            var configurationWindow = new Window
+            {
+                Title = "动态数据源配置",
+                Width = 920,
+                Height = 780,
+                MinWidth = 760,
+                MinHeight = 620,
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = (Brush)FindResource("WindowBackground"),
+                Content = new DynamicInfoView(_selectedElement.DataSourceId)
+            };
+            configurationWindow.ShowDialog();
+            UpdatePropertiesPanel();
+            _ = RefreshPreviewRenderContextAsync(_currentWallpaper!);
+            return;
+        }
+
+        if (_currentWallpaper == null) return;
+        string serializedSnapshot = JsonSerializer.Serialize(_currentWallpaper.TextElements);
+        var dialog = new ApiDataWizardWindow(_selectedElement) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+
+        var snapshot = JsonSerializer.Deserialize<List<TextElementState>>(serializedSnapshot);
+        if (snapshot != null) _undoManager.PushSnapshot(snapshot);
+        RenderCanvasElements();
+        UpdatePropertiesPanel();
+        MarkDirty();
+        _ = RefreshPreviewRenderContextAsync(_currentWallpaper);
     }
 
     private void AddElement(TextElementState element)

@@ -406,6 +406,34 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Dynamic data settings for the selected API/data-source element -->
+                        <Border x:Name="DynamicDataPropertiesCard"
+                                Style="{StaticResource CardStyle}"
+                                Padding="12"
+                                Margin="0,0,0,12"
+                                Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="动态数据设置" Style="{StaticResource Header2TextStyle}" FontSize="13" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="DynamicElementKindText"
+                                           Foreground="{DynamicResource AccentBrush}"
+                                           FontWeight="SemiBold"
+                                           Margin="0,0,0,4"/>
+                                <TextBlock x:Name="DynamicSourceSummaryText"
+                                           Style="{StaticResource CaptionTextStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,0,0,10"/>
+                                <Button x:Name="ConfigureDynamicElementButton"
+                                        Content="配置提取与数据转换"
+                                        Style="{StaticResource ModernButton}"
+                                        HorizontalAlignment="Stretch"
+                                        Click="ConfigureDynamicElementButton_Click"/>
+                                <TextBlock Text="支持直接显示、MB/GB、replace、正则替换、加减乘除、四舍五入、数字格式化、前后缀和大小写转换。"
+                                           Style="{StaticResource CaptionTextStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Group 3: Text Effects -->
                         <Border Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,12">
                             <StackPanel>
