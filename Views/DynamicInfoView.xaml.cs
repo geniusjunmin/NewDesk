@@ -359,12 +359,17 @@ public partial class DynamicInfoView : UserControl
 
     private void TransformModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ApiFormattingTextBox == null || TransformScriptLabel == null || TransformScriptHelpText == null) return;
+        if (TransformScriptPanel == null) return;
         bool showScript = GetSelectedTransformMode() == DynamicDataTransformMode.Script;
-        Visibility visibility = showScript ? Visibility.Visible : Visibility.Collapsed;
-        ApiFormattingTextBox.Visibility = visibility;
-        TransformScriptLabel.Visibility = visibility;
-        TransformScriptHelpText.Visibility = visibility;
+        TransformScriptPanel.Visibility = showScript ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UseTransformTemplateButton_Click(object sender, RoutedEventArgs e)
+    {
+        string template = (TransformTemplateComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "unit";
+        TransformModeComboBox.SelectedIndex = 2;
+        ApiFormattingTextBox.Text = DynamicValueTransformService.GetTemplate(template);
+        ToastManager.Show("已插入转换模板", "请根据数据含义修改参数，然后点击“测试连接”验证结果。", ToastType.Info);
     }
 
     private static DynamicDataSource CloneSource(DynamicDataSource source)

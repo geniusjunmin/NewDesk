@@ -44,6 +44,34 @@ public static class DynamicValueTransformService
         return true;
     }
 
+    internal static string GetTemplate(string template) => template switch
+    {
+        "percent" => """
+            {"version":1,"steps":[{"op":"multiply","value":100},{"op":"format","format":"0.00"},{"op":"suffix","text":"%"}]}
+            """,
+        "replace" => """
+            {"version":1,"steps":[{"op":"trim"},{"op":"replace","old":"旧文字","new":"新文字"}]}
+            """,
+        "regex" => """
+            {"version":1,"steps":[{"op":"regexReplace","pattern":"[^0-9.]","replacement":""}]}
+            """,
+        "math" => """
+            {"version":1,"steps":[{"op":"add","value":10},{"op":"subtract","value":2},{"op":"multiply","value":3},{"op":"divide","value":4}]}
+            """,
+        "number" => """
+            {"version":1,"steps":[{"op":"round","digits":2},{"op":"format","format":"0.00"}]}
+            """,
+        "affix" => """
+            {"version":1,"steps":[{"op":"prefix","text":"当前："},{"op":"suffix","text":" 单位"}]}
+            """,
+        "case" => """
+            {"version":1,"steps":[{"op":"trim"},{"op":"upper"}]}
+            """,
+        _ => """
+            {"version":1,"steps":[{"op":"divide","value":1000},{"op":"format","format":"0.00"},{"op":"suffix","text":" km"}]}
+            """
+    };
+
     private static DynamicValueTransformResult ApplyScript(string input, string? script)
     {
         if (string.IsNullOrWhiteSpace(script)) return Failure("转换脚本不能为空。", input);

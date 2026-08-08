@@ -172,6 +172,7 @@
                         <ComboBoxItem Content="流量单位转换 (B -> MB/GB)"/>
                         <ComboBoxItem Content="安全转换脚本 (JSON)"/>
                     </ComboBox>
+                    <TextBlock Text="脚本支持：replace、regexReplace、add、subtract、multiply、divide、round、format、prefix、suffix、upper、lower、trim、bytes" Foreground="#666666" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
                     <TextBox Name="ApiTransformScriptTextBox" Visibility="Collapsed" MinHeight="90" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" TextChanged="ContentChanged_TriggerPreview"
                              ToolTip="JSON v1 转换流水线；不支持执行 JavaScript、PowerShell 或系统命令。"/>
                 </StackPanel>

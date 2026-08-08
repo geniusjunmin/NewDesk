@@ -117,7 +117,7 @@
 
             <!-- Advanced Configuration Expander -->
             <Border Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,16">
-                <Expander Header="⚙ 高级 API 设置 (Regex &amp; 提取规则)" IsExpanded="False">
+                <Expander Header="⚙ API 提取与数据处理" IsExpanded="True">
                     <StackPanel Margin="8,12,8,8">
                         <TextBlock Text="数据源名称：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
                         <TextBox x:Name="SourceNameTextBox" Margin="0,0,0,12"/>
@@ -155,10 +155,39 @@
                             <ComboBoxItem Content="安全转换脚本（JSON）" Tag="Script"/>
                         </ComboBox>
 
-                        <TextBlock x:Name="TransformScriptLabel" Text="安全转换脚本：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4" Visibility="Collapsed"/>
-                        <TextBox x:Name="ApiFormattingTextBox" MinHeight="100" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,4" Visibility="Collapsed"
-                                 ToolTip="JSON v1 转换流水线。支持 trim、upper、lower、replace、regexReplace、bytes、add、subtract、multiply、divide、round、format、prefix、suffix。"/>
-                        <TextBlock x:Name="TransformScriptHelpText" Text="示例：{&quot;version&quot;:1,&quot;steps&quot;:[{&quot;op&quot;:&quot;divide&quot;,&quot;value&quot;:1000},{&quot;op&quot;:&quot;round&quot;,&quot;digits&quot;:2},{&quot;op&quot;:&quot;suffix&quot;,&quot;text&quot;:&quot; km&quot;}]}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
+                        <Border Background="{DynamicResource InputBackground}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="可用转换操作" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
+                                <TextBlock Text="文本：去空格 trim · 替换 replace · 正则替换 regexReplace" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                                <TextBlock Text="计算：加 add · 减 subtract · 乘 multiply · 除 divide" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                                <TextBlock Text="格式：四舍五入 round · 数字格式 format · 字节单位 bytes" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                                <TextBlock Text="文字：前缀 prefix · 后缀 suffix · 大写 upper · 小写 lower" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel x:Name="TransformScriptPanel" Visibility="Collapsed">
+                            <TextBlock x:Name="TransformScriptLabel" Text="安全转换脚本：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="TransformTemplateComboBox" SelectedIndex="0" Margin="0,0,8,0">
+                                    <ComboBoxItem Content="单位换算：除以 1000，保留两位并添加 km" Tag="unit"/>
+                                    <ComboBoxItem Content="百分比：乘以 100，保留两位并添加 %" Tag="percent"/>
+                                    <ComboBoxItem Content="文本替换 replace" Tag="replace"/>
+                                    <ComboBoxItem Content="正则替换 regexReplace" Tag="regex"/>
+                                    <ComboBoxItem Content="四则运算 add/subtract/multiply/divide" Tag="math"/>
+                                    <ComboBoxItem Content="四舍五入与数字格式 round/format" Tag="number"/>
+                                    <ComboBoxItem Content="前后缀 prefix/suffix" Tag="affix"/>
+                                    <ComboBoxItem Content="大小写 upper/lower" Tag="case"/>
+                                </ComboBox>
+                                <Button Grid.Column="1" Content="使用模板" Style="{StaticResource SecondaryButton}" Click="UseTransformTemplateButton_Click"/>
+                            </Grid>
+                            <TextBox x:Name="ApiFormattingTextBox" MinHeight="120" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,4"
+                                     ToolTip="JSON v1 安全转换流水线，不会执行 JavaScript、PowerShell 或系统命令。"/>
+                            <TextBlock x:Name="TransformScriptHelpText" Text="可以选择上方模板，也可以点击页面顶部“AI 配置 / 写转换脚本”并用自然语言描述转换要求。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        </StackPanel>
                         </StackPanel>
 
                         <StackPanel x:Name="AiTextSettingsPanel" Visibility="Collapsed">

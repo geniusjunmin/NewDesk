@@ -120,6 +120,24 @@ public sealed class DynamicDataTests : IDisposable
         Assert.NotEmpty(result.Error);
     }
 
+    [Theory]
+    [InlineData("unit")]
+    [InlineData("percent")]
+    [InlineData("replace")]
+    [InlineData("regex")]
+    [InlineData("math")]
+    [InlineData("number")]
+    [InlineData("affix")]
+    [InlineData("case")]
+    public void BuiltInTransformTemplates_AreExecutable(string template)
+    {
+        string script = DynamicValueTransformService.GetTemplate(template);
+
+        var result = DynamicValueTransformService.Apply("1000", DynamicDataTransformMode.Script, script);
+
+        Assert.True(result.IsSuccess, result.Error);
+    }
+
     [Fact]
     public void TransformConfiguration_SaveAndReload_PreservesModeAndScript()
     {

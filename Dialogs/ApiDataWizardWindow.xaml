@@ -85,6 +85,7 @@
                                 <ComboBoxItem Content="字节转换为 MB/GB"/>
                                 <ComboBoxItem Content="安全转换脚本（JSON）"/>
                             </ComboBox>
+                            <TextBlock Text="支持：replace、regexReplace、add、subtract、multiply、divide、round、format、prefix、suffix、upper、lower、trim、bytes" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <TextBox x:Name="FormattingTextBox" MinHeight="90" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,8" Visibility="Collapsed" TextChanged="FormatPreview_Changed"/>
                         </StackPanel>
                     </Expander>
