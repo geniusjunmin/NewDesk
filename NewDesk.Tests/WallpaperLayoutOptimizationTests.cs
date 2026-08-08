@@ -2,6 +2,7 @@ using System.Text.Json;
 using NewDesk.Models;
 using NewDesk.Models.Ai;
 using NewDesk.Models.Ai.Configuration;
+using NewDesk.Services;
 using NewDesk.Services.Ai;
 using NewDesk.Services.Ai.Configuration;
 using Xunit;
@@ -122,6 +123,67 @@ public sealed class WallpaperLayoutOptimizationTests
         Assert.True(validation.IsValid, string.Join("; ", validation.Errors));
         Assert.Equal(5, draft.TextElements.Count);
         Assert.All(draft.TextElements, element => Assert.InRange(element.FontSize, 18, 86));
+    }
+
+    [Fact]
+    public void ApplyPlan_ScatteredCoordinatesBecomeOneAlignedColumn()
+    {
+        var wallpaper = new WallpaperState
+        {
+            DesignWidth = 1920,
+            DesignHeight = 1080,
+            TextElements =
+            [
+                new TextElementState { Text = "A much longer first line", X = 1400, Y = 420, FontSize = 30 },
+                new TextElementState { Text = "Second", X = 1500, Y = 80, FontSize = 30 },
+                new TextElementState { Text = "Third line", X = 1600, Y = 260, FontSize = 30 }
+            ]
+        };
+        var plan = new WallpaperLayoutOptimizationPlan
+        {
+            Elements = wallpaper.TextElements.Select((element, index) => new WallpaperElementLayoutPatch
+            {
+                Id = element.Id.ToString("D"),
+                X = 1300 + (index * 180),
+                Y = 400 - (index * 130),
+                FontSize = index == 0 ? 250 : 30,
+                Alignment = "Right"
+            }).ToList()
+        };
+
+        var draft = WallpaperLayoutOptimizationService.ApplyAndNormalize(wallpaper, plan, null, out var error);
+
+        Assert.NotNull(draft);
+        Assert.True(string.IsNullOrEmpty(error), error);
+        Assert.All(draft!.TextElements, element => Assert.Equal("Right", element.Alignment));
+        Assert.All(draft.TextElements, element => Assert.InRange(element.FontSize, 19, 65));
+        var rightEdges = draft.TextElements
+            .Select(element => element.X + WallpaperLayoutOptimizationService.MeasureForOptimization(element).Width)
+            .ToList();
+        Assert.InRange(rightEdges.Max() - rightEdges.Min(), 0, 1);
+
+        var ordered = draft.TextElements.OrderBy(element => element.Y).ToList();
+        for (int index = 1; index < ordered.Count; index++)
+        {
+            var previousSize = WallpaperLayoutOptimizationService.MeasureForOptimization(ordered[index - 1]);
+            Assert.True(ordered[index].Y >= ordered[index - 1].Y + previousSize.Height + 9);
+        }
+    }
+
+    [Fact]
+    public void DynamicDataMeasurement_ReservesMoreWidthThanShortPlaceholder()
+    {
+        var element = new TextElementState
+        {
+            Text = "{API}",
+            DynamicType = "Api",
+            FontSize = 48
+        };
+
+        var reserved = WallpaperLayoutOptimizationService.MeasureForOptimization(element);
+        var placeholder = WallpaperLayoutEngine.MeasureElement(element);
+
+        Assert.True(reserved.Width > placeholder.Width);
     }
 
     private static WallpaperState Wallpaper() => new()

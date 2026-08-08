@@ -67,8 +67,8 @@ public static class WallpaperLayoutEngine
     {
         string text = element.DynamicType switch
         {
-            "GregorianDate" => "2026年08月08日",
-            "LunarDate" => "农历六月廿五",
+            "GregorianDate" => "2026-08-08",
+            "LunarDate" => "农历 六月廿六",
             "DayOfWeek" => "星期六",
             _ => string.IsNullOrWhiteSpace(element.Text) ? "示例文本" : element.Text
         };

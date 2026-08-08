@@ -39,6 +39,8 @@ public sealed partial class WallpaperLayoutOptimizationService
         Never add, remove, rename, or invent element IDs.
         Never return or change text, dynamic type, data source, image path, URL, or application settings.
         Coordinates are absolute pixels in the supplied design canvas.
+        X and Y always describe the visual top-left corner; alignment does not change the coordinate anchor.
+        Prefer one coherent vertical group with a shared left, center, or right visual edge and even spacing.
         Keep every element inside the canvas with at least a 3% margin and avoid overlap.
         Font size must be between 8 and 300.
         Allowed alignment values are Left, Center, Right.
@@ -175,6 +177,8 @@ public sealed partial class WallpaperLayoutOptimizationService
             if (!ApplyPatch(element, patch, out error)) return null;
         }
 
+        NormalizeFontSizes(draft);
+        ArrangeAsCoherentGroup(draft, analysis);
         if (!ArrangeWithinCanvas(draft, out var rects, out error)) return null;
         var validation = WallpaperLayoutValidator.Validate(draft, rects, analysis,
             DynamicDataService.LoadSources().Select(source => source.Id).ToList());
@@ -206,41 +210,122 @@ public sealed partial class WallpaperLayoutOptimizationService
             element.ShadowEnabled = true;
         }
 
-        string zoneName = analysis?.SafeTextZones.FirstOrDefault()?.Name ??
-            (draft.TextElements.Average(element => element.X) >= draft.DesignWidth / 2 ? "TopRight" : "TopLeft");
-        bool right = zoneName.Contains("Right", StringComparison.Ordinal);
-        bool center = zoneName.Equals("Center", StringComparison.Ordinal);
-        double marginX = draft.DesignWidth * 0.04;
-        double gap = Math.Max(10, height * 0.018);
-        var orderedElements = draft.TextElements.OrderBy(element => element.DynamicType switch
+        ArrangeAsCoherentGroup(draft, analysis);
+        ArrangeWithinCanvas(draft, out _, out _);
+        return draft;
+    }
+
+    private static void NormalizeFontSizes(WallpaperState draft)
+    {
+        double height = Math.Max(1, draft.DesignHeight);
+        foreach (var element in draft.TextElements)
         {
-            "GregorianDate" => 0,
-            "LunarDate" => 1,
-            "DayOfWeek" => 2,
-            "Api" or "DataSource" => 3,
-            _ => 4
-        }).ThenBy(element => element.Y).ToList();
-        var sizes = orderedElements.Select(WallpaperLayoutEngine.MeasureElement).ToList();
-        double totalHeight = sizes.Sum(size => size.Height) + gap * Math.Max(0, sizes.Count - 1);
+            (double minRatio, double maxRatio) = element.DynamicType switch
+            {
+                "GregorianDate" => (0.048, 0.078),
+                "DayOfWeek" => (0.032, 0.058),
+                "LunarDate" => (0.028, 0.050),
+                "Api" or "DataSource" => (0.026, 0.050),
+                _ => (0.018, 0.060)
+            };
+            double minimum = Math.Clamp(height * minRatio, 12, 300);
+            double maximum = Math.Clamp(height * maxRatio, minimum, 300);
+            element.FontSize = Math.Clamp(element.FontSize, minimum, maximum);
+        }
+    }
+
+    private static void ArrangeAsCoherentGroup(
+        WallpaperState draft,
+        WallpaperImageAnalysisResult? analysis)
+    {
+        if (draft.TextElements.Count == 0) return;
+
+        double width = Math.Max(1, draft.DesignWidth);
+        double height = Math.Max(1, draft.DesignHeight);
+        string zoneName = analysis?.SafeTextZones.FirstOrDefault()?.Name ?? DeterminePreferredZone(draft);
+        bool right = zoneName.Contains("Right", StringComparison.Ordinal);
+        bool center = !right && !zoneName.Contains("Left", StringComparison.Ordinal);
+        double marginX = width * 0.04;
+        double marginY = height * 0.05;
+        double gap = Math.Max(10, height * 0.018);
+        var orderedElements = draft.TextElements
+            .OrderBy(GetSemanticOrder)
+            .ThenBy(element => element.Y)
+            .ToList();
+
+        List<Size> sizes = orderedElements.Select(MeasureForOptimization).ToList();
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            double totalHeight = sizes.Sum(size => size.Height) + gap * Math.Max(0, sizes.Count - 1);
+            bool fits = totalHeight <= height - (marginY * 2) &&
+                        sizes.All(size => size.Width <= width - (marginX * 2));
+            if (fits) break;
+
+            foreach (var element in orderedElements)
+                element.FontSize = Math.Max(8, element.FontSize * 0.92);
+            gap = Math.Max(6, gap * 0.94);
+            sizes = orderedElements.Select(MeasureForOptimization).ToList();
+        }
+
+        double groupHeight = sizes.Sum(size => size.Height) + gap * Math.Max(0, sizes.Count - 1);
         double y = zoneName.StartsWith("Bottom", StringComparison.Ordinal)
-            ? height - height * 0.05 - totalHeight
-            : zoneName.StartsWith("Center", StringComparison.Ordinal) || center
-                ? (height - totalHeight) / 2
-                : height * 0.06;
-        y = Math.Max(height * 0.03, y);
+            ? height - marginY - groupHeight
+            : zoneName.StartsWith("Center", StringComparison.Ordinal)
+                ? (height - groupHeight) / 2
+                : Math.Max(marginY, height * 0.06);
+        y = Math.Clamp(y, marginY, Math.Max(marginY, height - marginY - groupHeight));
+
         for (int index = 0; index < orderedElements.Count; index++)
         {
             var element = orderedElements[index];
             var size = sizes[index];
             element.X = right
-                ? draft.DesignWidth - marginX - size.Width
-                : center ? (draft.DesignWidth - size.Width) / 2 : marginX;
+                ? width - marginX - size.Width
+                : center ? (width - size.Width) / 2 : marginX;
             element.Y = y;
             element.Alignment = right ? "Right" : center ? "Center" : "Left";
             y += size.Height + gap;
         }
-        ArrangeWithinCanvas(draft, out _, out _);
-        return draft;
+    }
+
+    private static string DeterminePreferredZone(WallpaperState draft)
+    {
+        double averageCenterX = draft.TextElements
+            .Select(element => element.X + (MeasureForOptimization(element).Width / 2))
+            .Average();
+        string horizontal = averageCenterX >= draft.DesignWidth * 0.55
+            ? "Right"
+            : averageCenterX <= draft.DesignWidth * 0.45 ? "Left" : "";
+        double averageY = draft.TextElements.Average(element => element.Y);
+        string vertical = averageY >= draft.DesignHeight * 0.62
+            ? "Bottom"
+            : averageY >= draft.DesignHeight * 0.36 ? "Center" : "Top";
+        return vertical + horizontal;
+    }
+
+    private static int GetSemanticOrder(TextElementState element) => element.DynamicType switch
+    {
+        "GregorianDate" => 0,
+        "LunarDate" => 1,
+        "DayOfWeek" => 2,
+        "Api" or "DataSource" => 3,
+        _ => 4
+    };
+
+    internal static Size MeasureForOptimization(TextElementState element)
+    {
+        var sample = element.Clone();
+        sample.DynamicType = null;
+        sample.DataSourceId = null;
+        sample.Text = element.DynamicType switch
+        {
+            "GregorianDate" => "2026-08-08",
+            "LunarDate" => "农历 六月廿六",
+            "DayOfWeek" => "星期六",
+            "Api" or "DataSource" => "8888888888888888",
+            _ => string.IsNullOrWhiteSpace(element.Text) ? "示例文本" : element.Text
+        };
+        return WallpaperLayoutEngine.MeasureElement(sample);
     }
 
     private async Task<WallpaperImageAnalysisResult?> TryAnalyzeBackgroundAsync(
@@ -420,11 +505,11 @@ public sealed partial class WallpaperLayoutOptimizationService
         double marginY = Math.Max(1, draft.DesignHeight * 0.03);
         foreach (var element in draft.TextElements)
         {
-            Size size = WallpaperLayoutEngine.MeasureElement(element);
+            Size size = MeasureForOptimization(element);
             while ((size.Width > draft.DesignWidth - marginX * 2 || size.Height > draft.DesignHeight - marginY * 2) && element.FontSize > 8)
             {
                 element.FontSize = Math.Max(8, element.FontSize * 0.9);
-                size = WallpaperLayoutEngine.MeasureElement(element);
+                size = MeasureForOptimization(element);
             }
             double x = Math.Clamp(element.X, marginX, Math.Max(marginX, draft.DesignWidth - marginX - size.Width));
             double y = Math.Clamp(element.Y, marginY, Math.Max(marginY, draft.DesignHeight - marginY - size.Height));
