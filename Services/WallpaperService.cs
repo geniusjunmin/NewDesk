@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -496,7 +495,7 @@ public static class WallpaperService
     {
         dataSourceFetcher ??= source => DynamicDataService.FetchValueAsync(source);
         legacyApiFetcher ??= element => GetApiTextAsync(
-            element.ApiUrl!, element.ApiRegex, element.ApiFormatting, element.ApiPrefix, element.ApiSuffix);
+            element.ApiUrl!, element.ApiRegex, element.ApiFormatting, element.ApiPrefix, element.ApiSuffix, element.ApiTransformScript);
 
         var sourceMap = sources.ToDictionary(source => source.Id, source => source, StringComparer.OrdinalIgnoreCase);
         var dataSourceTasks = new Dictionary<string, Task<string>>(StringComparer.OrdinalIgnoreCase);
@@ -514,7 +513,7 @@ public static class WallpaperService
             }
             else if (element.DynamicType == "Api" && !string.IsNullOrEmpty(element.ApiUrl))
             {
-                string key = string.Join("\u001f", element.ApiUrl, element.ApiRegex, element.ApiFormatting, element.ApiPrefix, element.ApiSuffix);
+                string key = string.Join("\u001f", element.ApiUrl, element.ApiRegex, element.ApiFormatting, element.ApiPrefix, element.ApiSuffix, element.ApiTransformScript);
                 if (!legacyTasks.ContainsKey(key))
                 {
                     legacyTasks[key] = legacyApiFetcher(element);
@@ -531,7 +530,13 @@ public static class WallpaperService
         };
     }
 
-    private static async Task<string> GetApiTextAsync(string url, string? regex, string? formatting, string? prefix = null, string? suffix = null)
+    private static async Task<string> GetApiTextAsync(
+        string url,
+        string? regex,
+        string? formatting,
+        string? prefix = null,
+        string? suffix = null,
+        string? transformScript = null)
     {
         try
         {
@@ -542,34 +547,25 @@ public static class WallpaperService
             if (!match.Success) return "(Regex Fail)";
 
             string extractedValue = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
-            extractedValue = ApplyApiFormatting(extractedValue, formatting);
+            extractedValue = ApplyApiFormatting(extractedValue, formatting, transformScript);
             return (prefix ?? "") + extractedValue + (suffix ?? "");
         }
         catch { return "(API Fail)"; }
     }
 
-    internal static string ApplyApiFormatting(string value, string? formatting)
+    internal static string ApplyApiFormatting(string value, string? formatting, string? transformScript = null)
     {
-        if (string.IsNullOrWhiteSpace(formatting) ||
-            !formatting.Contains("B -> MB/GB", StringComparison.OrdinalIgnoreCase))
-        {
-            return value;
-        }
-
-        if (!decimal.TryParse(
-                value.Trim(),
-                NumberStyles.Number | NumberStyles.AllowExponent,
-                CultureInfo.InvariantCulture,
-                out decimal bytes) || bytes < 0)
-        {
-            return value;
-        }
-
-        const decimal bytesPerMegabyte = 1024m * 1024m;
-        const decimal bytesPerGigabyte = bytesPerMegabyte * 1024m;
-        return bytes >= bytesPerGigabyte
-            ? (bytes / bytesPerGigabyte).ToString("F2", CultureInfo.InvariantCulture) + " GB"
-            : (bytes / bytesPerMegabyte).ToString("F2", CultureInfo.InvariantCulture) + " MB";
+        DynamicDataTransformMode mode = formatting?.Contains("B -> MB/GB", StringComparison.OrdinalIgnoreCase) == true
+            ? DynamicDataTransformMode.ByteSize
+            : formatting?.Contains("转换脚本", StringComparison.OrdinalIgnoreCase) == true ||
+              formatting?.TrimStart().StartsWith('{') == true
+                ? DynamicDataTransformMode.Script
+                : DynamicDataTransformMode.None;
+        string? script = string.IsNullOrWhiteSpace(transformScript) && mode == DynamicDataTransformMode.Script
+            ? formatting
+            : transformScript;
+        var result = DynamicValueTransformService.Apply(value, mode, script);
+        return result.IsSuccess ? result.Value : value;
     }
 
     public static List<WallpaperState> GetDefaultPresets()

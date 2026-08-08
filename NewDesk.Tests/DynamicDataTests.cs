@@ -76,6 +76,65 @@ public sealed class DynamicDataTests : IDisposable
     }
 
     [Fact]
+    public async Task TestSource_AppliesSafeScriptBeforePrefixAndSuffix()
+    {
+        DynamicDataService.HttpSenderOverride = _ => Task.FromResult(JsonResponse("{\"distance\":12345}"));
+        var source = new DynamicDataSource
+        {
+            Name = "distance",
+            Url = "https://example.test/data",
+            ExtractionType = "JsonPath",
+            ExtractionRule = "$.distance",
+            TransformMode = DynamicDataTransformMode.Script,
+            TransformScript = "{\"version\":1,\"steps\":[{\"op\":\"divide\",\"value\":1000},{\"op\":\"format\",\"format\":\"0.00\"}]}",
+            FormatPrefix = "距离：",
+            FormatSuffix = " km"
+        };
+
+        var result = await DynamicDataService.TestSourceAsync(source);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("距离：12.35 km", result.Value);
+    }
+
+    [Fact]
+    public void SafeTransformScript_SupportsTextAndNumericOperations()
+    {
+        const string script = "{\"version\":1,\"steps\":[{\"op\":\"trim\"},{\"op\":\"replace\",\"old\":\",\",\"new\":\"\"},{\"op\":\"divide\",\"value\":100},{\"op\":\"round\",\"digits\":1},{\"op\":\"suffix\",\"text\":\"%\"}]}";
+
+        var result = DynamicValueTransformService.Apply(" 1,234 ", DynamicDataTransformMode.Script, script);
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal("12.3%", result.Value);
+    }
+
+    [Theory]
+    [InlineData("{\"version\":1,\"steps\":[{\"op\":\"runPowerShell\"}]}")]
+    [InlineData("{\"version\":1,\"steps\":[{\"op\":\"divide\",\"value\":0}]}")]
+    [InlineData("not-json")]
+    public void SafeTransformScript_RejectsUnsafeOrInvalidSteps(string script)
+    {
+        var result = DynamicValueTransformService.Apply("100", DynamicDataTransformMode.Script, script);
+
+        Assert.False(result.IsSuccess);
+        Assert.NotEmpty(result.Error);
+    }
+
+    [Fact]
+    public void TransformConfiguration_SaveAndReload_PreservesModeAndScript()
+    {
+        var source = JsonSource();
+        source.TransformMode = DynamicDataTransformMode.Script;
+        source.TransformScript = "{\"version\":1,\"steps\":[{\"op\":\"multiply\",\"value\":100}]}";
+
+        Assert.True(DynamicDataService.SaveSources([source]).IsSuccess);
+        var reloaded = DynamicDataService.LoadSources().Single(item => item.Id == source.Id);
+
+        Assert.Equal(DynamicDataTransformMode.Script, reloaded.TransformMode);
+        Assert.Equal(source.TransformScript, reloaded.TransformScript);
+    }
+
+    [Fact]
     public async Task SecretHeader_TestUsesSecretHeader()
     {
         const string secretId = "dynamic_test_auth";

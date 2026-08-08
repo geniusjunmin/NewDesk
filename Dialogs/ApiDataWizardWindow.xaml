@@ -79,8 +79,13 @@
                             <TextBlock Text="正则表达式 (Regex Extraction Rule)：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
                             <TextBox x:Name="RegexTextBox" Text="&quot;temp_C&quot;:\s*&quot;(\d+)&quot;" Margin="0,0,0,8"/>
 
-                            <TextBlock Text="格式化规则 (Formatting)：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
-                            <TextBox x:Name="FormattingTextBox" Text="{}{0}" Margin="0,0,0,8"/>
+                            <TextBlock Text="数据处理方式：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="TransformModeComboBox" SelectedIndex="0" Margin="0,0,0,8" SelectionChanged="TransformModeComboBox_SelectionChanged">
+                                <ComboBoxItem Content="直接显示（不转换）"/>
+                                <ComboBoxItem Content="字节转换为 MB/GB"/>
+                                <ComboBoxItem Content="安全转换脚本（JSON）"/>
+                            </ComboBox>
+                            <TextBox x:Name="FormattingTextBox" MinHeight="90" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,8" Visibility="Collapsed" TextChanged="FormatPreview_Changed"/>
                         </StackPanel>
                     </Expander>
                 </Border>

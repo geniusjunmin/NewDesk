@@ -66,6 +66,13 @@ public partial class DynamicInfoView : UserControl
         };
         ApiPrefixTextBox.Text = source.FormatPrefix;
         ApiSuffixTextBox.Text = source.FormatSuffix;
+        TransformModeComboBox.SelectedIndex = source.TransformMode switch
+        {
+            DynamicDataTransformMode.ByteSize => 1,
+            DynamicDataTransformMode.Script => 2,
+            _ => 0
+        };
+        ApiFormattingTextBox.Text = source.TransformScript;
         AiTextProviderComboBox.SelectedValue = source.AiProviderId;
         AiTextModelTextBox.Text = source.AiModelId ?? string.Empty;
         AiTextPromptTextBox.Text = source.AiPrompt ?? string.Empty;
@@ -85,6 +92,8 @@ public partial class DynamicInfoView : UserControl
         source.ExtractionType = (ExtractionTypeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "JsonPath";
         source.FormatPrefix = ApiPrefixTextBox.Text;
         source.FormatSuffix = ApiSuffixTextBox.Text;
+        source.TransformMode = GetSelectedTransformMode();
+        source.TransformScript = ApiFormattingTextBox.Text.Trim();
         source.AiProviderId = AiTextProviderComboBox.SelectedValue as string;
         source.AiModelId = string.IsNullOrWhiteSpace(AiTextModelTextBox.Text) ? null : AiTextModelTextBox.Text.Trim();
         source.AiPrompt = string.IsNullOrWhiteSpace(AiTextPromptTextBox.Text) ? null : AiTextPromptTextBox.Text.Trim();
@@ -151,6 +160,8 @@ public partial class DynamicInfoView : UserControl
                 ExtractionRule = ApiRegexTextBox.Text.Trim(),
                 FormatPrefix = ApiPrefixTextBox.Text,
                 FormatSuffix = ApiSuffixTextBox.Text,
+                TransformMode = GetSelectedTransformMode(),
+                TransformScript = ApiFormattingTextBox.Text.Trim(),
                 Method = _selectedSource?.Method ?? "GET",
                 Headers = _selectedSource != null ? new Dictionary<string, string>(_selectedSource.Headers) : new(),
                 SecretHeaders = _selectedSource != null ? new Dictionary<string, string>(_selectedSource.SecretHeaders) : new()
@@ -308,7 +319,7 @@ public partial class DynamicInfoView : UserControl
             ToastManager.Show("AI 配置", "AI 提取助手仅用于 HTTP API 数据源。", ToastType.Info);
             return;
         }
-        var intentDialog = new InputDialog("AI 帮我配置", "描述你想从响应中提取什么：") { Owner = Window.GetWindow(this) };
+        var intentDialog = new InputDialog("AI 帮我配置", "描述要提取的数据以及如何转换、计算或格式化：") { Owner = Window.GetWindow(this) };
         if (intentDialog.ShowDialog() != true || string.IsNullOrWhiteSpace(intentDialog.InputText)) return;
 
         PreviewResultText.Text = "正在获取一次 API 响应并交给 AI 分析...";
@@ -329,7 +340,31 @@ public partial class DynamicInfoView : UserControl
         ApiRegexTextBox.Text = result.Draft.ExtractionRule;
         ApiPrefixTextBox.Text = result.Draft.FormatPrefix;
         ApiSuffixTextBox.Text = result.Draft.FormatSuffix;
+        TransformModeComboBox.SelectedIndex = result.Draft.TransformMode switch
+        {
+            DynamicDataTransformMode.ByteSize => 1,
+            DynamicDataTransformMode.Script => 2,
+            _ => 0
+        };
+        ApiFormattingTextBox.Text = result.Draft.TransformScript;
         PreviewResultText.Text = $"Current: {result.CurrentPreview}\nAI Recommended: {result.RecommendedPreview}\n\n尚未保存，请确认后点击“保存动态信息配置”。";
+    }
+
+    private DynamicDataTransformMode GetSelectedTransformMode() => TransformModeComboBox.SelectedIndex switch
+    {
+        1 => DynamicDataTransformMode.ByteSize,
+        2 => DynamicDataTransformMode.Script,
+        _ => DynamicDataTransformMode.None
+    };
+
+    private void TransformModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ApiFormattingTextBox == null || TransformScriptLabel == null || TransformScriptHelpText == null) return;
+        bool showScript = GetSelectedTransformMode() == DynamicDataTransformMode.Script;
+        Visibility visibility = showScript ? Visibility.Visible : Visibility.Collapsed;
+        ApiFormattingTextBox.Visibility = visibility;
+        TransformScriptLabel.Visibility = visibility;
+        TransformScriptHelpText.Visibility = visibility;
     }
 
     private static DynamicDataSource CloneSource(DynamicDataSource source)

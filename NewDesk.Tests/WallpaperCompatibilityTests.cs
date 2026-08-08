@@ -50,6 +50,16 @@ public class WallpaperCompatibilityTests
     }
 
     [Fact]
+    public void LegacyApiFormatting_CanUseSafeTransformScript()
+    {
+        const string script = "{\"version\":1,\"steps\":[{\"op\":\"divide\",\"value\":1000},{\"op\":\"format\",\"format\":\"0.0\"},{\"op\":\"suffix\",\"text\":\" km\"}]}";
+
+        string formatted = WallpaperService.ApplyApiFormatting("12500", "安全转换脚本 (JSON)", script);
+
+        Assert.Equal("12.5 km", formatted);
+    }
+
+    [Fact]
     public void DataSourceElement_RendersCachedValue()
     {
         var element = new TextElementState { DynamicType = "DataSource", DataSourceId = "weather", Text = "fallback" };

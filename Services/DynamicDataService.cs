@@ -234,11 +234,20 @@ public static class DynamicDataService
                 return new DynamicDataTestResult { RawContent = rawContent, Error = extraction.ErrorMessage };
             }
 
+            var transformed = DynamicValueTransformService.Apply(
+                extraction.Value,
+                source.TransformMode,
+                source.TransformScript);
+            if (!transformed.IsSuccess)
+            {
+                return new DynamicDataTestResult { RawContent = rawContent, Error = transformed.Error };
+            }
+
             return new DynamicDataTestResult
             {
                 Success = true,
                 RawContent = rawContent,
-                Value = (source.FormatPrefix ?? "") + extraction.Value + (source.FormatSuffix ?? "")
+                Value = (source.FormatPrefix ?? "") + transformed.Value + (source.FormatSuffix ?? "")
             };
         }
         catch (Exception ex)

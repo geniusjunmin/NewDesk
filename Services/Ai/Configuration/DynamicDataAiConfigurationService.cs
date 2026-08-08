@@ -83,7 +83,7 @@ public sealed class DynamicDataAiConfigurationService
         var validated = recommendation == null ? null : ValidateAndCreateDraft(source, rawContent, recommendation, out error);
         if (validated == null)
         {
-            request.UserPrompt = $"以下建议无法解析或无法从原响应提取数据。只修正结构或提取规则，不要改变用户意图。\nError: {error}\nRaw response:\n{redacted}\nPrevious recommendation:\n{SecretRedactor.Redact(response)}";
+            request.UserPrompt = $"以下建议无法解析、提取或执行安全转换。只修正结构、提取规则或转换脚本，不要改变用户意图。\nError: {error}\nRaw response:\n{redacted}\nPrevious recommendation:\n{SecretRedactor.Redact(response)}";
             response = await _modelClient.CompleteAsync(request, cancellationToken);
             requestCount++;
             recommendation = Parse(response, out error);
@@ -101,11 +101,21 @@ public sealed class DynamicDataAiConfigurationService
 
         var current = DynamicDataService.Extract(rawContent, source.ExtractionType, source.ExtractionRule);
         var recommended = DynamicDataService.Extract(rawContent, validated.ExtractionType, validated.ExtractionRule);
+        var currentTransform = current.IsSuccess
+            ? DynamicValueTransformService.Apply(current.Value, source.TransformMode, source.TransformScript)
+            : null;
+        var recommendedTransform = recommended.IsSuccess
+            ? DynamicValueTransformService.Apply(recommended.Value, validated.TransformMode, validated.TransformScript)
+            : null;
         return new DynamicDataAiConfigurationResult
         {
             Draft = validated,
-            CurrentPreview = current.IsSuccess ? source.FormatPrefix + current.Value + source.FormatSuffix : current.ErrorMessage,
-            RecommendedPreview = validated.FormatPrefix + recommended.Value + validated.FormatSuffix,
+            CurrentPreview = current.IsSuccess && currentTransform?.IsSuccess == true
+                ? source.FormatPrefix + currentTransform.Value + source.FormatSuffix
+                : currentTransform?.Error ?? current.ErrorMessage,
+            RecommendedPreview = recommended.IsSuccess && recommendedTransform?.IsSuccess == true
+                ? validated.FormatPrefix + recommendedTransform.Value + validated.FormatSuffix
+                : recommendedTransform?.Error ?? recommended.ErrorMessage,
             ModelRequestCount = requestCount
         };
     }
@@ -120,10 +130,10 @@ public sealed class DynamicDataAiConfigurationService
         return new AiTurnRequest
         {
             PreferredProvider = provider,
-            UserPrompt = $"User intent: {userIntent}\nCurrent source name: {source.Name}\nExisting extraction type: {source.ExtractionType}\nExisting rule: {source.ExtractionRule}\nRedacted raw response:\n{redactedRaw}\nReturn exactly one JSON object with only: name, extractionType, extractionRule, formatPrefix, formatSuffix. Never return URL, headers, API keys, or secret headers.",
-            SystemPromptOverride = "You configure extraction from an already-fetched HTTP response. Return one strict JSON object only. Never invent URLs, headers, or credentials.",
+            UserPrompt = $"User intent: {userIntent}\nCurrent source name: {source.Name}\nExisting extraction type: {source.ExtractionType}\nExisting rule: {source.ExtractionRule}\nExisting transform mode: {source.TransformMode}\nRedacted raw response:\n{redactedRaw}\nReturn exactly one JSON object with only: name, extractionType, extractionRule, formatPrefix, formatSuffix, transformMode, transformScript. transformMode must be none, byteSize, or script. transformScript must be an escaped JSON string and empty unless transformMode is script. Never return URL, headers, API keys, or secret headers.",
+            SystemPromptOverride = "You configure extraction and safe value transformation from an already-fetched HTTP response. Return one strict JSON object only. For script mode, generate JSON v1 with a steps array. Allowed ops: trim, upper, lower, replace(old,new), regexReplace(pattern,replacement), bytes, add(value), subtract(value), multiply(value), divide(value), round(digits), format(format), prefix(text), suffix(text). Do not generate JavaScript, C#, PowerShell, shell commands, URLs, headers, or credentials.",
             Temperature = 0.2,
-            MaxTokens = 1024,
+            MaxTokens = 2048,
             EnableTools = false,
             DataSensitivity = DataSensitivity.Personal,
             DataCategories = AiDataCategory.UserPrompt | AiDataCategory.DynamicData,
@@ -169,6 +179,15 @@ public sealed class DynamicDataAiConfigurationService
             error = extraction.ErrorMessage;
             return null;
         }
+        var transformed = DynamicValueTransformService.Apply(
+            extraction.Value,
+            recommendation.TransformMode,
+            recommendation.TransformScript);
+        if (!transformed.IsSuccess)
+        {
+            error = transformed.Error;
+            return null;
+        }
 
         return new DynamicDataSource
         {
@@ -183,6 +202,8 @@ public sealed class DynamicDataAiConfigurationService
             ExtractionRule = recommendation.ExtractionRule,
             FormatPrefix = recommendation.FormatPrefix,
             FormatSuffix = recommendation.FormatSuffix,
+            TransformMode = recommendation.TransformMode,
+            TransformScript = recommendation.TransformScript,
             RefreshIntervalMinutes = source.RefreshIntervalMinutes,
             CacheTtlMinutes = source.CacheTtlMinutes,
             LastCachedValue = source.LastCachedValue,

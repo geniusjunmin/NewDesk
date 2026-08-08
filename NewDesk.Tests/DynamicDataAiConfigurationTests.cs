@@ -86,6 +86,29 @@ public sealed class DynamicDataAiConfigurationTests : IDisposable
     }
 
     [Fact]
+    public async Task AiConfigurator_CanGenerateValidatedTransformScript()
+    {
+        const string recommendation = "{\"name\":\"Distance\",\"extractionType\":\"JsonPath\",\"extractionRule\":\"$.meters\",\"formatPrefix\":\"\",\"formatSuffix\":\" km\",\"transformMode\":\"script\",\"transformScript\":\"{\\\"version\\\":1,\\\"steps\\\":[{\\\"op\\\":\\\"divide\\\",\\\"value\\\":1000},{\\\"op\\\":\\\"format\\\",\\\"format\\\":\\\"0.00\\\"}]}\"}";
+        var result = await new DynamicDataAiConfigurationService(new FakeModelClient(recommendation))
+            .ConfigureFromRawAsync(Source(), "convert meters to kilometers", "{\"meters\":12345}");
+
+        Assert.True(result.IsSuccess, result.Error);
+        Assert.Equal(DynamicDataTransformMode.Script, result.Draft!.TransformMode);
+        Assert.Equal("12.35 km", result.RecommendedPreview);
+    }
+
+    [Fact]
+    public async Task AiConfigurator_RejectsUnsafeTransformScript()
+    {
+        const string unsafeRecommendation = "{\"name\":\"Unsafe\",\"extractionType\":\"JsonPath\",\"extractionRule\":\"$.value\",\"formatPrefix\":\"\",\"formatSuffix\":\"\",\"transformMode\":\"script\",\"transformScript\":\"{\\\"version\\\":1,\\\"steps\\\":[{\\\"op\\\":\\\"runPowerShell\\\"}]}\"}";
+        var result = await new DynamicDataAiConfigurationService(new FakeModelClient(unsafeRecommendation, unsafeRecommendation))
+            .ConfigureFromRawAsync(Source(), "run a command", "{\"value\":42}");
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(2, result.ModelRequestCount);
+    }
+
+    [Fact]
     public async Task AiConfigurator_DoesNotModifyHeaders()
     {
         var source = Source();

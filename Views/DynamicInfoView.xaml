@@ -10,7 +10,7 @@
                     <TextBlock Text="⚡ 动态信息与 API 配置" Style="{StaticResource Header1TextStyle}"/>
                     <TextBlock Text="通过 API 或预设模板获取天气、温度等动态文本并展示在桌面" Style="{StaticResource SubHeaderTextStyle}" Margin="0,4,0,0"/>
                 </StackPanel>
-                <Button Content="✨ AI 帮我配置" HorizontalAlignment="Right" VerticalAlignment="Center"
+                <Button Content="✨ AI 配置 / 写转换脚本" HorizontalAlignment="Right" VerticalAlignment="Center"
                         Style="{StaticResource ModernButton}" Click="AiConfigureButton_Click"/>
             </Grid>
 
@@ -148,8 +148,17 @@
                         <TextBlock Text="后缀 (Suffix)：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
                         <TextBox x:Name="ApiSuffixTextBox" Text="°C" Margin="0,0,0,12"/>
 
-                        <TextBlock Text="格式化字符串 (Formatting)：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="ApiFormattingTextBox" Text="{}{0}" Margin="0,0,0,8"/>
+                        <TextBlock Text="数据处理方式：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="TransformModeComboBox" SelectedIndex="0" Margin="0,0,0,8" SelectionChanged="TransformModeComboBox_SelectionChanged">
+                            <ComboBoxItem Content="直接显示（不转换）" Tag="None"/>
+                            <ComboBoxItem Content="字节转换为 MB/GB" Tag="ByteSize"/>
+                            <ComboBoxItem Content="安全转换脚本（JSON）" Tag="Script"/>
+                        </ComboBox>
+
+                        <TextBlock x:Name="TransformScriptLabel" Text="安全转换脚本：" Style="{StaticResource BodyTextStyle}" Margin="0,0,0,4" Visibility="Collapsed"/>
+                        <TextBox x:Name="ApiFormattingTextBox" MinHeight="100" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,0,0,4" Visibility="Collapsed"
+                                 ToolTip="JSON v1 转换流水线。支持 trim、upper、lower、replace、regexReplace、bytes、add、subtract、multiply、divide、round、format、prefix、suffix。"/>
+                        <TextBlock x:Name="TransformScriptHelpText" Text="示例：{&quot;version&quot;:1,&quot;steps&quot;:[{&quot;op&quot;:&quot;divide&quot;,&quot;value&quot;:1000},{&quot;op&quot;:&quot;round&quot;,&quot;digits&quot;:2},{&quot;op&quot;:&quot;suffix&quot;,&quot;text&quot;:&quot; km&quot;}]}" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
                         </StackPanel>
 
                         <StackPanel x:Name="AiTextSettingsPanel" Visibility="Collapsed">

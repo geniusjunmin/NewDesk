@@ -18,6 +18,7 @@ public class ApiConfig
     public string Url { get; set; } = string.Empty;
     public string Regex { get; set; } = string.Empty;
     public string Formatting { get; set; } = string.Empty;
+    public string TransformScript { get; set; } = string.Empty;
     public string Prefix { get; set; } = string.Empty;
     public string Suffix { get; set; } = string.Empty;
 }
@@ -44,6 +45,7 @@ public partial class ApiTextConfigWindow : Window
         ApiRegexTextBox.Text = config.Regex;
         ApiPrefixTextBox.Text = config.Prefix;
         ApiSuffixTextBox.Text = config.Suffix;
+        ApiTransformScriptTextBox.Text = config.TransformScript;
         
         foreach (ComboBoxItem item in ApiFormattingComboBox.Items)
         {
@@ -223,6 +225,10 @@ public partial class ApiTextConfigWindow : Window
 
     private void ApiFormattingComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (ApiTransformScriptTextBox != null)
+            ApiTransformScriptTextBox.Visibility = ApiFormattingComboBox.SelectedIndex == 2
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         UpdatePreview();
     }
 
@@ -246,7 +252,7 @@ public partial class ApiTextConfigWindow : Window
                 string value = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
                 
                 string? formatting = (ApiFormattingComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString();
-                value = WallpaperService.ApplyApiFormatting(value, formatting);
+                value = WallpaperService.ApplyApiFormatting(value, formatting, ApiTransformScriptTextBox.Text);
                 
                 // Apply Prefix/Suffix
                 string result = ApiPrefixTextBox.Text + value + ApiSuffixTextBox.Text;
@@ -293,6 +299,7 @@ public partial class ApiTextConfigWindow : Window
             Url = url,
             Regex = regex,
             Formatting = (ApiFormattingComboBox.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "无",
+            TransformScript = ApiTransformScriptTextBox.Text.Trim(),
             Prefix = ApiPrefixTextBox.Text,
             Suffix = ApiSuffixTextBox.Text
         };

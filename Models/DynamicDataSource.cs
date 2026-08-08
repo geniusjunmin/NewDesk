@@ -9,6 +9,13 @@ public enum DynamicDataSourceType
     AiText
 }
 
+public enum DynamicDataTransformMode
+{
+    None,
+    ByteSize,
+    Script
+}
+
 public class DynamicDataSource
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -28,6 +35,8 @@ public class DynamicDataSource
     public string ExtractionRule { get; set; } = string.Empty;
     public string FormatPrefix { get; set; } = string.Empty;
     public string FormatSuffix { get; set; } = string.Empty;
+    public DynamicDataTransformMode TransformMode { get; set; } = DynamicDataTransformMode.None;
+    public string TransformScript { get; set; } = string.Empty;
 
     // AI Text Source Config
     public string? AiProviderId { get; set; }

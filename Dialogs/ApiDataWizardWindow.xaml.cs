@@ -24,7 +24,10 @@ public partial class ApiDataWizardWindow : Window
         RegexTextBox.Text = element.ApiRegex ?? "";
         PrefixTextBox.Text = element.ApiPrefix ?? "数据：";
         SuffixTextBox.Text = element.ApiSuffix ?? "";
-        FormattingTextBox.Text = element.ApiFormatting ?? "";
+        bool byteSize = element.ApiFormatting?.Contains("B -> MB/GB", StringComparison.OrdinalIgnoreCase) == true;
+        bool script = !string.IsNullOrWhiteSpace(element.ApiTransformScript) || element.ApiFormatting?.TrimStart().StartsWith('{') == true;
+        TransformModeComboBox.SelectedIndex = script ? 2 : byteSize ? 1 : 0;
+        FormattingTextBox.Text = element.ApiTransformScript ?? (script ? element.ApiFormatting : "") ?? "";
 
         UpdatePreview();
     }
@@ -145,8 +148,24 @@ public partial class ApiDataWizardWindow : Window
     {
         if (PreviewText != null)
         {
-            PreviewText.Text = $"{PrefixTextBox.Text}{_extractedValue}{SuffixTextBox.Text}";
+            string formatting = TransformModeComboBox.SelectedIndex switch
+            {
+                1 => "流量单位转换 (B -> MB/GB)",
+                2 => "安全转换脚本 (JSON)",
+                _ => "直接显示提取结果"
+            };
+            string value = WallpaperService.ApplyApiFormatting(_extractedValue, formatting, FormattingTextBox.Text);
+            PreviewText.Text = $"{PrefixTextBox.Text}{value}{SuffixTextBox.Text}";
         }
+    }
+
+    private void TransformModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (FormattingTextBox != null)
+            FormattingTextBox.Visibility = TransformModeComboBox.SelectedIndex == 2
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        UpdatePreview();
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
@@ -156,7 +175,15 @@ public partial class ApiDataWizardWindow : Window
         _element.ApiRegex = RegexTextBox.Text.Trim();
         _element.ApiPrefix = PrefixTextBox.Text;
         _element.ApiSuffix = SuffixTextBox.Text;
-        _element.ApiFormatting = FormattingTextBox.Text.Trim();
+        _element.ApiFormatting = TransformModeComboBox.SelectedIndex switch
+        {
+            1 => "流量单位转换 (B -> MB/GB)",
+            2 => "安全转换脚本 (JSON)",
+            _ => "直接显示提取结果"
+        };
+        _element.ApiTransformScript = TransformModeComboBox.SelectedIndex == 2
+            ? FormattingTextBox.Text.Trim()
+            : null;
         _element.Text = "{API数据}";
 
         DialogResult = true;

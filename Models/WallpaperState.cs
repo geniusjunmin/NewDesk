@@ -69,6 +69,7 @@ public class TextElementState
     public string? ApiUrl { get; set; }
     public string? ApiRegex { get; set; }
     public string? ApiFormatting { get; set; }
+    public string? ApiTransformScript { get; set; }
     public string? ApiPrefix { get; set; }
     public string? ApiSuffix { get; set; }
     public string? DateFormat { get; set; }
@@ -110,6 +111,7 @@ public class TextElementState
             ApiUrl = this.ApiUrl,
             ApiRegex = this.ApiRegex,
             ApiFormatting = this.ApiFormatting,
+            ApiTransformScript = this.ApiTransformScript,
             ApiPrefix = this.ApiPrefix,
             ApiSuffix = this.ApiSuffix,
             DateFormat = this.DateFormat
