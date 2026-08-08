@@ -708,13 +708,13 @@ public partial class WallpaperEditorWindow : Window
         SaveCurrentWallpaper();
         try
         {
-            var settings = SettingsService.LoadSettings();
-            settings.CurrentWallpaperName = _currentWallpaper.Name;
-            SettingsService.SaveSettings(settings);
-
             var result = await WallpaperService.GenerateAndSetWallpaperAsync(_currentWallpaper);
             if (result.IsSuccess)
             {
+                var settings = SettingsService.LoadSettings();
+                settings.CurrentWallpaperName = _currentWallpaper.Name;
+                SettingsService.SaveSettings(settings);
+                WallpaperService.StartAutoRefresh(_currentWallpaper);
                 ToastManager.Show("应用成功", $"“{_currentWallpaper.Name}”已成功设为当前 Windows 桌面壁纸。", ToastType.Success);
             }
             else

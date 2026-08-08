@@ -19,7 +19,7 @@ namespace NewDesk.Services;
 
 public static class WallpaperService
 {
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern int SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);
 
     private const int SPI_SETDESKWALLPAPER = 20;
@@ -34,6 +34,7 @@ public static class WallpaperService
     private static int _currentRotationIndex = -1;
     private static WallpaperRotationMode _rotationMode;
     private static bool _isDisplayListenerInitialized = false;
+    private static bool _desktopWallpaperComUnavailable;
 
     public static List<WallpaperState> LoadWallpapers()
     {
@@ -245,9 +246,16 @@ public static class WallpaperService
 
         return await Application.Current.Dispatcher.InvokeAsync(() =>
         {
+            if (_desktopWallpaperComUnavailable)
+            {
+                return ApplyFallbackWallpaper(state, renderContext, bgPath);
+            }
+
+            object? desktopWallpaperObject = null;
             try
             {
-                var desktopWallpaper = (NativeMethods.IDesktopWallpaper)new NativeMethods.DesktopWallpaperClass();
+                desktopWallpaperObject = new NativeMethods.DesktopWallpaperClass();
+                var desktopWallpaper = (NativeMethods.IDesktopWallpaper)desktopWallpaperObject;
                 desktopWallpaper.Enable(true);
                 uint monitorCount = desktopWallpaper.GetMonitorDevicePathCount();
 
@@ -303,17 +311,169 @@ public static class WallpaperService
                     }
                 }
 
-                var applyResult = CreateApplyResult(anySuccess);
-                if (!applyResult.IsSuccess) return applyResult;
-                desktopWallpaper.SetPosition(NativeMethods.DesktopWallpaperPosition.Fill);
-                return applyResult;
+                if (!anySuccess)
+                {
+                    AppDataPath.LogInfo("IDesktopWallpaper could not apply any monitor; using compatibility mode.");
+                    return ApplyFallbackWallpaper(state, renderContext, bgPath);
+                }
+                try { desktopWallpaper.SetPosition(NativeMethods.DesktopWallpaperPosition.Fill); }
+                catch (Exception ex) { AppDataPath.LogError("IDesktopWallpaper.SetPosition", ex); }
+                return OperationResult.Success("壁纸已应用。");
             }
             catch (Exception ex)
             {
                 AppDataPath.LogError($"Multi-monitor wallpaper rendering failed: {ex.Message}", ex);
-                return OperationResult.Fail($"壁纸应用失败: {ex.Message}", ex);
+                if (ex.HResult == unchecked((int)0x80040154))
+                    _desktopWallpaperComUnavailable = true;
+                var fallback = ApplyFallbackWallpaper(state, renderContext, bgPath);
+                return fallback.IsSuccess
+                    ? fallback
+                    : OperationResult.Fail($"壁纸应用失败；兼容模式也未成功：{fallback.Message}", fallback.Exception ?? ex);
+            }
+            finally
+            {
+                if (desktopWallpaperObject != null && Marshal.IsComObject(desktopWallpaperObject))
+                {
+                    try { Marshal.FinalReleaseComObject(desktopWallpaperObject); }
+                    catch { }
+                }
             }
         });
+    }
+
+    internal static OperationResult ApplyFallbackWallpaper(
+        WallpaperState state,
+        WallpaperRenderContext renderContext,
+        string? backgroundPath,
+        IReadOnlyList<NativeMethods.MONITORINFOEX>? monitorOverride = null,
+        Func<string, bool>? wallpaperSetter = null,
+        string? outputPath = null)
+    {
+        try
+        {
+            AppDataPath.LogInfo("Starting wallpaper compatibility mode (virtual desktop span).");
+            var monitors = monitorOverride?.ToList() ?? GetMonitors();
+            if (monitors.Count == 0)
+            {
+                int left = (int)SystemParameters.VirtualScreenLeft;
+                int top = (int)SystemParameters.VirtualScreenTop;
+                int width = Math.Max(1, (int)SystemParameters.VirtualScreenWidth);
+                int height = Math.Max(1, (int)SystemParameters.VirtualScreenHeight);
+                monitors.Add(new NativeMethods.MONITORINFOEX
+                {
+                    rcMonitor = new NativeMethods.RECT { Left = left, Top = top, Right = left + width, Bottom = top + height }
+                });
+            }
+
+            var bounds = GetVirtualDesktopBounds(monitors);
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+                return OperationResult.Fail("兼容模式无法获得有效的显示器尺寸。");
+            if (bounds.Width > 32767 || bounds.Height > 32767 || (long)bounds.Width * bounds.Height > 160_000_000)
+                return OperationResult.Fail($"虚拟桌面尺寸过大，无法安全渲染：{bounds.Width}x{bounds.Height}。");
+
+            AppDataPath.LogInfo($"Compatibility canvas: {bounds.Width}x{bounds.Height} at ({bounds.Left},{bounds.Top}).");
+            ImageSource? background = null;
+            if (!string.IsNullOrWhiteSpace(backgroundPath) && File.Exists(backgroundPath))
+                background = BitmapFrame.Create(new Uri(backgroundPath), BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
+
+            var composite = new DrawingVisual();
+            RenderOptions.SetBitmapScalingMode(composite, BitmapScalingMode.HighQuality);
+            using (var compositeContext = composite.RenderOpen())
+            {
+                compositeContext.DrawRectangle(Brushes.Black, null, new Rect(0, 0, bounds.Width, bounds.Height));
+                foreach (var monitor in monitors)
+                {
+                    int width = Math.Abs(monitor.rcMonitor.Right - monitor.rcMonitor.Left);
+                    int height = Math.Abs(monitor.rcMonitor.Bottom - monitor.rcMonitor.Top);
+                    if (width <= 0 || height <= 0) continue;
+
+                    var monitorVisual = new DrawingVisual();
+                    RenderOptions.SetBitmapScalingMode(monitorVisual, BitmapScalingMode.HighQuality);
+                    using (var monitorContext = monitorVisual.RenderOpen())
+                    {
+                        WallpaperPreviewRenderer.DrawWallpaperPreview(
+                            monitorContext,
+                            state,
+                            new Size(width, height),
+                            background,
+                            renderContext);
+                    }
+                    var monitorBitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+                    monitorBitmap.Render(monitorVisual);
+                    double x = monitor.rcMonitor.Left - bounds.Left;
+                    double y = monitor.rcMonitor.Top - bounds.Top;
+                    compositeContext.DrawImage(monitorBitmap, new Rect(x, y, width, height));
+                }
+            }
+
+            var bitmap = new RenderTargetBitmap(bounds.Width, bounds.Height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(composite);
+            var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
+            outputPath ??= Path.Combine(AppDataPath.CacheFolder, "Wallpapers", "fallback_wallpaper_span.png");
+            Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+            using (var stream = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.Read))
+                encoder.Save(stream);
+
+            bool applied = wallpaperSetter?.Invoke(outputPath) ?? SetWallpaperUsingLegacyApi(outputPath, monitors.Count > 1);
+            if (!applied)
+                return OperationResult.Fail("Windows 传统壁纸接口返回失败。", new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()));
+
+            AppDataPath.LogInfo($"Compatibility mode applied wallpaper: {outputPath}");
+            return OperationResult.Success("壁纸已通过 Windows 兼容模式应用。");
+        }
+        catch (Exception ex)
+        {
+            AppDataPath.LogError("WallpaperService.ApplyFallbackWallpaper", ex);
+            return OperationResult.Fail($"兼容模式应用壁纸失败：{ex.Message}", ex);
+        }
+    }
+
+    internal static (int Left, int Top, int Width, int Height) GetVirtualDesktopBounds(
+        IReadOnlyList<NativeMethods.MONITORINFOEX> monitors)
+    {
+        if (monitors.Count == 0) return (0, 0, 0, 0);
+        int left = monitors.Min(monitor => monitor.rcMonitor.Left);
+        int top = monitors.Min(monitor => monitor.rcMonitor.Top);
+        int right = monitors.Max(monitor => monitor.rcMonitor.Right);
+        int bottom = monitors.Max(monitor => monitor.rcMonitor.Bottom);
+        return (left, top, right - left, bottom - top);
+    }
+
+    private static List<NativeMethods.MONITORINFOEX> GetMonitors()
+    {
+        var monitors = new List<NativeMethods.MONITORINFOEX>();
+        bool enumerated = NativeMethods.EnumDisplayMonitors(
+            IntPtr.Zero,
+            IntPtr.Zero,
+            (IntPtr monitorHandle, IntPtr _, ref NativeMethods.RECT _, IntPtr _) =>
+            {
+                var info = new NativeMethods.MONITORINFOEX();
+                if (NativeMethods.GetMonitorInfo(monitorHandle, info)) monitors.Add(info);
+                return true;
+            },
+            IntPtr.Zero);
+        if (!enumerated)
+            AppDataPath.LogError("EnumDisplayMonitors", new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()));
+        return monitors;
+    }
+
+    private static bool SetWallpaperUsingLegacyApi(string wallpaperPath, bool span)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey("Control Panel\\Desktop", writable: true);
+            key?.SetValue("WallpaperStyle", span ? "22" : "10");
+            key?.SetValue("TileWallpaper", "0");
+        }
+        catch (Exception ex)
+        {
+            AppDataPath.LogError("Wallpaper compatibility registry style", ex);
+        }
+        return SystemParametersInfo(
+            SPI_SETDESKWALLPAPER,
+            0,
+            wallpaperPath,
+            SPIF_UPDATEINIFILE | SPIF_SENDWININICHANGE) != 0;
     }
 
     internal static OperationResult CreateApplyResult(bool anySuccess)

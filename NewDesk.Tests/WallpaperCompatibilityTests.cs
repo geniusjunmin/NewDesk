@@ -1,6 +1,9 @@
 using NewDesk.Models;
 using NewDesk.Services;
 using Xunit;
+using System.IO;
+using System.Threading;
+using System.Windows.Media.Imaging;
 
 namespace NewDesk.Tests;
 
@@ -116,4 +119,93 @@ public class WallpaperCompatibilityTests
         Assert.False(result.IsSuccess);
         Assert.Contains("failed", result.Message, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void VirtualDesktopBounds_IncludeNegativeMonitorCoordinates()
+    {
+        var monitors = new[]
+        {
+            Monitor(-1280, 0, 0, 1024),
+            Monitor(0, -200, 1920, 1080)
+        };
+
+        var bounds = WallpaperService.GetVirtualDesktopBounds(monitors);
+
+        Assert.Equal(-1280, bounds.Left);
+        Assert.Equal(-200, bounds.Top);
+        Assert.Equal(3200, bounds.Width);
+        Assert.Equal(1280, bounds.Height);
+    }
+
+    [Fact]
+    public void CompatibilityMode_RendersSpanAndReportsRealSetterSuccess()
+    {
+        string output = Path.Combine(Path.GetTempPath(), $"newdesk_fallback_{Guid.NewGuid():N}.png");
+        OperationResult? result = null;
+        string? appliedPath = null;
+        Exception? threadError = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var state = new WallpaperState
+                {
+                    DesignWidth = 1920,
+                    DesignHeight = 1080,
+                    BackgroundMode = WallpaperBackgroundMode.LinearGradient,
+                    TextElements = [new TextElementState { Text = "NewDesk", X = 30, Y = 30, FontSize = 28 }]
+                };
+                result = WallpaperService.ApplyFallbackWallpaper(
+                    state,
+                    new WallpaperRenderContext(),
+                    backgroundPath: null,
+                    monitorOverride: [Monitor(-160, 0, 0, 100), Monitor(0, 0, 160, 100)],
+                    wallpaperSetter: path => { appliedPath = path; return true; },
+                    outputPath: output);
+            }
+            catch (Exception ex) { threadError = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(threadError);
+        Assert.NotNull(result);
+        Assert.True(result!.IsSuccess, result.Message);
+        Assert.Equal(output, appliedPath);
+        Assert.True(File.Exists(output));
+        using (var stream = File.OpenRead(output))
+        {
+            var frame = BitmapFrame.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            Assert.Equal(320, frame.PixelWidth);
+            Assert.Equal(100, frame.PixelHeight);
+        }
+        File.Delete(output);
+    }
+
+    [Fact]
+    public void CompatibilityMode_SetterFailureIsNotReportedAsSuccess()
+    {
+        string output = Path.Combine(Path.GetTempPath(), $"newdesk_fallback_fail_{Guid.NewGuid():N}.png");
+        OperationResult? result = null;
+        var thread = new Thread(() => result = WallpaperService.ApplyFallbackWallpaper(
+            new WallpaperState { DesignWidth = 100, DesignHeight = 100 },
+            new WallpaperRenderContext(),
+            backgroundPath: null,
+            monitorOverride: [Monitor(0, 0, 100, 100)],
+            wallpaperSetter: _ => false,
+            outputPath: output));
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.NotNull(result);
+        Assert.False(result!.IsSuccess);
+        if (File.Exists(output)) File.Delete(output);
+    }
+
+    private static NativeMethods.MONITORINFOEX Monitor(int left, int top, int right, int bottom) => new()
+    {
+        rcMonitor = new NativeMethods.RECT { Left = left, Top = top, Right = right, Bottom = bottom }
+    };
 }
