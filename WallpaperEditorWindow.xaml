@@ -213,8 +213,10 @@
                     <!-- Right History & Save Actions -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="AiDesignButton" Content="✨ AI 设计" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" Click="AiDesignButton_Click"/>
-                        <Button x:Name="AiOptimizeElementButton" Content="✨ AI 优化布局" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" Click="AiOptimizeElementButton_Click"/>
-                        <CheckBox x:Name="AllowAiContentCheckBox" Content="允许 AI 修改内容" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Button x:Name="AiOptimizeElementButton" Content="✨ AI 一键优化全部布局" ToolTip="优化当前桌面全部元素的字号、位置、间距和视觉效果"
+                                Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" Click="AiOptimizeElementButton_Click"/>
+                        <CheckBox x:Name="AllowAiContentCheckBox" Content="AI 设计可修改内容" ToolTip="不勾选时，AI 设计和一键优化都只修改布局与视觉属性"
+                                  VerticalAlignment="Center" Margin="0,0,10,0"/>
                         <Button x:Name="UndoButton" Content="↶ 撤销" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" Click="UndoButton_Click"/>
                         <Button x:Name="RedoButton" Content="↷ 重做" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,12,0" Click="RedoButton_Click"/>
 

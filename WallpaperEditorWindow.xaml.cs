@@ -15,7 +15,10 @@ using ColorPickerWPF;
 using Microsoft.Win32;
 using NewDesk.Dialogs;
 using NewDesk.Models;
+using NewDesk.Models.Ai.Configuration;
 using NewDesk.Services;
+using NewDesk.Services.Ai;
+using NewDesk.Services.Ai.Configuration;
 
 namespace NewDesk;
 
@@ -37,6 +40,7 @@ public partial class WallpaperEditorWindow : Window
     private double _dragStartElementY;
     private UIElement? _draggedVisualElement;
     private bool _updatingPositionFromDrag;
+    private CancellationTokenSource? _layoutOptimizationCancellation;
     internal int RenderCanvasCallCount { get; private set; }
 
     public WallpaperEditorWindow() : this(null)
@@ -521,61 +525,134 @@ public partial class WallpaperEditorWindow : Window
     {
         var dialog = new AiWallpaperDesignerDialog(_currentWallpaper) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Draft == null || dialog.SavedAndApplied) return;
+        var draft = _currentWallpaper != null && AllowAiContentCheckBox.IsChecked != true
+            ? PreserveContentAndApplyDesign(_currentWallpaper, dialog.Draft)
+            : dialog.Draft;
         if (_currentWallpaper != null)
         {
             int index = _wallpapers.IndexOf(_currentWallpaper);
-            if (index >= 0) _wallpapers[index] = dialog.Draft;
-            else _wallpapers.Add(dialog.Draft);
+            if (index >= 0) _wallpapers[index] = draft;
+            else _wallpapers.Add(draft);
         }
         else
         {
-            _wallpapers.Add(dialog.Draft);
+            _wallpapers.Add(draft);
         }
-        SelectWallpaper(dialog.Draft);
+        SelectWallpaper(draft);
         _isDirty = true;
         UpdateWindowTitle();
     }
 
-    private void AiOptimizeElementButton_Click(object sender, RoutedEventArgs e)
+    private static WallpaperState PreserveContentAndApplyDesign(WallpaperState original, WallpaperState design)
     {
-        if (_currentWallpaper == null || _selectedElement == null)
+        var result = JsonSerializer.Deserialize<WallpaperState>(JsonSerializer.Serialize(design))!;
+        var originals = JsonSerializer.Deserialize<List<TextElementState>>(JsonSerializer.Serialize(original.TextElements))!;
+        var remaining = new List<TextElementState>(design.TextElements);
+        foreach (var element in originals)
         {
-            ToastManager.Show("AI 优化布局", "请先选择一个文字元素。", ToastType.Info);
+            var candidate = remaining.FirstOrDefault(item =>
+                                string.Equals(item.DynamicType, element.DynamicType, StringComparison.Ordinal))
+                            ?? remaining.FirstOrDefault();
+            if (candidate == null) continue;
+            remaining.Remove(candidate);
+            CopyLayoutAndVisual(candidate, element);
+        }
+        result.TextElements = originals;
+        return result;
+    }
+
+    private static void CopyLayoutAndVisual(TextElementState source, TextElementState target)
+    {
+        target.X = source.X;
+        target.Y = source.Y;
+        target.FontSize = source.FontSize;
+        target.FontFamily = source.FontFamily;
+        target.Color = source.Color;
+        target.Alignment = source.Alignment;
+        target.Bold = source.Bold;
+        target.Italic = source.Italic;
+        target.Underline = source.Underline;
+        target.ZIndex = source.ZIndex;
+        target.IsLocked = source.IsLocked;
+        target.IsVisible = source.IsVisible;
+        target.ShadowEnabled = source.ShadowEnabled;
+        target.ShadowColor = source.ShadowColor;
+        target.ShadowOpacity = source.ShadowOpacity;
+        target.ShadowBlur = source.ShadowBlur;
+        target.ShadowOffsetX = source.ShadowOffsetX;
+        target.ShadowOffsetY = source.ShadowOffsetY;
+        target.StrokeEnabled = source.StrokeEnabled;
+        target.StrokeColor = source.StrokeColor;
+        target.StrokeThickness = source.StrokeThickness;
+        target.BackgroundEnabled = source.BackgroundEnabled;
+        target.BackgroundColor = source.BackgroundColor;
+        target.BackgroundOpacity = source.BackgroundOpacity;
+        target.BackgroundPadding = source.BackgroundPadding;
+        target.BackgroundCornerRadius = source.BackgroundCornerRadius;
+    }
+
+    private async void AiOptimizeElementButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentWallpaper == null || _currentWallpaper.TextElements.Count == 0)
+        {
+            ToastManager.Show("AI 一键优化布局", "当前壁纸没有可优化的文字元素。", ToastType.Info);
             return;
         }
 
-        string prompt = $"只优化当前选中元素的布局和视觉效果：类型={_selectedElement.DynamicType ?? "Text"}，" +
-                        $"位置=({_selectedElement.X:F0},{_selectedElement.Y:F0})，字体大小={_selectedElement.FontSize:F0}。";
-        var dialog = new AiWallpaperDesignerDialog(_currentWallpaper, prompt, editorOnly: true) { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.Draft == null) return;
-        var candidate = dialog.Draft.TextElements
-            .OrderBy(element => Math.Abs(element.ZIndex - _selectedElement.ZIndex))
-            .FirstOrDefault();
-        if (candidate == null) return;
-
-        _undoManager.PushSnapshot(_currentWallpaper.TextElements);
-        _selectedElement.X = candidate.X;
-        _selectedElement.Y = candidate.Y;
-        _selectedElement.FontSize = candidate.FontSize;
-        _selectedElement.FontFamily = candidate.FontFamily;
-        _selectedElement.Color = candidate.Color;
-        _selectedElement.Alignment = candidate.Alignment;
-        _selectedElement.Bold = candidate.Bold;
-        _selectedElement.Italic = candidate.Italic;
-        _selectedElement.Underline = candidate.Underline;
-        _selectedElement.ShadowEnabled = candidate.ShadowEnabled;
-        _selectedElement.StrokeEnabled = candidate.StrokeEnabled;
-        _selectedElement.BackgroundEnabled = candidate.BackgroundEnabled;
-        if (AllowAiContentCheckBox.IsChecked == true)
+        AiOptimizeElementButton.IsEnabled = false;
+        object originalContent = AiOptimizeElementButton.Content;
+        AiOptimizeElementButton.Content = "⟳ 正在优化全部元素...";
+        _layoutOptimizationCancellation?.Cancel();
+        _layoutOptimizationCancellation = new CancellationTokenSource();
+        try
         {
-            _selectedElement.Text = candidate.Text;
-            _selectedElement.DynamicType = candidate.DynamicType;
-            _selectedElement.DataSourceId = candidate.DataSourceId;
+            var provider = await AiSetupBootstrapCoordinator.EnsureProviderAsync(
+                this,
+                openManualEditorWhenNotDetected: true,
+                _layoutOptimizationCancellation.Token);
+            if (provider == null) return;
+
+            var service = new WallpaperLayoutOptimizationService();
+            var result = await service.OptimizeAsync(
+                _currentWallpaper,
+                provider,
+                preview => CloudConsentService.ShowInteractiveConsentAsync(this, preview),
+                _layoutOptimizationCancellation.Token);
+            if (!result.IsSuccess || result.Draft == null)
+            {
+                ToastManager.Show("AI 布局优化失败", result.Error, ToastType.Error);
+                return;
+            }
+
+            Guid? selectedId = _selectedElement?.Id;
+            _undoManager.PushSnapshot(_currentWallpaper.TextElements);
+            _currentWallpaper.TextElements = result.Draft.TextElements;
+            _selectedElement = selectedId == null
+                ? null
+                : _currentWallpaper.TextElements.FirstOrDefault(element => element.Id == selectedId.Value);
+            _isDirty = true;
+            RenderCanvasElements();
+            UpdatePropertiesPanel();
+            UpdateWindowTitle();
+            ToastManager.Show(
+                result.UsedLocalFallback ? "已使用安全排版完成优化" : "AI 已优化全部布局",
+                result.Summary,
+                result.UsedLocalFallback ? ToastType.Info : ToastType.Success);
         }
-        _isDirty = true;
-        RenderCanvasElements();
-        UpdatePropertiesPanel();
-        UpdateWindowTitle();
+        catch (OperationCanceledException)
+        {
+            ToastManager.Show("AI 一键优化布局", "已取消，没有修改当前布局。", ToastType.Info);
+        }
+        catch (Exception ex)
+        {
+            AppDataPath.LogError("WallpaperEditorWindow.AiOptimizeLayout", ex);
+            ToastManager.Show("AI 布局优化失败", ex.Message, ToastType.Error);
+        }
+        finally
+        {
+            AiOptimizeElementButton.IsEnabled = true;
+            AiOptimizeElementButton.Content = originalContent;
+        }
     }
 
     private void ApplyEditorBackground(WallpaperState state)
@@ -1198,5 +1275,6 @@ public partial class WallpaperEditorWindow : Window
                 e.Cancel = true;
             }
         }
+        if (!e.Cancel) _layoutOptimizationCancellation?.Cancel();
     }
 }
