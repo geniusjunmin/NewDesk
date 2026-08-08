@@ -28,6 +28,7 @@ public partial class ApiDataWizardWindow : Window
         bool script = !string.IsNullOrWhiteSpace(element.ApiTransformScript) || element.ApiFormatting?.TrimStart().StartsWith('{') == true;
         TransformModeComboBox.SelectedIndex = script ? 2 : byteSize ? 1 : 0;
         FormattingTextBox.Text = element.ApiTransformScript ?? (script ? element.ApiFormatting : "") ?? "";
+        RefreshIntervalSecondsTextBox.Text = Math.Max(2, element.ApiRefreshIntervalSeconds).ToString();
 
         UpdatePreview();
     }
@@ -191,6 +192,9 @@ public partial class ApiDataWizardWindow : Window
         _element.ApiTransformScript = TransformModeComboBox.SelectedIndex == 2
             ? FormattingTextBox.Text.Trim()
             : null;
+        _element.ApiRefreshIntervalSeconds = int.TryParse(RefreshIntervalSecondsTextBox.Text, out int refreshSeconds)
+            ? Math.Max(2, refreshSeconds)
+            : 60;
         _element.Text = "{API数据}";
 
         DialogResult = true;

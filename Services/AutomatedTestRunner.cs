@@ -226,6 +226,23 @@ public static class AutomatedTestRunner
                 var editor = new WallpaperEditorWindow(testState);
             });
 
+            RunTest("Desktop Realtime Overlay Native Attachment & Mouse-Through Window", () =>
+            {
+                var monitor = DesktopOverlayNative.GetMonitors().FirstOrDefault();
+                if (monitor.Width <= 0 || monitor.Height <= 0)
+                    throw new InvalidOperationException("No desktop monitor was detected for overlay validation.");
+                var overlay = new DesktopTextOverlayWindow(
+                    new WallpaperState { DesignWidth = 1920, DesignHeight = 1080 },
+                    monitor,
+                    new WallpaperRenderContext());
+                overlay.Show();
+                if (!overlay.NativeAttachmentSucceeded)
+                    throw new InvalidOperationException("The overlay window could not attach to the desktop host.");
+                if (overlay.ShowActivated || overlay.ShowInTaskbar || !overlay.AllowsTransparency)
+                    throw new InvalidOperationException("Overlay activation/transparency flags are incorrect.");
+                overlay.Close();
+            });
+
             RunTest("AI Secret Storage (DPAPI) & Redactor Unit Tests", () =>
             {
                 string testSecretId = "secret_test_key";

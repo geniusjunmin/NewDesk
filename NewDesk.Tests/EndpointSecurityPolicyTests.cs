@@ -37,4 +37,17 @@ public class EndpointSecurityPolicyTests
         // Remote HTTP endpoints without secret transmission are permitted
         EndpointSecurityPolicy.ValidateEndpoint("http://wttr.in/Beijing?format=j1", transmitsSecrets: false);
     }
+
+    [Fact]
+    public void ValidateEndpoint_AllowsSecureWebSocketWithSecrets()
+    {
+        EndpointSecurityPolicy.ValidateEndpoint("wss://stream.example.com/realtime", transmitsSecrets: true);
+    }
+
+    [Fact]
+    public void ValidateEndpoint_RejectsRemotePlainWebSocketWithSecrets()
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            EndpointSecurityPolicy.ValidateEndpoint("ws://stream.example.com/realtime", transmitsSecrets: true));
+    }
 }

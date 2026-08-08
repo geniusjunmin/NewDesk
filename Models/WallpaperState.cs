@@ -72,6 +72,7 @@ public class TextElementState
     public string? ApiTransformScript { get; set; }
     public string? ApiPrefix { get; set; }
     public string? ApiSuffix { get; set; }
+    public int ApiRefreshIntervalSeconds { get; set; } = 60;
     public string? DateFormat { get; set; }
 
     public TextElementState Clone()
@@ -114,6 +115,7 @@ public class TextElementState
             ApiTransformScript = this.ApiTransformScript,
             ApiPrefix = this.ApiPrefix,
             ApiSuffix = this.ApiSuffix,
+            ApiRefreshIntervalSeconds = this.ApiRefreshIntervalSeconds,
             DateFormat = this.DateFormat
         };
     }

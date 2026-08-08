@@ -331,6 +331,11 @@ public partial class SettingsView : UserControl
         _settings.AllowBackgroundCloudRequests = AllowBackgroundCloudCheckBox.IsChecked == true;
 
         SettingsService.SaveSettings(_settings);
+        if (!_settings.EnableWallpaper)
+        {
+            WallpaperService.StopRotation();
+            WallpaperService.StopAutoRefresh();
+        }
     }
 
     private void ReminderFrequency_SelectionChanged(object sender, SelectionChangedEventArgs e)
