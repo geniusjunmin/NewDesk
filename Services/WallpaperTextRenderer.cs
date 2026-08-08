@@ -10,15 +10,20 @@ namespace NewDesk.Services;
 
 public static class WallpaperTextRenderer
 {
-    public static string GetRenderText(TextElementState element, List<DynamicDataSource>? sources = null)
+    public static WallpaperRenderContext CreateCachedRenderContext(List<DynamicDataSource>? sources = null)
     {
         var values = sources?
             .Where(source => !string.IsNullOrEmpty(source.LastCachedValue))
             .ToDictionary(source => source.Id, source => source.LastCachedValue!, StringComparer.OrdinalIgnoreCase);
-        return ResolveElementText(element, new WallpaperRenderContext
+        return new WallpaperRenderContext
         {
             DataSourceValues = values ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        });
+        };
+    }
+
+    public static string GetRenderText(TextElementState element, List<DynamicDataSource>? sources = null)
+    {
+        return ResolveElementText(element, CreateCachedRenderContext(sources));
     }
 
     public static string ResolveElementText(TextElementState element, WallpaperRenderContext? context)
@@ -100,7 +105,8 @@ public static class WallpaperTextRenderer
 
         double x = offsetX + (element.X * scaleX);
         double y = offsetY + (element.Y * scaleY);
-        Point location = new Point(x, y);
+        double drawOriginX = GetDrawOriginX(x, formattedText.Width, element.Alignment);
+        Point location = new Point(drawOriginX, y);
 
         // 1. Draw Background Box if enabled
         if (element.BackgroundEnabled)
@@ -145,7 +151,7 @@ public static class WallpaperTextRenderer
             if (element.Underline) shadowText.SetTextDecorations(TextDecorations.Underline);
 
             Point shadowLoc = new Point(
-                x + (element.ShadowOffsetX * fontScale),
+                drawOriginX + (element.ShadowOffsetX * fontScale),
                 y + (element.ShadowOffsetY * fontScale));
 
             dc.DrawText(shadowText, shadowLoc);
@@ -167,6 +173,13 @@ public static class WallpaperTextRenderer
             dc.DrawText(formattedText, location);
         }
     }
+
+    internal static double GetDrawOriginX(double left, double textWidth, string? alignment) => alignment switch
+    {
+        "Center" => left + (textWidth / 2),
+        "Right" => left + textWidth,
+        _ => left
+    };
 
     private static string GetGregorianDateString(string? format = null)
     {

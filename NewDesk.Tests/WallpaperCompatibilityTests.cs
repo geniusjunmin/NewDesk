@@ -3,6 +3,8 @@ using NewDesk.Services;
 using Xunit;
 using System.IO;
 using System.Threading;
+using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace NewDesk.Tests;
@@ -39,6 +41,74 @@ public class WallpaperCompatibilityTests
         };
 
         Assert.Equal("18°C", WallpaperTextRenderer.ResolveElementText(element, context));
+    }
+
+    [Theory]
+    [InlineData("Left", 100)]
+    [InlineData("Center", 150)]
+    [InlineData("Right", 200)]
+    public void TextDrawOrigin_KeepsElementXAsVisualLeft(string alignment, double expectedOrigin)
+    {
+        Assert.Equal(expectedOrigin, WallpaperTextRenderer.GetDrawOriginX(100, 100, alignment));
+    }
+
+    [Fact]
+    public void DrawElement_AllAlignmentsRenderAtSameVisualX()
+    {
+        WallpaperImageAnalysisTests.RunSta(() =>
+        {
+            var leftEdges = new List<int>();
+            foreach (string alignment in new[] { "Left", "Center", "Right" })
+            {
+                var visual = new DrawingVisual();
+                using (var drawing = visual.RenderOpen())
+                {
+                    WallpaperTextRenderer.DrawElement(
+                        drawing,
+                        new TextElementState
+                        {
+                            Text = "NewDesk",
+                            X = 100,
+                            Y = 10,
+                            FontSize = 32,
+                            Alignment = alignment,
+                            Color = "#FFFFFFFF"
+                        },
+                        "NewDesk",
+                        1,
+                        1);
+                }
+
+                const int width = 300;
+                const int height = 80;
+                var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(visual);
+                int stride = width * 4;
+                byte[] pixels = new byte[stride * height];
+                bitmap.CopyPixels(pixels, stride, 0);
+                int left = width;
+                for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    if (pixels[(y * stride) + (x * 4) + 3] > 0) left = Math.Min(left, x);
+                }
+                Assert.True(left < width);
+                leftEdges.Add(left);
+            }
+
+            Assert.InRange(leftEdges.Max() - leftEdges.Min(), 0, 1);
+        });
+    }
+
+    [Fact]
+    public void CachedPreviewContext_UsesAvailableDynamicData()
+    {
+        var source = new DynamicDataSource { Id = "weather", LastCachedValue = "18C" };
+        var element = new TextElementState { DynamicType = "DataSource", DataSourceId = "weather", Text = "fallback" };
+
+        var context = WallpaperTextRenderer.CreateCachedRenderContext([source]);
+
+        Assert.Equal("18C", WallpaperTextRenderer.ResolveElementText(element, context));
     }
 
     [Fact]

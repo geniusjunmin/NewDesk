@@ -229,12 +229,17 @@ public static class WallpaperService
         }
     }
 
-    public static async Task<OperationResult> GenerateAndSetWallpaperAsync(WallpaperState state)
+    public static async Task<OperationResult> GenerateAndSetWallpaperAsync(
+        WallpaperState state,
+        WallpaperRenderContext? renderContext = null)
     {
         AppDataPath.LogInfo($"Starting GenerateAndSetWallpaperAsync for {state.Name}");
 
-        var sources = DynamicDataService.LoadSources();
-        var renderContext = await BuildRenderContextAsync(state, sources);
+        if (renderContext == null)
+        {
+            var sources = DynamicDataService.LoadSources();
+            renderContext = await BuildRenderContextAsync(state, sources);
+        }
 
         string bgPath = ResolveAssetPath(state.BackgroundImagePath, state.BackgroundAssetId);
 

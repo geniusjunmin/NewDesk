@@ -41,6 +41,8 @@ public partial class WallpaperEditorWindow : Window
     private UIElement? _draggedVisualElement;
     private bool _updatingPositionFromDrag;
     private CancellationTokenSource? _layoutOptimizationCancellation;
+    private WallpaperRenderContext _previewRenderContext = new();
+    private int _previewRenderContextVersion;
     internal int RenderCanvasCallCount { get; private set; }
 
     public WallpaperEditorWindow() : this(null)
@@ -186,11 +188,29 @@ public partial class WallpaperEditorWindow : Window
 
         _selectedElement = null;
         _isDirty = false;
+        _previewRenderContext = WallpaperTextRenderer.CreateCachedRenderContext(DynamicDataService.LoadSources());
         UpdateWindowTitle();
         FitToScreen();
         RenderCanvasElements();
         UpdatePropertiesPanel();
         UpdateEmptyState();
+        _ = RefreshPreviewRenderContextAsync(state);
+    }
+
+    private async Task RefreshPreviewRenderContextAsync(WallpaperState state)
+    {
+        int version = ++_previewRenderContextVersion;
+        try
+        {
+            var context = await WallpaperService.BuildRenderContextAsync(state, DynamicDataService.LoadSources());
+            if (version != _previewRenderContextVersion || !ReferenceEquals(_currentWallpaper, state)) return;
+            _previewRenderContext = context;
+            RenderCanvasElements();
+        }
+        catch (Exception ex)
+        {
+            AppDataPath.LogError("WallpaperEditorWindow.RefreshPreviewRenderContext", ex);
+        }
     }
 
     private void UpdateEmptyState()
@@ -236,7 +256,7 @@ public partial class WallpaperEditorWindow : Window
 
     private TextBlock CreateTextBlockForElement(TextElementState element)
     {
-        string text = WallpaperTextRenderer.GetRenderText(element, DynamicDataService.LoadSources());
+        string text = WallpaperTextRenderer.ResolveElementText(element, _previewRenderContext);
 
         return WallpaperElementVisualFactory.CreateTextBlock(element, text);
     }
@@ -708,7 +728,7 @@ public partial class WallpaperEditorWindow : Window
         SaveCurrentWallpaper();
         try
         {
-            var result = await WallpaperService.GenerateAndSetWallpaperAsync(_currentWallpaper);
+            var result = await GenerateWallpaperMatchingPreviewAsync(_currentWallpaper);
             if (result.IsSuccess)
             {
                 var settings = SettingsService.LoadSettings();
@@ -726,6 +746,20 @@ public partial class WallpaperEditorWindow : Window
         {
             ToastManager.Show("应用失败", ex.Message, ToastType.Error);
         }
+    }
+
+    private async Task<OperationResult> GenerateWallpaperMatchingPreviewAsync(WallpaperState state)
+    {
+        var renderContext = await WallpaperService.BuildRenderContextAsync(
+            state,
+            DynamicDataService.LoadSources());
+        if (ReferenceEquals(_currentWallpaper, state))
+        {
+            _previewRenderContextVersion++;
+            _previewRenderContext = renderContext;
+            RenderCanvasElements();
+        }
+        return await WallpaperService.GenerateAndSetWallpaperAsync(state, renderContext);
     }
 
     // Phase 20 & 21: Import background image with WallpaperService.SaveWallpaperAsset
@@ -1172,7 +1206,7 @@ public partial class WallpaperEditorWindow : Window
             applyItem.Click += async (s, ev) =>
             {
                 SelectWallpaper(targetState);
-                var result = await WallpaperService.GenerateAndSetWallpaperAsync(targetState);
+                var result = await GenerateWallpaperMatchingPreviewAsync(targetState);
                 ToastManager.Show(result.IsSuccess ? "成功" : "失败", result.IsSuccess ? $"已设置壁纸“{targetState.Name}”。" : result.Message, result.IsSuccess ? ToastType.Success : ToastType.Error);
             };
 
