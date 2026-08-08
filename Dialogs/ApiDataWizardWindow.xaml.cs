@@ -146,17 +146,24 @@ public partial class ApiDataWizardWindow : Window
 
     private void UpdatePreview()
     {
-        if (PreviewText != null)
+        // TextChanged/SelectionChanged can fire while InitializeComponent is still
+        // constructing later controls in the XAML tree. Wait until every preview
+        // dependency exists instead of dereferencing a partially initialized field.
+        if (PreviewText == null ||
+            TransformModeComboBox == null ||
+            FormattingTextBox == null ||
+            PrefixTextBox == null ||
+            SuffixTextBox == null)
+            return;
+
+        string formatting = TransformModeComboBox.SelectedIndex switch
         {
-            string formatting = TransformModeComboBox.SelectedIndex switch
-            {
-                1 => "流量单位转换 (B -> MB/GB)",
-                2 => "安全转换脚本 (JSON)",
-                _ => "直接显示提取结果"
-            };
-            string value = WallpaperService.ApplyApiFormatting(_extractedValue, formatting, FormattingTextBox.Text);
-            PreviewText.Text = $"{PrefixTextBox.Text}{value}{SuffixTextBox.Text}";
-        }
+            1 => "流量单位转换 (B -> MB/GB)",
+            2 => "安全转换脚本 (JSON)",
+            _ => "直接显示提取结果"
+        };
+        string value = WallpaperService.ApplyApiFormatting(_extractedValue, formatting, FormattingTextBox.Text);
+        PreviewText.Text = $"{PrefixTextBox.Text}{value}{SuffixTextBox.Text}";
     }
 
     private void TransformModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
