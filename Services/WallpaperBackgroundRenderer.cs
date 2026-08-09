@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using NewDesk.Models;
 
 namespace NewDesk.Services;
@@ -19,7 +20,7 @@ public static class WallpaperBackgroundRenderer
         var bounds = new Rect(0, 0, renderSize.Width, renderSize.Height);
         if (mode == WallpaperBackgroundMode.Image && image != null)
         {
-            drawingContext.DrawImage(image, bounds);
+            DrawImageCover(drawingContext, image, renderSize);
             return;
         }
 
@@ -28,6 +29,39 @@ public static class WallpaperBackgroundRenderer
             : new SolidColorBrush(ParseColor(state.BackgroundColor1, Color.FromRgb(15, 23, 42)));
         if (brush.CanFreeze) brush.Freeze();
         drawingContext.DrawRectangle(brush, null, bounds);
+    }
+
+    internal static void DrawImageCover(DrawingContext drawingContext, ImageSource image, Size renderSize)
+    {
+        var bounds = new Rect(0, 0, renderSize.Width, renderSize.Height);
+        Size sourceSize = image is BitmapSource bitmap && bitmap.PixelWidth > 0 && bitmap.PixelHeight > 0
+            ? new Size(bitmap.PixelWidth, bitmap.PixelHeight)
+            : new Size(image.Width, image.Height);
+        Rect destination = GetUniformToFillRect(
+            sourceSize,
+            renderSize);
+
+        drawingContext.PushClip(new RectangleGeometry(bounds));
+        drawingContext.DrawImage(image, destination);
+        drawingContext.Pop();
+    }
+
+    internal static Rect GetUniformToFillRect(Size sourceSize, Size targetSize)
+    {
+        if (sourceSize.Width <= 0 || sourceSize.Height <= 0 ||
+            targetSize.Width <= 0 || targetSize.Height <= 0)
+            return new Rect(0, 0, Math.Max(0, targetSize.Width), Math.Max(0, targetSize.Height));
+
+        double scale = Math.Max(
+            targetSize.Width / sourceSize.Width,
+            targetSize.Height / sourceSize.Height);
+        double width = sourceSize.Width * scale;
+        double height = sourceSize.Height * scale;
+        return new Rect(
+            (targetSize.Width - width) / 2,
+            (targetSize.Height - height) / 2,
+            width,
+            height);
     }
 
     private static Brush CreateGradient(string first, string second, double angle)

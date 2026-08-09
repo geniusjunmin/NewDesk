@@ -41,7 +41,7 @@ public static class WallpaperPreviewRenderer
         // Legacy overload: callers can still supply an image directly.
         if (bgImage != null)
         {
-            dc.DrawImage(bgImage, new Rect(0, 0, renderSize.Width, renderSize.Height));
+            WallpaperBackgroundRenderer.DrawImageCover(dc, bgImage, renderSize);
         }
 
         // 2. Compute Scale Ratios

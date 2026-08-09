@@ -236,6 +236,30 @@ public class WallpaperCompatibilityTests
     }
 
     [Fact]
+    public void LandscapeBackground_OnPortraitMonitor_IsCenteredAndCroppedWithoutDistortion()
+    {
+        Rect destination = WallpaperBackgroundRenderer.GetUniformToFillRect(
+            new Size(1920, 1080),
+            new Size(1080, 1920));
+
+        Assert.Equal(1920, destination.Height, 6);
+        Assert.Equal(3413.333333, destination.Width, 5);
+        Assert.Equal(0, destination.Y, 6);
+        Assert.True(destination.X < 0);
+        Assert.Equal(1920d / 1080d, destination.Width / destination.Height, 6);
+    }
+
+    [Fact]
+    public void SameAspectBackground_FillsMonitorExactly()
+    {
+        Rect destination = WallpaperBackgroundRenderer.GetUniformToFillRect(
+            new Size(1920, 1080),
+            new Size(2560, 1440));
+
+        Assert.Equal(new Rect(0, 0, 2560, 1440), destination);
+    }
+
+    [Fact]
     public void CompatibilityMode_RendersSpanAndReportsRealSetterSuccess()
     {
         string output = Path.Combine(Path.GetTempPath(), $"newdesk_fallback_{Guid.NewGuid():N}.png");
