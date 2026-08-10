@@ -33,7 +33,7 @@ public sealed class WallpaperLayoutOptimizationTests
     }
 
     [Fact]
-    public async Task Optimize_ValidPlanUpdatesAllLayoutButNeverContentOrBindings()
+    public async Task OptimizeOnly_PreservesAllElementIds()
     {
         var wallpaper = Wallpaper();
         string originalText = wallpaper.TextElements[1].Text;
@@ -54,6 +54,23 @@ public sealed class WallpaperLayoutOptimizationTests
             Assert.InRange(element.X, 0, result.Draft.DesignWidth);
             Assert.InRange(element.Y, 0, result.Draft.DesignHeight);
         });
+    }
+
+    [Fact]
+    public async Task OptimizeOnly_PreservesTextAndDataSource()
+    {
+        var wallpaper = Wallpaper();
+        wallpaper.TextElements[1].DynamicType = "DataSource";
+        wallpaper.TextElements[1].DataSourceId = "weather";
+        var client = new FakeClient(ValidResponse(wallpaper));
+
+        WallpaperLayoutOptimizationResult result = await new WallpaperLayoutOptimizationService(client)
+            .OptimizeAsync(wallpaper, LocalProvider());
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(wallpaper.TextElements.Select(element => element.Text), result.Draft!.TextElements.Select(element => element.Text));
+        Assert.Equal(wallpaper.TextElements.Select(element => element.DynamicType), result.Draft.TextElements.Select(element => element.DynamicType));
+        Assert.Equal(wallpaper.TextElements.Select(element => element.DataSourceId), result.Draft.TextElements.Select(element => element.DataSourceId));
     }
 
     [Fact]

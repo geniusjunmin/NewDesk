@@ -206,9 +206,42 @@ public sealed class AiConfigurationApplyService
             return new AiConfigurationApplyResult { Message = $"无法创建撤销检查点：{ex.Message}" };
         }
 
+        string? createdAssetId = null;
+        if (wallpaperSelected && !string.IsNullOrWhiteSpace(prepared.PendingLocalBackgroundPath))
+        {
+            OperationResult<string> assetResult = WallpaperService.SaveWallpaperAsset(prepared.PendingLocalBackgroundPath);
+            if (!assetResult.IsSuccess || string.IsNullOrWhiteSpace(assetResult.Value))
+                return new AiConfigurationApplyResult { Message = assetResult.Message };
+            createdAssetId = assetResult.Value;
+            WallpaperState? selectedWallpaper = candidate.Wallpapers.FirstOrDefault(wallpaper =>
+                string.Equals(wallpaper.Name, prepared.PreparedWallpaper?.Name, StringComparison.Ordinal));
+            if (selectedWallpaper == null)
+            {
+                WallpaperService.DeleteWallpaperAsset(createdAssetId);
+                return new AiConfigurationApplyResult { Message = "无法在候选状态中找到待提交的壁纸。" };
+            }
+            selectedWallpaper.BackgroundAssetId = createdAssetId;
+            selectedWallpaper.BackgroundImagePath = null;
+        }
+
         try
         {
             await _backend.ApplyStateAsync(candidate, cancellationToken);
+            if (wallpaperSelected && prepared.PreparedWallpaper != null &&
+                !string.IsNullOrWhiteSpace(prepared.PreparedWallpaperFingerprint))
+            {
+                AiConfigurationState persisted = _backend.CaptureState();
+                WallpaperState? appliedWallpaper = persisted.Wallpapers.FirstOrDefault(wallpaper =>
+                    string.Equals(wallpaper.Name, prepared.PreparedWallpaper.Name, StringComparison.Ordinal));
+                if (appliedWallpaper == null ||
+                    !string.Equals(
+                        WallpaperDesignFingerprint.Compute(appliedWallpaper),
+                        prepared.PreparedWallpaperFingerprint,
+                        StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException("持久化壁纸与用户预览的设计不一致。");
+                }
+            }
             return new AiConfigurationApplyResult
             {
                 IsSuccess = true,
@@ -219,6 +252,12 @@ public sealed class AiConfigurationApplyService
         }
         catch (Exception applyException)
         {
+            if (!string.IsNullOrWhiteSpace(createdAssetId))
+            {
+                OperationResult cleanup = WallpaperService.DeleteWallpaperAsset(createdAssetId);
+                if (!cleanup.IsSuccess)
+                    AppDataPath.LogError("AiConfigurationApplyService.AssetRollback", cleanup.Exception ?? new IOException(cleanup.Message));
+            }
             try
             {
                 await _backend.ApplyStateAsync(current, CancellationToken.None);

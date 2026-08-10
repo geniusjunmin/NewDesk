@@ -11,6 +11,8 @@ public sealed class PreparedAiConfiguration
     public required IReadOnlyList<ConfigurationDiffItem> Diff { get; init; }
     public required IReadOnlyDictionary<string, string> DynamicDataReferenceMap { get; init; }
     public WallpaperState? PreparedWallpaper { get; init; }
+    public string? PreparedWallpaperFingerprint { get; init; }
+    public string? PendingLocalBackgroundPath { get; init; }
     public IReadOnlyList<string> Warnings { get; init; } = [];
     public required string StateFingerprint { get; init; }
 }

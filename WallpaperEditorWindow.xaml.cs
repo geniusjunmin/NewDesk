@@ -787,25 +787,43 @@ public partial class WallpaperEditorWindow : Window
     }
 
     // Phase 27: Save wallpapers via WallpaperService
-    private void SaveCurrentWallpaper()
+    private bool SaveCurrentWallpaper()
     {
+        var materializedAssets = new List<(WallpaperState Wallpaper, string? OldPath, string? OldAssetId, string NewAssetId)>();
         try
         {
+            foreach (WallpaperState wallpaper in _wallpapers.Where(wallpaper =>
+                         !string.IsNullOrWhiteSpace(wallpaper.BackgroundImagePath) &&
+                         string.IsNullOrWhiteSpace(wallpaper.BackgroundAssetId)))
+            {
+                OperationResult<string> assetResult = WallpaperService.SaveWallpaperAsset(wallpaper.BackgroundImagePath!);
+                if (!assetResult.IsSuccess || string.IsNullOrWhiteSpace(assetResult.Value))
+                    throw assetResult.Exception ?? new IOException(assetResult.Message);
+                materializedAssets.Add((wallpaper, wallpaper.BackgroundImagePath, wallpaper.BackgroundAssetId, assetResult.Value));
+                wallpaper.BackgroundAssetId = assetResult.Value;
+                wallpaper.BackgroundImagePath = null;
+            }
+
             var res = WallpaperService.SaveWallpapers(_wallpapers);
             if (res.IsSuccess)
             {
                 _isDirty = false;
                 UpdateWindowTitle();
                 ToastManager.Show("保存成功", "壁纸配置已保存！", ToastType.Success);
+                return true;
             }
-            else
-            {
-                ToastManager.Show("保存错误", res.Message, ToastType.Error);
-            }
+            throw res.Exception ?? new IOException(res.Message);
         }
         catch (Exception ex)
         {
+            foreach (var materialized in materializedAssets)
+            {
+                materialized.Wallpaper.BackgroundImagePath = materialized.OldPath;
+                materialized.Wallpaper.BackgroundAssetId = materialized.OldAssetId;
+                WallpaperService.DeleteWallpaperAsset(materialized.NewAssetId);
+            }
             ToastManager.Show("保存错误", ex.Message, ToastType.Error);
+            return false;
         }
     }
 
@@ -813,7 +831,7 @@ public partial class WallpaperEditorWindow : Window
     {
         if (_currentWallpaper == null) return;
 
-        SaveCurrentWallpaper();
+        if (!SaveCurrentWallpaper()) return;
         try
         {
             var result = await GenerateWallpaperMatchingPreviewAsync(_currentWallpaper);

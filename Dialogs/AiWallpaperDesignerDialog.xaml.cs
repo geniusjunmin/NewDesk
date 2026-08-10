@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using NewDesk.Models;
+using NewDesk.Models.Ai;
 using NewDesk.Models.Ai.Configuration;
 using NewDesk.Services;
 using NewDesk.Services.Ai;
@@ -17,8 +18,11 @@ public partial class AiWallpaperDesignerDialog : Window
     private readonly WallpaperState? _originalWallpaper;
     private WallpaperState? _workingWallpaper;
     private readonly AiWallpaperDesignService _designService = new();
+    private readonly AiConfigurationPreparationService _preparationService = new();
     private CancellationTokenSource? _cancellation;
     private AiConfigurationPlan? _configurationPlan;
+    private PreparedAiConfiguration? _prepared;
+    private string? _pendingLocalBackgroundPath;
 
     public WallpaperState? Draft { get; private set; }
     public bool SavedAndApplied { get; private set; }
@@ -44,6 +48,7 @@ public partial class AiWallpaperDesignerDialog : Window
 
     private void UseCurrentBackground_Click(object sender, RoutedEventArgs e)
     {
+        _pendingLocalBackgroundPath = null;
         _workingWallpaper = _originalWallpaper == null ? null : Clone(_originalWallpaper);
         BackgroundStatusText.Text = _workingWallpaper == null ? "当前没有背景，将使用渐变背景。" : "使用当前壁纸背景。";
     }
@@ -56,11 +61,13 @@ public partial class AiWallpaperDesignerDialog : Window
         _workingWallpaper.BackgroundImagePath = dialog.FileName;
         _workingWallpaper.BackgroundAssetId = null;
         _workingWallpaper.BackgroundMode = WallpaperBackgroundMode.Image;
+        _pendingLocalBackgroundPath = dialog.FileName;
         BackgroundStatusText.Text = "图片仅在本地降采样分析，不会上传文件、路径或文件名。";
     }
 
     private void UseGradient_Click(object sender, RoutedEventArgs e)
     {
+        _pendingLocalBackgroundPath = null;
         _workingWallpaper ??= new WallpaperState { Name = "AI 桌面" };
         _workingWallpaper.BackgroundImagePath = null;
         _workingWallpaper.BackgroundAssetId = null;
@@ -74,21 +81,58 @@ public partial class AiWallpaperDesignerDialog : Window
 
     private async Task GenerateAsync(bool optimizeOnly)
     {
-        if (string.IsNullOrWhiteSpace(PromptTextBox.Text)) return;
+        if (!optimizeOnly && string.IsNullOrWhiteSpace(PromptTextBox.Text)) return;
         _cancellation?.Cancel();
         _cancellation = new CancellationTokenSource();
         SetGenerating(true);
         try
         {
+            AiProviderConfig? provider = AiProviderRegistry.GetDefaultProvider();
+            if (provider == null)
+            {
+                StatusText.Text = "尚未配置可用的 AI Provider。";
+                return;
+            }
+            if (optimizeOnly)
+            {
+                if (_workingWallpaper == null)
+                {
+                    StatusText.Text = "当前没有可优化的壁纸。";
+                    return;
+                }
+                WallpaperLayoutOptimizationResult optimized = await new WallpaperLayoutOptimizationService().OptimizeAsync(
+                    _workingWallpaper,
+                    provider,
+                    preview => CloudConsentService.ShowInteractiveConsentAsync(this, preview),
+                    _cancellation.Token);
+                if (!optimized.IsSuccess || optimized.Draft == null)
+                {
+                    StatusText.Text = optimized.Error;
+                    return;
+                }
+                Draft = optimized.Draft;
+                _workingWallpaper = Clone(Draft);
+                _configurationPlan = null;
+                if (!PrepareExactDraft()) return;
+                RenderPreview(Draft);
+                DesignSummaryText.Text = optimized.Summary;
+                StatusText.Text = optimized.UsedLocalFallback
+                    ? $"已使用本地安全布局：{optimized.AiError}"
+                    : "布局已优化；元素内容、ID 和数据源保持不变。";
+                ApplyEditorButton.IsEnabled = SaveDesktopButton.IsEnabled = true;
+                return;
+            }
+
             string intent = optimizeOnly
                 ? $"只优化排版并保留现有内容语义。{PromptTextBox.Text.Trim()}"
                 : PromptTextBox.Text.Trim();
             var result = await _designService.CreateDraftAsync(
                 intent,
                 _workingWallpaper,
-                AiProviderRegistry.GetDefaultProvider(),
+                provider,
                 preview => CloudConsentService.ShowInteractiveConsentAsync(this, preview),
-                _cancellation.Token);
+                _cancellation.Token,
+                _pendingLocalBackgroundPath);
             if (!result.IsSuccess || result.Draft == null || result.ConfigurationPlan == null)
             {
                 StatusText.Text = result.Error;
@@ -96,7 +140,9 @@ public partial class AiWallpaperDesignerDialog : Window
             }
 
             Draft = result.Draft;
+            _workingWallpaper = Clone(Draft);
             _configurationPlan = result.ConfigurationPlan;
+            if (!PrepareExactDraft()) return;
             RenderPreview(Draft);
             DesignSummaryText.Text = _configurationPlan.Wallpaper?.ReasoningSummary ?? _configurationPlan.Summary;
             StatusText.Text = "草稿已生成。当前真实壁纸配置尚未修改。";
@@ -142,11 +188,14 @@ public partial class AiWallpaperDesignerDialog : Window
 
     private async void SaveDesktop_Click(object sender, RoutedEventArgs e)
     {
-        if (Draft == null || _configurationPlan == null) return;
-        var result = await new AiConfigurationApplyService().ApplyAsync(
-            _configurationPlan,
-            AiSetupMode.WallpaperOnly,
-            new AiConfigurationApplyOptions { UserApproved = true });
+        if (Draft == null || _prepared == null) return;
+        var result = await new AiConfigurationApplyService().ApplyPreparedAsync(
+            _prepared,
+            new AiConfigurationApplyOptions
+            {
+                UserApproved = true,
+                SelectedComponents = _prepared.Diff.Select(item => item.SelectionKey).ToHashSet(StringComparer.Ordinal)
+            });
         StatusText.Text = result.Message;
         if (!result.IsSuccess) return;
         SavedAndApplied = true;
@@ -169,6 +218,23 @@ public partial class AiWallpaperDesignerDialog : Window
         GenerationProgress.Visibility = generating ? Visibility.Visible : Visibility.Collapsed;
         StopButton.Visibility = generating ? Visibility.Visible : Visibility.Collapsed;
         GenerateButton.IsEnabled = !generating;
+    }
+
+    private bool PrepareExactDraft()
+    {
+        if (Draft == null) return false;
+        AiConfigurationPreparationResult result = _preparationService.PrepareExactWallpaper(
+            Draft,
+            new DefaultAiConfigurationBackend().CaptureState(),
+            AiSetupMode.WallpaperOnly,
+            _pendingLocalBackgroundPath);
+        if (!result.IsSuccess || result.Prepared == null)
+        {
+            StatusText.Text = result.Error;
+            return false;
+        }
+        _prepared = result.Prepared;
+        return true;
     }
 
     private static WallpaperState Clone(WallpaperState state)

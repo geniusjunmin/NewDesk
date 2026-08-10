@@ -104,8 +104,10 @@ public sealed class AiConfigurationPreparationService
                     Diff = diff,
                     DynamicDataReferenceMap = new Dictionary<string, string>(materialized.ReferenceMap, StringComparer.Ordinal),
                     PreparedWallpaper = preparedWallpaper,
+                    PreparedWallpaperFingerprint = preparedWallpaper == null ? null : WallpaperDesignFingerprint.Compute(preparedWallpaper),
                     Warnings = warnings,
-                    StateFingerprint = AiConfigurationStateFingerprint.Compute(original)
+                    StateFingerprint = AiConfigurationStateFingerprint.Compute(original),
+                    PendingLocalBackgroundPath = plan.Wallpaper?.PendingLocalBackgroundPath
                 }
             };
         }
@@ -113,6 +115,69 @@ public sealed class AiConfigurationPreparationService
         {
             return new AiConfigurationPreparationResult { Error = $"无法准备配置方案：{ex.Message}" };
         }
+    }
+
+    public AiConfigurationPreparationResult PrepareExactWallpaper(
+        WallpaperState wallpaper,
+        AiConfigurationState currentState,
+        AiSetupMode mode,
+        string? pendingLocalBackgroundPath = null)
+    {
+        if (string.IsNullOrWhiteSpace(wallpaper.Name) || wallpaper.DesignWidth <= 0 || wallpaper.DesignHeight <= 0)
+            return new AiConfigurationPreparationResult { Error = "壁纸候选缺少有效名称或设计尺寸。" };
+
+        AiConfigurationState original = AiConfigurationStateCloner.Clone(currentState);
+        AiConfigurationState candidate = AiConfigurationStateCloner.Clone(original);
+        WallpaperState exact = Clone(wallpaper);
+        if (!string.IsNullOrWhiteSpace(pendingLocalBackgroundPath))
+        {
+            exact.BackgroundImagePath = pendingLocalBackgroundPath;
+            exact.BackgroundAssetId = null;
+        }
+
+        int index = candidate.Wallpapers.FindIndex(item =>
+            string.Equals(item.Name, exact.Name, StringComparison.Ordinal));
+        if (index >= 0) candidate.Wallpapers[index] = Clone(exact);
+        else candidate.Wallpapers.Add(Clone(exact));
+        candidate.Settings.EnableWallpaper = true;
+        candidate.Settings.CurrentWallpaperName = exact.Name;
+
+        var plan = new AiConfigurationPlan
+        {
+            Title = "AI 壁纸设计",
+            Summary = "应用已预览的精确壁纸候选。"
+        };
+        var diff = new List<ConfigurationDiffItem>
+        {
+            new()
+            {
+                ComponentType = ConfigurationComponentType.Wallpaper,
+                ComponentId = "wallpaper",
+                PropertyName = "wallpaper",
+                DisplayName = "AI 桌面设计",
+                CurrentValue = original.Settings.CurrentWallpaperName ?? "未启用",
+                RecommendedValue = exact.Name,
+                Reason = "应用已预览的精确壁纸布局。",
+                RiskLevel = ConfigurationRiskLevel.Low,
+                IsSelected = true
+            }
+        };
+        return new AiConfigurationPreparationResult
+        {
+            Prepared = new PreparedAiConfiguration
+            {
+                Plan = plan,
+                Mode = mode,
+                OriginalState = original,
+                CandidateState = candidate,
+                Diff = diff,
+                DynamicDataReferenceMap = new Dictionary<string, string>(StringComparer.Ordinal),
+                PreparedWallpaper = exact,
+                PreparedWallpaperFingerprint = WallpaperDesignFingerprint.Compute(exact),
+                PendingLocalBackgroundPath = pendingLocalBackgroundPath,
+                StateFingerprint = AiConfigurationStateFingerprint.Compute(original)
+            }
+        };
     }
 
     private static void ApplyAllPermittedSettings(
@@ -142,7 +207,7 @@ public sealed class AiConfigurationPreparationService
         string json = JsonSerializer.Serialize(plan, AiStructuredPlanParser.StrictOptions);
         WallpaperDesignPlan clone = JsonSerializer.Deserialize<WallpaperDesignPlan>(json, AiStructuredPlanParser.StrictOptions)
             ?? throw new InvalidOperationException("无法复制壁纸设计方案。");
-        clone.LocalBackgroundImagePath = plan.LocalBackgroundImagePath;
+        clone.PendingLocalBackgroundPath = plan.PendingLocalBackgroundPath;
         return clone;
     }
 

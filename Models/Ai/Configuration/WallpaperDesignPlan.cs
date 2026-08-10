@@ -33,7 +33,7 @@ public sealed class WallpaperDesignPlan
     public int RefreshIntervalMinutes { get; set; }
     public string ReasoningSummary { get; set; } = string.Empty;
     [JsonIgnore]
-    public string? LocalBackgroundImagePath { get; set; }
+    public string? PendingLocalBackgroundPath { get; set; }
 }
 
 public sealed class WallpaperBackgroundPlan

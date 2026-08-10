@@ -35,8 +35,10 @@ public static class WallpaperLayoutEngine
             BackgroundColor1 = plan.Background.Color1,
             BackgroundColor2 = plan.Background.Color2,
             BackgroundGradientAngle = plan.Background.GradientAngle,
-            BackgroundImagePath = plan.LocalBackgroundImagePath ?? baseWallpaper?.BackgroundImagePath,
-            BackgroundAssetId = baseWallpaper?.BackgroundAssetId
+            BackgroundImagePath = plan.PendingLocalBackgroundPath ?? baseWallpaper?.BackgroundImagePath,
+            BackgroundAssetId = string.IsNullOrWhiteSpace(plan.PendingLocalBackgroundPath)
+                ? baseWallpaper?.BackgroundAssetId
+                : null
         };
 
         double marginX = width * 0.03;

@@ -32,12 +32,15 @@ public sealed class AiWallpaperDesignService
         WallpaperState? currentWallpaper,
         AiProviderConfig? provider = null,
         Func<CloudSendPreview, Task<bool>>? cloudConsentCallback = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? pendingLocalBackgroundPath = null)
     {
         WallpaperImageAnalysisResult? analysis = null;
-        string localImagePath = currentWallpaper == null
-            ? string.Empty
-            : WallpaperService.ResolveAssetPath(currentWallpaper.BackgroundImagePath, currentWallpaper.BackgroundAssetId);
+        string localImagePath = !string.IsNullOrWhiteSpace(pendingLocalBackgroundPath)
+            ? pendingLocalBackgroundPath
+            : currentWallpaper == null
+                ? string.Empty
+                : WallpaperService.ResolveAssetPath(currentWallpaper.BackgroundImagePath, currentWallpaper.BackgroundAssetId);
         if (!string.IsNullOrEmpty(localImagePath))
         {
             analysis = await _imageAnalysisService.AnalyzeAsync(localImagePath, cancellationToken);
@@ -72,7 +75,9 @@ public sealed class AiWallpaperDesignService
         var design = plannerResult.Plan.Wallpaper;
         design.DesignWidth = currentWallpaper?.DesignWidth > 0 ? currentWallpaper.DesignWidth : design.DesignWidth;
         design.DesignHeight = currentWallpaper?.DesignHeight > 0 ? currentWallpaper.DesignHeight : design.DesignHeight;
-        design.LocalBackgroundImagePath = string.IsNullOrEmpty(localImagePath) ? null : localImagePath;
+        design.PendingLocalBackgroundPath = string.IsNullOrWhiteSpace(pendingLocalBackgroundPath)
+            ? null
+            : pendingLocalBackgroundPath;
         var sources = DynamicDataService.LoadSources();
         var layout = WallpaperLayoutEngine.CreateDraft(
             design,

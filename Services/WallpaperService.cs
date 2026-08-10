@@ -92,6 +92,26 @@ public static class WallpaperService
         }
     }
 
+    public static OperationResult DeleteWallpaperAsset(string assetId)
+    {
+        try
+        {
+            string path = GetAssetPath(assetId);
+            string assetsDirectory = Path.GetFullPath(Path.Combine(AppDataPath.DataFolder, "Wallpapers", "Assets"))
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string fullPath = Path.GetFullPath(path);
+            if (!fullPath.StartsWith(assetsDirectory, StringComparison.OrdinalIgnoreCase))
+                return OperationResult.Fail("壁纸资源路径越界，拒绝删除。");
+            if (File.Exists(fullPath)) File.Delete(fullPath);
+            return OperationResult.Success("壁纸资源已删除。");
+        }
+        catch (Exception ex)
+        {
+            AppDataPath.LogError("WallpaperService.DeleteWallpaperAsset", ex);
+            return OperationResult.Fail($"壁纸资源删除失败: {ex.Message}", ex);
+        }
+    }
+
     public static string GetAssetPath(string assetId)
     {
         if (string.IsNullOrEmpty(assetId)) return string.Empty;
