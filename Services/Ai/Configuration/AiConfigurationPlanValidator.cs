@@ -47,17 +47,21 @@ public sealed class AiConfigurationPlanValidator
             result.Errors.Add("AutoLockMinutes 只能是 0、5、15、30 或 60。");
         if (patch.WallpaperRotationIntervalMinutes is int interval && interval < 5)
             result.Errors.Add("壁纸轮换间隔不能小于 5 分钟。");
+        if (patch.AutoClearClipboardSeconds is int clearSeconds && clearSeconds is < 5 or > 3600)
+            result.Errors.Add("剪贴板自动清理时间必须在 5 到 3600 秒之间。");
 
         if (mode == AiSetupMode.WallpaperOnly)
         {
             bool changesNonWallpaperSetting =
                 patch.Theme != null || patch.StartupBehavior != null || patch.CloseBehavior != null ||
-                patch.AutoLockMinutes != null || patch.EnablePasswords != null || patch.EnableReminders != null ||
+                patch.AutoLockMinutes != null || patch.LockOnWindowsLock != null || patch.EnablePasswords != null || patch.EnableReminders != null ||
                 patch.EnableNotifications != null || patch.EnableAiAssistant != null || patch.WindowsAutoStart != null ||
+                patch.AutoClearClipboard != null || patch.AutoClearClipboardSeconds != null ||
                 patch.MainWindowHotkey != null || patch.AiQuickHotkey != null || patch.CommandPaletteHotkey != null ||
                 patch.ClipboardAiHotkey != null || patch.AiNetworkMode != null || patch.AllowAiClipboard != null ||
                 patch.AllowAiReminderContext != null || patch.AllowAiWallpaperContext != null ||
                 patch.AllowAiDynamicDataContext != null || patch.AllowAiSystemInfo != null ||
+                patch.AllowAiPasswordMetadata != null || patch.AllowAiLogAnalysis != null ||
                 patch.AllowBackgroundCloudRequests != null;
             if (changesNonWallpaperSetting)
                 result.Errors.Add("WallpaperOnly 模式不能修改非壁纸设置。");

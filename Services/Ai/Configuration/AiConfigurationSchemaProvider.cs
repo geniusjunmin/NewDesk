@@ -70,11 +70,14 @@ public static class AiConfigurationSchemaProvider
             ["startupBehavior"] = Nullable(EnumSchema(Enum.GetNames<StartupBehavior>().Select(ToCamelCase))),
             ["closeBehavior"] = Nullable(EnumSchema(Enum.GetNames<CloseBehavior>().Select(ToCamelCase))),
             ["autoLockMinutes"] = nullableInteger,
+            ["lockOnWindowsLock"] = nullableBoolean,
             ["enablePasswords"] = nullableBoolean,
             ["enableReminders"] = nullableBoolean,
             ["enableWallpaper"] = nullableBoolean,
             ["enableDynamicInfo"] = nullableBoolean,
             ["enableNotifications"] = nullableBoolean,
+            ["autoClearClipboard"] = nullableBoolean,
+            ["autoClearClipboardSeconds"] = nullableInteger,
             ["enableAiAssistant"] = nullableBoolean,
             ["isWallpaperRotationEnabled"] = nullableBoolean,
             ["wallpaperRotationIntervalMinutes"] = nullableInteger,
@@ -90,6 +93,8 @@ public static class AiConfigurationSchemaProvider
             ["allowAiWallpaperContext"] = nullableBoolean,
             ["allowAiDynamicDataContext"] = nullableBoolean,
             ["allowAiSystemInfo"] = nullableBoolean,
+            ["allowAiPasswordMetadata"] = nullableBoolean,
+            ["allowAiLogAnalysis"] = nullableBoolean,
             ["allowBackgroundCloudRequests"] = nullableBoolean
         });
 

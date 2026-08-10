@@ -330,6 +330,13 @@ public sealed class AiConfigurationApplyService
                 .Select(property => ConfigurationDiffItem.CreateSelectionKey(ConfigurationComponentType.Setting, property))
                 .ToHashSet(StringComparer.Ordinal);
         }
+        if (prepared.Mode == AiSetupMode.FullSafeAuto)
+        {
+            return prepared.Diff
+                .Where(item => item.RiskLevel == ConfigurationRiskLevel.Low && item.IsSelected)
+                .Select(item => item.SelectionKey)
+                .ToHashSet(StringComparer.Ordinal);
+        }
         return prepared.Diff.Where(item => item.IsSelected)
             .Select(item => item.SelectionKey)
             .ToHashSet(StringComparer.Ordinal);

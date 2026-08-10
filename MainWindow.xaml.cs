@@ -425,8 +425,11 @@ public partial class MainWindow : Window
     {
         try
         {
-            await WallpaperService.RotateNextAsync();
-            ToastManager.Show("壁纸", "已成功切换至下一张壁纸。", ToastType.Success);
+            OperationResult<WallpaperState> result = await WallpaperService.RotateNextAsync();
+            ToastManager.Show(
+                "壁纸",
+                result.Message,
+                result.IsSuccess ? ToastType.Success : ToastType.Error);
         }
         catch
         {

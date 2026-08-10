@@ -32,12 +32,17 @@ public static class AiConfigurationSnapshotBuilder
                 StartupBehavior = settings.StartupBehavior,
                 CloseBehavior = settings.CloseBehavior,
                 AutoLockMinutes = settings.AutoLockMinutes,
+                LockOnWindowsLock = settings.LockOnWindowsLock,
                 EnablePasswords = settings.EnablePasswords,
                 EnableReminders = settings.EnableReminders,
                 EnableWallpaper = settings.EnableWallpaper,
                 EnableDynamicInfo = settings.EnableDynamicInfo,
                 EnableNotifications = settings.EnableNotifications,
-                AiNetworkMode = settings.AiNetworkMode
+                AutoClearClipboard = settings.AutoClearClipboard,
+                AutoClearClipboardSeconds = settings.AutoClearClipboardSeconds,
+                AiNetworkMode = settings.AiNetworkMode,
+                AllowAiPasswordMetadata = settings.AllowAiPasswordMetadata,
+                AllowAiLogAnalysis = settings.AllowAiLogAnalysis
             },
             WallpaperRotation = new AiWallpaperRotationSnapshot
             {

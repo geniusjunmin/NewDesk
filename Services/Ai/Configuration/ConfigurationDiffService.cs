@@ -18,11 +18,14 @@ public static class ConfigurationDiffService
         AddSetting(result, plan, current, nameof(patch.StartupBehavior), "启动行为", current.StartupBehavior, patch.StartupBehavior);
         AddSetting(result, plan, current, nameof(patch.CloseBehavior), "关闭行为", current.CloseBehavior, patch.CloseBehavior);
         AddSetting(result, plan, current, nameof(patch.AutoLockMinutes), "密码库自动锁定", current.AutoLockMinutes, patch.AutoLockMinutes);
+        AddSetting(result, plan, current, nameof(patch.LockOnWindowsLock), "Windows 锁屏时锁定密码库", current.LockOnWindowsLock, patch.LockOnWindowsLock);
         AddSetting(result, plan, current, nameof(patch.EnablePasswords), "密码管理", current.EnablePasswords, patch.EnablePasswords);
         AddSetting(result, plan, current, nameof(patch.EnableReminders), "提醒事项", current.EnableReminders, patch.EnableReminders);
         AddSetting(result, plan, current, nameof(patch.EnableWallpaper), "桌面壁纸", current.EnableWallpaper, patch.EnableWallpaper);
         AddSetting(result, plan, current, nameof(patch.EnableDynamicInfo), "动态信息", current.EnableDynamicInfo, patch.EnableDynamicInfo);
         AddSetting(result, plan, current, nameof(patch.EnableNotifications), "通知", current.EnableNotifications, patch.EnableNotifications);
+        AddSetting(result, plan, current, nameof(patch.AutoClearClipboard), "自动清理剪贴板", current.AutoClearClipboard, patch.AutoClearClipboard);
+        AddSetting(result, plan, current, nameof(patch.AutoClearClipboardSeconds), "剪贴板清理等待时间", current.AutoClearClipboardSeconds, patch.AutoClearClipboardSeconds);
         AddSetting(result, plan, current, nameof(patch.EnableAiAssistant), "AI 助手", current.EnableAiAssistant, patch.EnableAiAssistant);
         AddSetting(result, plan, current, nameof(patch.IsWallpaperRotationEnabled), "壁纸轮换", current.IsWallpaperRotationEnabled, patch.IsWallpaperRotationEnabled);
         AddSetting(result, plan, current, nameof(patch.WallpaperRotationIntervalMinutes), "壁纸轮换间隔", current.WallpaperRotationIntervalMinutes, patch.WallpaperRotationIntervalMinutes);
@@ -38,6 +41,8 @@ public static class ConfigurationDiffService
         AddSetting(result, plan, current, nameof(patch.AllowAiWallpaperContext), "允许 AI 使用壁纸摘要", current.AllowAiWallpaperContext, patch.AllowAiWallpaperContext);
         AddSetting(result, plan, current, nameof(patch.AllowAiDynamicDataContext), "允许 AI 使用动态数据摘要", current.AllowAiDynamicDataContext, patch.AllowAiDynamicDataContext);
         AddSetting(result, plan, current, nameof(patch.AllowAiSystemInfo), "允许 AI 使用系统信息", current.AllowAiSystemInfo, patch.AllowAiSystemInfo);
+        AddSetting(result, plan, current, nameof(patch.AllowAiPasswordMetadata), "允许 AI 使用密码元数据", current.AllowAiPasswordMetadata, patch.AllowAiPasswordMetadata);
+        AddSetting(result, plan, current, nameof(patch.AllowAiLogAnalysis), "允许 AI 分析日志", current.AllowAiLogAnalysis, patch.AllowAiLogAnalysis);
         AddSetting(result, plan, current, nameof(patch.AllowBackgroundCloudRequests), "允许后台云端 AI", current.AllowBackgroundCloudRequests, patch.AllowBackgroundCloudRequests);
 
         if (plan.Wallpaper != null)

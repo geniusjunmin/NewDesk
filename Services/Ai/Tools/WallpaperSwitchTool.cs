@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using System.Threading.Tasks;
+using NewDesk.Models;
 using NewDesk.Models.Ai;
 
 namespace NewDesk.Services.Ai.Tools;
@@ -26,10 +27,18 @@ public class WallpaperSwitchTool : IAiTool
     {
         try
         {
-            await WallpaperService.RotateNextAsync();
+            OperationResult<WallpaperState> result = await WallpaperService.RotateNextAsync();
+            if (!result.IsSuccess)
+            {
+                return new AiToolResult
+                {
+                    IsError = true,
+                    OutputJson = JsonSerializer.Serialize(new { success = false, error = result.Message })
+                };
+            }
             return new AiToolResult
             {
-                OutputJson = JsonSerializer.Serialize(new { success = true, message = "桌面壁纸已成功切换！" })
+                OutputJson = JsonSerializer.Serialize(new { success = true, message = result.Message, wallpaper = result.Value?.Name })
             };
         }
         catch (Exception ex)

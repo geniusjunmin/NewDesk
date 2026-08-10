@@ -187,14 +187,14 @@ public static class WallpaperService
 
         _rotationList = wallpapers.ToList();
         _rotationMode = mode;
-        _currentRotationIndex = -1;
+        string? currentName = SettingsService.LoadSettings().CurrentWallpaperName;
+        _currentRotationIndex = _rotationList.FindIndex(wallpaper =>
+            string.Equals(wallpaper.Name, currentName, StringComparison.Ordinal));
 
         _rotationTimer = new DispatcherTimer();
         _rotationTimer.Interval = TimeSpan.FromMinutes(Math.Max(1, intervalMinutes));
         _rotationTimer.Tick += async (s, e) => await RotateNextAsync();
         _rotationTimer.Start();
-
-        _ = Application.Current?.Dispatcher?.InvokeAsync(RotateNextAsync);
     }
 
     public static void StopRotation()
@@ -204,11 +204,20 @@ public static class WallpaperService
         _rotationList.Clear();
     }
 
-    public static async Task RotateNextAsync()
+    public static Task<OperationResult<WallpaperState>> RotateNextAsync() => RotateNextCoreAsync(
+        state => GenerateAndSetWallpaperAsync(state),
+        SettingsService.LoadSettings,
+        settings => SettingsService.SaveSettings(settings));
+
+    internal static async Task<OperationResult<WallpaperState>> RotateNextCoreAsync(
+        Func<WallpaperState, Task<OperationResult>> wallpaperSetter,
+        Func<AppSettings> settingsLoader,
+        Action<AppSettings> settingsSaver)
     {
         try
         {
-            if (_rotationList == null || _rotationList.Count == 0) return;
+            if (_rotationList == null || _rotationList.Count == 0)
+                return OperationResult<WallpaperState>.Fail("没有可切换的壁纸。");
 
             if (_rotationMode == WallpaperRotationMode.Random)
             {
@@ -225,13 +234,21 @@ public static class WallpaperService
             if (_currentRotationIndex >= 0 && _currentRotationIndex < _rotationList.Count)
             {
                 var nextState = _rotationList[_currentRotationIndex];
-                await GenerateAndSetWallpaperAsync(nextState);
+                OperationResult applyResult = await wallpaperSetter(nextState);
+                if (!applyResult.IsSuccess)
+                    return OperationResult<WallpaperState>.Fail(applyResult.Message, applyResult.Exception);
+                AppSettings settings = settingsLoader();
+                settings.CurrentWallpaperName = nextState.Name;
+                settingsSaver(settings);
                 StartAutoRefresh(nextState);
+                return OperationResult<WallpaperState>.Success(nextState, $"已切换到壁纸“{nextState.Name}”。");
             }
+            return OperationResult<WallpaperState>.Fail("无法确定下一张壁纸。");
         }
         catch (Exception ex)
         {
             AppDataPath.LogError("WallpaperService.RotateNextAsync", ex);
+            return OperationResult<WallpaperState>.Fail($"切换壁纸失败：{ex.Message}", ex);
         }
     }
 

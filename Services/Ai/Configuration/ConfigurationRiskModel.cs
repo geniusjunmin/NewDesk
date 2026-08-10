@@ -12,6 +12,8 @@ public static class ConfigurationRiskModel
         nameof(AppSettingsPatch.AllowAiWallpaperContext),
         nameof(AppSettingsPatch.AllowAiDynamicDataContext),
         nameof(AppSettingsPatch.AllowAiSystemInfo),
+        nameof(AppSettingsPatch.AllowAiPasswordMetadata),
+        nameof(AppSettingsPatch.AllowAiLogAnalysis),
         nameof(AppSettingsPatch.AllowBackgroundCloudRequests)
     };
 
@@ -39,12 +41,15 @@ public static class ConfigurationRiskModel
         {
             nameof(AppSettingsPatch.WindowsAutoStart) or
             nameof(AppSettingsPatch.AutoLockMinutes) or
+            nameof(AppSettingsPatch.AutoClearClipboard) or
+            nameof(AppSettingsPatch.AutoClearClipboardSeconds) or
             nameof(AppSettingsPatch.MainWindowHotkey) or
             nameof(AppSettingsPatch.AiQuickHotkey) or
             nameof(AppSettingsPatch.CommandPaletteHotkey) or
             nameof(AppSettingsPatch.ClipboardAiHotkey) => ConfigurationRiskLevel.Medium,
 
             nameof(AppSettingsPatch.Theme) or
+            nameof(AppSettingsPatch.LockOnWindowsLock) or
             nameof(AppSettingsPatch.StartupBehavior) or
             nameof(AppSettingsPatch.CloseBehavior) or
             nameof(AppSettingsPatch.EnablePasswords) or

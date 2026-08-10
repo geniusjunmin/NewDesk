@@ -50,6 +50,28 @@ public sealed class AiConfigurationSchemaTests
         Assert.Contains("not json", repair);
     }
 
+    [Fact]
+    public void DarkThemeOnly_DoesNotIncludeWallpaperMetadata()
+    {
+        AiConfigurationRequest request = Request();
+        request.UserIntent = "Use dark theme only";
+        request.IncludeWallpaper = false;
+        request.IncludeDynamicData = false;
+        request.Snapshot.Wallpapers = [new AiWallpaperMetadata { Name = "Private Wallpaper Name" }];
+        request.Snapshot.WallpaperCount = 1;
+        request.Snapshot.CurrentWallpaperName = "Private Wallpaper Name";
+        request.Snapshot.DynamicDataSources = [new AiDynamicDataMetadata { Id = "private-source", Name = "Private Feed" }];
+        request.Snapshot = AiConfigurationSnapshotFilter.ForRequest(request.Snapshot, false, false);
+
+        string prompt = AiConfigurationPromptBuilder.BuildUserPrompt(request);
+
+        Assert.DoesNotContain("Private Wallpaper Name", prompt);
+        Assert.DoesNotContain("private-source", prompt);
+        Assert.DoesNotContain("Private Feed", prompt);
+        Assert.Contains("\"wallpaperCount\":0", prompt);
+        Assert.Contains("\"dynamicDataSources\":[]", prompt);
+    }
+
     private static AiConfigurationRequest Request() => new()
     {
         UserIntent = "Use a quiet dark desktop",

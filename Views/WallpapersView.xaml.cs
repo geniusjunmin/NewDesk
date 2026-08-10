@@ -109,8 +109,11 @@ public partial class WallpapersView : UserControl
     {
         try
         {
-            await WallpaperService.RotateNextAsync();
-            ToastManager.Show("壁纸已切换", "已成功切换至下一张壁纸。", ToastType.Success);
+            OperationResult<WallpaperState> result = await WallpaperService.RotateNextAsync();
+            ToastManager.Show(
+                result.IsSuccess ? "壁纸已切换" : "切换失败",
+                result.Message,
+                result.IsSuccess ? ToastType.Success : ToastType.Error);
         }
         catch (Exception ex)
         {

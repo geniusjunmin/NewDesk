@@ -20,12 +20,21 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <TextBox x:Name="IntentTextBox" Grid.Row="0" MinHeight="145" Padding="14" AcceptsReturn="True"
                          TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                          ToolTip="例如：隐私优先，只用本地 AI，深色主题，壁纸每小时切换，桌面显示日期和天气。"/>
-                <WrapPanel Grid.Row="1" Margin="0,14,0,14">
+                <StackPanel Grid.Row="1" Margin="0,12,0,4">
+                    <TextBlock Text="本次允许 AI 分析：" Style="{StaticResource CaptionTextStyle}"/>
+                    <WrapPanel Margin="0,6,0,0">
+                        <CheckBox x:Name="SettingsAnalysisCheckBox" Content="应用设置摘要" IsChecked="True" IsEnabled="False" Margin="0,0,16,0"/>
+                        <CheckBox x:Name="WallpaperAnalysisCheckBox" Content="当前桌面布局摘要" Margin="0,0,16,0"/>
+                        <CheckBox x:Name="DynamicDataAnalysisCheckBox" Content="动态数据元数据"/>
+                    </WrapPanel>
+                </StackPanel>
+                <WrapPanel Grid.Row="2" Margin="0,10,0,14">
                     <Button Content="隐私优先" Tag="隐私优先" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
                     <Button Content="效率优先" Tag="效率优先" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
                     <Button Content="简洁模式" Tag="简洁模式" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
@@ -34,7 +43,7 @@
                     <Button Content="桌面信息丰富" Tag="桌面信息丰富" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
                     <Button Content="只设计壁纸" Tag="只设计壁纸" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="QuickChip_Click"/>
                 </WrapPanel>
-                <Border Grid.Row="2" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
+                <Border Grid.Row="3" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
                     <StackPanel>
                         <TextBlock Text="当前 AI" Style="{StaticResource Header2TextStyle}"/>
                         <TextBlock x:Name="ProviderText" Margin="0,8,0,0" Style="{StaticResource BodyTextStyle}"/>
@@ -46,7 +55,7 @@
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="400">
                     <ProgressBar IsIndeterminate="True" Height="6" Margin="0,0,0,24"/>
                     <TextBlock Text="AI 正在分析" Style="{StaticResource Header2TextStyle}" HorizontalAlignment="Center"/>
-                    <TextBlock Text="✓ 当前设置&#x0a;✓ AI Provider&#x0a;✓ 当前桌面&#x0a;✓ DynamicData&#x0a;✓ 显示器尺寸"
+                    <TextBlock x:Name="LoadingScopeText" Text="✓ 应用设置摘要"
                                Style="{StaticResource BodyTextStyle}" Margin="0,18,0,0" LineHeight="28"/>
                 </StackPanel>
             </Grid>

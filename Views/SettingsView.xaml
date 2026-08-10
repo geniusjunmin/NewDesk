@@ -21,7 +21,8 @@
                              ToolTip="例如：隐私优先，只用本地 AI，深色主题，壁纸每小时切换，桌面显示日期和天气。"/>
                     <WrapPanel Margin="0,12,0,8">
                         <Button Content="✨ 分析并建议" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="AnalyzeSmartSetup_Click"/>
-                        <Button Content="⚡ 一键智能配置" Style="{StaticResource ModernButton}" Margin="0,0,8,8" Click="ApplySmartSetup_Click"/>
+                        <Button Content="⚙ AI 辅助配置" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="ApplySmartSetup_Click"/>
+                        <Button Content="⚡ 安全自动配置" Style="{StaticResource ModernButton}" Margin="0,0,8,8" Click="FullSafeAutoSetup_Click"/>
                         <Button Content="🖼 只配置桌面" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="WallpaperSmartSetup_Click"/>
                         <Button Content="↶ 撤销上次 AI 设置" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="UndoSmartSetup_Click"/>
                         <Button Content="🩺 检查设置" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="RunDiagnostics_Click"/>

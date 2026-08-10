@@ -25,6 +25,8 @@ public partial class AiSmartSetupDialog : Window
     {
         _mode = mode;
         InitializeComponent();
+        WallpaperAnalysisCheckBox.IsChecked = mode == AiSetupMode.WallpaperOnly;
+        DynamicDataAnalysisCheckBox.IsChecked = false;
         IntentTextBox.Text = initialPrompt ?? string.Empty;
         Loaded += (_, _) => RefreshProviderStatus();
         Closed += (_, _) => _cancellation?.Cancel();
@@ -67,6 +69,11 @@ public partial class AiSmartSetupDialog : Window
 
         _cancellation?.Cancel();
         _cancellation = new CancellationTokenSource();
+        bool includeWallpaper = WallpaperAnalysisCheckBox.IsChecked == true;
+        bool includeDynamicData = DynamicDataAnalysisCheckBox.IsChecked == true;
+        LoadingScopeText.Text = "✓ 应用设置摘要" +
+                                (includeWallpaper ? "\n✓ 当前桌面布局摘要\n✓ 显示器尺寸" : string.Empty) +
+                                (includeDynamicData ? "\n✓ 动态数据元数据" : string.Empty);
         ShowStep(2);
         try
         {
@@ -74,9 +81,12 @@ public partial class AiSmartSetupDialog : Window
             {
                 UserIntent = IntentTextBox.Text.Trim(),
                 Mode = _mode,
-                IncludeWallpaper = true,
-                IncludeDynamicData = true,
-                Snapshot = AiConfigurationSnapshotBuilder.Build()
+                IncludeWallpaper = includeWallpaper,
+                IncludeDynamicData = includeDynamicData,
+                Snapshot = AiConfigurationSnapshotFilter.ForRequest(
+                    AiConfigurationSnapshotBuilder.Build(),
+                    includeWallpaper,
+                    includeDynamicData)
             };
             var provider = AiProviderRegistry.GetDefaultProvider();
             var result = await _planner.PlanAsync(
@@ -107,6 +117,11 @@ public partial class AiSmartSetupDialog : Window
 
             _prepared = preparation.Prepared;
             _diff = _prepared.Diff.ToList();
+            if (_mode == AiSetupMode.FullSafeAuto)
+            {
+                foreach (ConfigurationDiffItem item in _diff)
+                    item.IsSelected = item.RiskLevel == ConfigurationRiskLevel.Low;
+            }
             DiffItemsControl.ItemsSource = _diff;
             PlanTitleText.Text = _plan.Title;
             PlanSummaryText.Text = _prepared.Warnings.Count == 0
@@ -119,6 +134,12 @@ public partial class AiSmartSetupDialog : Window
             ClarificationPanel.Visibility = _plan.NeedsClarification ? Visibility.Visible : Visibility.Collapsed;
             QuestionsText.Text = string.Join(Environment.NewLine, _plan.Questions.Select(question => $"• {question}"));
             ShowStep(3);
+            if (_mode == AiSetupMode.FullSafeAuto &&
+                !_plan.NeedsClarification &&
+                !_diff.Any(item => item.RiskLevel is ConfigurationRiskLevel.Medium or ConfigurationRiskLevel.High))
+            {
+                await ApplyPlanAsync(applyOnlyLowRisk: true);
+            }
         }
         catch (OperationCanceledException)
         {

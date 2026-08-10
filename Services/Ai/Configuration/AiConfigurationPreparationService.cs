@@ -114,6 +114,7 @@ public sealed class AiConfigurationPreparationService
                 warnings.AddRange(layout.Warnings);
 
                 preparedWallpaper = Clone(layout.Draft);
+                DeriveWallpaperRefresh(preparedWallpaper, candidate.DynamicDataSources, snapshot, warnings);
                 int existingIndex = candidate.Wallpapers.FindIndex(wallpaper =>
                     string.Equals(wallpaper.Name, preparedWallpaper.Name, StringComparison.Ordinal));
                 if (existingIndex >= 0) candidate.Wallpapers[existingIndex] = Clone(preparedWallpaper);
@@ -256,6 +257,34 @@ public sealed class AiConfigurationPreparationService
             };
         }
         return values;
+    }
+
+    private static void DeriveWallpaperRefresh(
+        WallpaperState wallpaper,
+        IReadOnlyCollection<DynamicDataSource> sources,
+        AiConfigurationSnapshot snapshot,
+        ICollection<string> warnings)
+    {
+        if (wallpaper.RefreshIntervalMinutes > 0) return;
+        HashSet<string> boundIds = wallpaper.TextElements
+            .Where(element => !string.IsNullOrWhiteSpace(element.DataSourceId))
+            .Select(element => element.DataSourceId!)
+            .ToHashSet(StringComparer.Ordinal);
+        var intervals = new List<int>();
+        foreach (DynamicDataSource source in sources.Where(source =>
+                     boundIds.Contains(source.Id) && source.RefreshIntervalMinutes > 0))
+        {
+            bool isCloudAi = source.Type == DynamicDataSourceType.AiText &&
+                             snapshot.Providers.FirstOrDefault(provider =>
+                                 string.Equals(provider.ProviderId, source.AiProviderId, StringComparison.Ordinal))?.IsLocal != true;
+            if (isCloudAi && !source.AllowBackgroundCloudRequests)
+            {
+                warnings.Add($"动态数据“{source.Name}”需要后台 Cloud AI 授权，未自动启用壁纸刷新。");
+                continue;
+            }
+            intervals.Add(source.RefreshIntervalMinutes);
+        }
+        if (intervals.Count > 0) wallpaper.RefreshIntervalMinutes = intervals.Min();
     }
 
     private static WallpaperDesignPlan CloneWallpaperPlan(WallpaperDesignPlan plan)

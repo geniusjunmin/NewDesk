@@ -163,6 +163,9 @@ public partial class SettingsView : UserControl
     private async void ApplySmartSetup_Click(object sender, RoutedEventArgs e) =>
         await OpenSmartSetupAsync(AiSetupMode.SmartApply);
 
+    private async void FullSafeAutoSetup_Click(object sender, RoutedEventArgs e) =>
+        await OpenSmartSetupAsync(AiSetupMode.FullSafeAuto);
+
     private void WallpaperSmartSetup_Click(object sender, RoutedEventArgs e)
     {
         var wallpapers = WallpaperService.LoadWallpapers();
