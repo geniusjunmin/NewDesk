@@ -9,7 +9,7 @@ public enum DynamicDataDraftKind
 
 public sealed class DynamicDataDraft
 {
-    public string? DraftId { get; set; }
+    public string? DraftRef { get; set; }
     public DynamicDataDraftKind Kind { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? ExistingDataSourceId { get; set; }

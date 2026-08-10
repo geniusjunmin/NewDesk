@@ -41,7 +41,7 @@ public sealed class AiConfigurationValidatorTests
         var plan = ValidPlan();
         plan.Wallpaper = new WallpaperDesignPlan
         {
-            Elements = [new WallpaperElementPlan { ElementType = "DataSource", DataSourceId = "missing" }]
+            Elements = [new WallpaperElementPlan { ElementType = "DataSource", DataSourceRef = "missing" }]
         };
 
         var result = _validator.Validate(plan, new AiConfigurationSnapshot(), AiSetupMode.SmartApply);

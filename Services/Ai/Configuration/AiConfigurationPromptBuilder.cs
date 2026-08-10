@@ -20,12 +20,46 @@ public static class AiConfigurationPromptBuilder
         If information is essential but missing, return needsClarification=true.
         """;
 
-    public static string BuildUserPrompt(AiConfigurationRequest request)
+    public static string BuildUserPrompt(AiConfigurationRequest request) => BuildOriginalContext(request) + """
+
+        Output requirements:
+        Return one JSON object that conforms exactly to the JSON Schema above.
+        Use version 1. Use null or omit optional setting changes. Never return file paths or arbitrary URLs.
+        A dynamicDataDrafts item must have a non-empty unique draftRef. A wallpaper dataSource element uses
+        dataSourceRef to reference either one existing dynamic data ID or one draftRef from this plan.
+        """;
+
+    public static string BuildRepairPrompt(
+        AiConfigurationRequest originalRequest,
+        string invalidResponse,
+        string parseError)
+    {
+        string safeResponse = SecretRedactor.Redact(invalidResponse);
+        if (safeResponse.Length > 16_384) safeResponse = safeResponse[..16_384];
+        string safeError = SecretRedactor.Redact(parseError);
+        if (safeError.Length > 2_048) safeError = safeError[..2_048];
+
+        return $$"""
+            Repair the invalid JSON below without changing the original user intent.
+            This is the only repair attempt. Return exactly one corrected JSON object and nothing else.
+
+            {{BuildOriginalContext(originalRequest)}}
+
+            Parse error:
+            {{safeError}}
+
+            Invalid response:
+            {{safeResponse}}
+            """;
+    }
+
+    private static string BuildOriginalContext(AiConfigurationRequest request)
     {
         string snapshot = JsonSerializer.Serialize(request.Snapshot, AiStructuredPlanParser.StrictOptions);
+        AiConfigurationPromptContract contract = AiConfigurationSchemaProvider.Create(request.Snapshot);
         return $$"""
-            User intent:
-            {{request.UserIntent}}
+            Original user intent:
+            {{SecretRedactor.Redact(request.UserIntent)}}
 
             Setup mode: {{request.Mode}}
             Include wallpaper: {{request.IncludeWallpaper}}
@@ -34,22 +68,17 @@ public static class AiConfigurationPromptBuilder
             Sanitized NewDesk snapshot:
             {{snapshot}}
 
-            Return one JSON object with these top-level fields only:
-            version, title, summary, needsClarification, questions, settings, wallpaper, dynamicDataDrafts, reasons, warnings.
-            Version must be 1. Use null or omit optional changes. Never return file paths or arbitrary URLs.
-            """;
-    }
+            Exact JSON Schema (additional properties are forbidden):
+            {{contract.ExactSchema}}
 
-    public static string BuildRepairPrompt(string invalidResponse, string parseError)
-    {
-        string safeResponse = SecretRedactor.Redact(invalidResponse);
-        if (safeResponse.Length > 16_384) safeResponse = safeResponse[..16_384];
-        return $$"""
-            以下 JSON 不符合 schema。只修正结构问题，不要改变用户意图。
-            Error: {{parseError}}
-            Invalid response:
-            {{safeResponse}}
-            Return exactly one corrected JSON object and nothing else.
+            Allowed provider IDs and model IDs:
+            {{contract.AllowedProviderModels}}
+
+            Existing dynamic data IDs:
+            {{contract.ExistingDynamicDataIds}}
+
+            Installed font allowlist:
+            {{contract.InstalledFontAllowlist}}
             """;
     }
 }

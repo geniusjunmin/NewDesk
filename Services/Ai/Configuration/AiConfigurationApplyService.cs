@@ -300,7 +300,7 @@ public sealed class AiConfigurationApplyService
         IEnumerable<DynamicDataDraft> drafts)
     {
         var materialized = DynamicDataDraftMaterializer.Materialize(drafts, AiProviderRegistry.GetAllProviders());
-        foreach (var source in materialized)
+        foreach (var source in materialized.Sources)
         {
             int existingIndex = state.DynamicDataSources.FindIndex(item => item.Id == source.Id);
             if (existingIndex >= 0) state.DynamicDataSources[existingIndex] = source;

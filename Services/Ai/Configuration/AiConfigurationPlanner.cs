@@ -91,7 +91,7 @@ public sealed class AiConfigurationPlanner
         int requestCount = 1;
         if (!parsed.IsSuccess)
         {
-            turnRequest.UserPrompt = AiConfigurationPromptBuilder.BuildRepairPrompt(response, parsed.Error);
+            turnRequest.UserPrompt = AiConfigurationPromptBuilder.BuildRepairPrompt(configurationRequest, response, parsed.Error);
             try
             {
                 response = await _modelClient.CompleteAsync(turnRequest, cancellationToken);

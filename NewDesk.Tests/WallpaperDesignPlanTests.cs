@@ -37,7 +37,7 @@ public sealed class WallpaperDesignPlanTests : IDisposable
     {
         var plan = GradientPlan();
         plan.Elements[0].ElementType = "DataSource";
-        plan.Elements[0].DataSourceId = "missing";
+        plan.Elements[0].DataSourceRef = "missing";
         var result = WallpaperLayoutEngine.CreateDraft(plan, dataSourceIds: []);
         Assert.False(result.IsValid);
     }

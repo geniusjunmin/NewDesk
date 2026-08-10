@@ -103,7 +103,7 @@ public static class WallpaperLayoutEngine
         {
             Text = plan.Text,
             DynamicType = dynamicType,
-            DataSourceId = plan.DataSourceId,
+            DataSourceId = plan.DataSourceRef,
             FontSize = plan.FontSize,
             FontFamily = InstalledFontService.ResolveFont(plan.FontFamily),
             Color = plan.Color,

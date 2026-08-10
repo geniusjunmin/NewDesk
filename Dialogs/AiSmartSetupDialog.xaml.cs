@@ -128,7 +128,7 @@ public partial class AiSmartSetupDialog : Window
         var current = WallpaperService.LoadWallpapers().FirstOrDefault(wallpaper =>
             string.Equals(wallpaper.Name, settings.CurrentWallpaperName, StringComparison.Ordinal));
         var sourceIds = DynamicDataService.LoadSources().Select(source => source.Id)
-            .Concat(plan.DynamicDataDrafts.Select(draft => draft.DraftId))
+            .Concat(plan.DynamicDataDrafts.Select(draft => draft.DraftRef))
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Select(id => id!)
             .ToList();

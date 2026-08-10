@@ -48,7 +48,7 @@ public sealed class WallpaperElementPlan
 {
     public string ElementType { get; set; } = string.Empty;
     public string Text { get; set; } = string.Empty;
-    public string? DataSourceId { get; set; }
+    public string? DataSourceRef { get; set; }
     public WallpaperAnchor Anchor { get; set; } = WallpaperAnchor.TopLeft;
     public double OffsetXPercent { get; set; }
     public double OffsetYPercent { get; set; }

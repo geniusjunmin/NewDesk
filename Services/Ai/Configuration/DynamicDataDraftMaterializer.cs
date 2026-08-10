@@ -7,19 +7,33 @@ namespace NewDesk.Services.Ai.Configuration;
 
 public static class DynamicDataDraftMaterializer
 {
-    public static IReadOnlyList<DynamicDataSource> Materialize(
+    public static DynamicDataMaterializationResult Materialize(
         IEnumerable<DynamicDataDraft> drafts,
         IEnumerable<AiProviderConfig> providers)
     {
         var providerMap = providers.ToDictionary(provider => provider.ProviderId, StringComparer.Ordinal);
         var result = new List<DynamicDataSource>();
+        var referenceMap = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var draft in drafts)
         {
-            if (draft.Kind == DynamicDataDraftKind.Existing) continue;
-            string id = string.IsNullOrWhiteSpace(draft.DraftId) ? Guid.NewGuid().ToString("N") : draft.DraftId;
+            if (string.IsNullOrWhiteSpace(draft.DraftRef))
+                throw new InvalidOperationException("DynamicData DraftRef 不能为空。");
+            if (referenceMap.ContainsKey(draft.DraftRef))
+                throw new InvalidOperationException($"DynamicData DraftRef 重复：{draft.DraftRef}");
+
+            if (draft.Kind == DynamicDataDraftKind.Existing)
+            {
+                if (string.IsNullOrWhiteSpace(draft.ExistingDataSourceId))
+                    throw new InvalidOperationException($"Existing DynamicData 缺少真实数据源 ID：{draft.DraftRef}");
+                referenceMap[draft.DraftRef] = draft.ExistingDataSourceId;
+                continue;
+            }
+
+            string id = Guid.NewGuid().ToString("N");
             if (draft.Kind == DynamicDataDraftKind.WeatherPreset)
             {
                 result.Add(BuiltInDynamicDataPresetFactory.CreateWeather(draft.City ?? "London", id));
+                referenceMap[draft.DraftRef] = id;
                 continue;
             }
 
@@ -38,7 +52,19 @@ public static class DynamicDataDraftMaterializer
                 CacheTtlMinutes = Math.Max(1, draft.CacheTtlMinutes),
                 AllowBackgroundCloudRequests = false
             });
+            referenceMap[draft.DraftRef] = id;
         }
-        return result;
+        return new DynamicDataMaterializationResult
+        {
+            Sources = result,
+            ReferenceMap = referenceMap
+        };
     }
+}
+
+public sealed class DynamicDataMaterializationResult
+{
+    public IReadOnlyList<DynamicDataSource> Sources { get; init; } = [];
+    public IReadOnlyDictionary<string, string> ReferenceMap { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
 }

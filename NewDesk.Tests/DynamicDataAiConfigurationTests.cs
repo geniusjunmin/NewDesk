@@ -142,12 +142,13 @@ public sealed class DynamicDataAiConfigurationTests : IDisposable
         var source = DynamicDataDraftMaterializer.Materialize(
             [new DynamicDataDraft
             {
+                DraftRef = "cloud_text",
                 Kind = DynamicDataDraftKind.AiText,
                 ProviderId = provider.ProviderId,
                 AiPrompt = "Generate a short phrase",
                 RefreshIntervalMinutes = 1
             }],
-            [provider]).Single();
+            [provider]).Sources.Single();
         Assert.False(source.AllowBackgroundCloudRequests);
         Assert.True(source.RefreshIntervalMinutes >= 15);
     }

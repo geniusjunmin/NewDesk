@@ -33,7 +33,7 @@ public sealed class AiConfigurationPlanValidator
 
         ValidateSettings(plan.Settings, mode, result);
         ValidateDynamicData(plan, snapshot, result);
-        ValidateWallpaper(plan.Wallpaper, snapshot, result);
+        ValidateWallpaper(plan.Wallpaper, snapshot, plan.DynamicDataDrafts, result);
         ValidateForbiddenContent(plan, result);
         return result;
     }
@@ -69,16 +69,28 @@ public sealed class AiConfigurationPlanValidator
         AiConfigurationSnapshot snapshot,
         AiConfigurationValidationResult result)
     {
-        var sourceIds = snapshot.DynamicDataSources.Select(source => source.Id)
-            .Concat(plan.DynamicDataDrafts.Where(draft => !string.IsNullOrWhiteSpace(draft.DraftId)).Select(draft => draft.DraftId!))
-            .ToHashSet(StringComparer.Ordinal);
+        var existingIds = snapshot.DynamicDataSources.Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
+        var draftRefs = new HashSet<string>(StringComparer.Ordinal);
         var providers = snapshot.Providers.ToDictionary(provider => provider.ProviderId, StringComparer.Ordinal);
+
         foreach (var draft in plan.DynamicDataDrafts)
         {
+            if (string.IsNullOrWhiteSpace(draft.DraftRef))
+            {
+                result.Errors.Add("DynamicData DraftRef 不能为空。");
+            }
+            else
+            {
+                if (!draftRefs.Add(draft.DraftRef))
+                    result.Errors.Add($"DynamicData DraftRef 重复：{draft.DraftRef}");
+                if (existingIds.Contains(draft.DraftRef))
+                    result.Errors.Add($"DynamicData DraftRef 不能覆盖已有数据源 ID：{draft.DraftRef}");
+            }
+
             switch (draft.Kind)
             {
                 case DynamicDataDraftKind.Existing:
-                    if (string.IsNullOrWhiteSpace(draft.ExistingDataSourceId) || !sourceIds.Contains(draft.ExistingDataSourceId))
+                    if (string.IsNullOrWhiteSpace(draft.ExistingDataSourceId) || !existingIds.Contains(draft.ExistingDataSourceId))
                         result.Errors.Add($"动态数据源不存在：{draft.ExistingDataSourceId}");
                     break;
                 case DynamicDataDraftKind.WeatherPreset:
@@ -105,6 +117,7 @@ public sealed class AiConfigurationPlanValidator
     private static void ValidateWallpaper(
         WallpaperDesignPlan? wallpaper,
         AiConfigurationSnapshot snapshot,
+        IReadOnlyCollection<DynamicDataDraft> drafts,
         AiConfigurationValidationResult result)
     {
         if (wallpaper == null) return;
@@ -112,7 +125,12 @@ public sealed class AiConfigurationPlanValidator
         if (!ColorPattern.IsMatch(wallpaper.Background.Color1) || !ColorPattern.IsMatch(wallpaper.Background.Color2))
             result.Errors.Add("壁纸背景颜色格式无效。");
 
-        var sourceIds = snapshot.DynamicDataSources.Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
+        var existingIds = snapshot.DynamicDataSources.Select(source => source.Id).ToHashSet(StringComparer.Ordinal);
+        var draftRefCounts = drafts
+            .Where(draft => !string.IsNullOrWhiteSpace(draft.DraftRef))
+            .GroupBy(draft => draft.DraftRef!, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+
         foreach (var element in wallpaper.Elements)
         {
             if (!AllowedElementTypes.Contains(element.ElementType)) result.Errors.Add($"未知壁纸元素类型：{element.ElementType}");
@@ -120,8 +138,26 @@ public sealed class AiConfigurationPlanValidator
             if (!ColorPattern.IsMatch(element.Color)) result.Errors.Add($"壁纸元素颜色格式无效：{element.Color}");
             if (element.OffsetXPercent is < -25 or > 25 || element.OffsetYPercent is < -25 or > 25)
                 result.Errors.Add("壁纸元素偏移比例超出安全范围。");
-            if (!string.IsNullOrEmpty(element.DataSourceId) && !sourceIds.Contains(element.DataSourceId))
-                result.Errors.Add($"壁纸引用了不存在的 DynamicDataSource：{element.DataSourceId}");
+
+            bool isDataSource = string.Equals(element.ElementType, "DataSource", StringComparison.OrdinalIgnoreCase);
+            if (isDataSource && string.IsNullOrWhiteSpace(element.DataSourceRef))
+            {
+                result.Errors.Add("DataSource 壁纸元素必须提供 DataSourceRef。");
+                continue;
+            }
+            if (!isDataSource && !string.IsNullOrWhiteSpace(element.DataSourceRef))
+            {
+                result.Errors.Add($"非 DataSource 壁纸元素不能引用动态数据：{element.DataSourceRef}");
+                continue;
+            }
+            if (string.IsNullOrWhiteSpace(element.DataSourceRef)) continue;
+
+            int resolutionCount = (existingIds.Contains(element.DataSourceRef) ? 1 : 0) +
+                                  (draftRefCounts.TryGetValue(element.DataSourceRef, out int count) ? count : 0);
+            if (resolutionCount == 0)
+                result.Errors.Add($"壁纸引用了不存在的 DynamicDataSource：{element.DataSourceRef}");
+            else if (resolutionCount > 1)
+                result.Errors.Add($"壁纸动态数据引用存在歧义：{element.DataSourceRef}");
         }
     }
 
