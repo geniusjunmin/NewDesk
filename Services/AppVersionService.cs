@@ -4,7 +4,7 @@ namespace NewDesk.Services;
 
 public static class AppVersionService
 {
-    public const string Current = "2.3.0";
+    public const string Current = "2.3.1";
     public static string Version => Current;
 
     public static string DisplayVersion => $"NewDesk v{Version}";
