@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using NewDesk.Models;
 using NewDesk.Models.Ai.Configuration;
@@ -11,6 +12,7 @@ public sealed class AiConfigurationApplyOptions
     public bool ApplyOnlyLowRisk { get; set; }
     public bool PrivacyChangesApproved { get; set; }
     public HashSet<string>? SelectedProperties { get; set; }
+    public HashSet<string>? SelectedComponents { get; set; }
 }
 
 public sealed class AiConfigurationApplyResult
@@ -80,7 +82,7 @@ public sealed class DefaultAiConfigurationBackend : IAiConfigurationBackend
             return;
         }
 
-        var current = state.Wallpapers.FirstOrDefault(wallpaper =>
+        WallpaperState? current = state.Wallpapers.FirstOrDefault(wallpaper =>
             string.Equals(wallpaper.Name, state.Settings.CurrentWallpaperName, StringComparison.Ordinal));
         if (current == null) return;
         cancellationToken.ThrowIfCancellationRequested();
@@ -118,58 +120,86 @@ public sealed class AiConfigurationApplyService
             return SuccessWithoutApply("用户取消，未修改任何设置。");
 
         AiConfigurationState before = _backend.CaptureState();
-        var snapshot = AiConfigurationSnapshotBuilder.Build(
-            before.Settings,
-            before.Wallpapers,
-            before.DynamicDataSources,
+        AiConfigurationPreparationResult preparation = new AiConfigurationPreparationService(_validator).Prepare(
+            plan,
+            before,
+            mode,
             AiProviderRegistry.GetAllProviders());
-        var validation = _validator.Validate(plan, snapshot, mode);
-        if (!validation.IsValid)
+        if (!preparation.IsSuccess || preparation.Prepared == null)
+            return new AiConfigurationApplyResult { Message = preparation.Error };
+
+        return await ApplyPreparedAsync(preparation.Prepared, options, cancellationToken);
+    }
+
+    public async Task<AiConfigurationApplyResult> ApplyPreparedAsync(
+        PreparedAiConfiguration prepared,
+        AiConfigurationApplyOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        if (prepared.Mode == AiSetupMode.SuggestOnly)
+            return SuccessWithoutApply("建议模式不会修改任何设置。");
+        if (!options.UserApproved)
+            return SuccessWithoutApply("用户取消，未修改任何设置。");
+
+        AiConfigurationState current = _backend.CaptureState();
+        string currentFingerprint = AiConfigurationStateFingerprint.Compute(current);
+        if (!string.Equals(currentFingerprint, prepared.StateFingerprint, StringComparison.Ordinal))
         {
             return new AiConfigurationApplyResult
             {
-                Message = $"配置方案验证失败：{string.Join("；", validation.Errors)}"
+                Message = "NewDesk 设置在 AI 方案生成后发生了变化。请重新生成方案。"
             };
         }
 
-        var diff = ConfigurationDiffService.Create(before.Settings, before.WindowsAutoStart, plan);
-        var skippedHighRisk = diff
-            .Where(item => item.RiskLevel == ConfigurationRiskLevel.High && !options.PrivacyChangesApproved)
-            .Select(item => item.PropertyName)
+        HashSet<string> requested = GetRequestedSelection(prepared, options);
+        List<ConfigurationDiffItem> selectedItems = prepared.Diff
+            .Where(item => requested.Contains(item.SelectionKey))
+            .Where(item => item.RiskLevel != ConfigurationRiskLevel.Forbidden)
+            .Where(item => !options.ApplyOnlyLowRisk || item.RiskLevel == ConfigurationRiskLevel.Low)
+            .Where(item => item.RiskLevel != ConfigurationRiskLevel.High || options.PrivacyChangesApproved)
             .ToList();
-        AiConfigurationState candidate = AiConfigurationStateCloner.Clone(before);
-        ApplySettingsPatch(candidate, plan.Settings, diff, options);
-        MaterializeDynamicDataDrafts(candidate, plan.DynamicDataDrafts);
-        if (plan.Wallpaper != null)
-        {
-            var baseWallpaper = candidate.Wallpapers.FirstOrDefault(wallpaper =>
-                    string.Equals(wallpaper.Name, candidate.Settings.CurrentWallpaperName, StringComparison.Ordinal))
-                ?? candidate.Wallpapers.FirstOrDefault(wallpaper =>
-                    string.Equals(wallpaper.Name, plan.Wallpaper.Name, StringComparison.Ordinal));
-            var layout = WallpaperLayoutEngine.CreateDraft(
-                plan.Wallpaper,
-                baseWallpaper,
-                dataSourceIds: candidate.DynamicDataSources.Select(source => source.Id).ToList());
-            if (!layout.IsValid)
-            {
-                return new AiConfigurationApplyResult
-                {
-                    Message = $"壁纸布局验证失败：{string.Join("；", layout.Errors)}"
-                };
-            }
+        List<string> skippedHighRisk = prepared.Diff
+            .Where(item => item.RiskLevel == ConfigurationRiskLevel.High && !selectedItems.Contains(item))
+            .Select(item => item.ComponentId ?? item.PropertyName)
+            .ToList();
 
-            int existingIndex = candidate.Wallpapers.FindIndex(wallpaper =>
-                string.Equals(wallpaper.Name, layout.Draft.Name, StringComparison.Ordinal));
-            if (existingIndex >= 0) candidate.Wallpapers[existingIndex] = layout.Draft;
-            else candidate.Wallpapers.Add(layout.Draft);
-            candidate.Settings.EnableWallpaper = true;
-            candidate.Settings.CurrentWallpaperName = layout.Draft.Name;
+        ConfigurationDiffItem? wallpaperItem = prepared.Diff.FirstOrDefault(item =>
+            item.ComponentType == ConfigurationComponentType.Wallpaper);
+        bool wallpaperSelected = wallpaperItem != null && selectedItems.Contains(wallpaperItem);
+        HashSet<string> selectedDynamicRefs = selectedItems
+            .Where(item => item.ComponentType == ConfigurationComponentType.DynamicData)
+            .Select(item => item.ComponentId!)
+            .ToHashSet(StringComparer.Ordinal);
+        string? dependencyError = ValidateWallpaperDependencies(prepared, wallpaperSelected, selectedDynamicRefs);
+        if (dependencyError != null)
+        {
+            return new AiConfigurationApplyResult
+            {
+                Message = dependencyError,
+                SkippedHighRiskProperties = skippedHighRisk
+            };
+        }
+
+        AiConfigurationState candidate = BuildSelectedCandidate(
+            current,
+            prepared,
+            selectedItems,
+            wallpaperSelected,
+            selectedDynamicRefs);
+        if (AiConfigurationStateFingerprint.Compute(candidate) == currentFingerprint)
+        {
+            return new AiConfigurationApplyResult
+            {
+                IsSuccess = true,
+                Message = "没有选中可应用的配置变更。",
+                SkippedHighRiskProperties = skippedHighRisk
+            };
         }
 
         string checkpointPath;
         try
         {
-            checkpointPath = _checkpointService.CreateCheckpoint(before);
+            checkpointPath = _checkpointService.CreateCheckpoint(current);
         }
         catch (Exception ex)
         {
@@ -191,7 +221,7 @@ public sealed class AiConfigurationApplyService
         {
             try
             {
-                await _backend.ApplyStateAsync(before, CancellationToken.None);
+                await _backend.ApplyStateAsync(current, CancellationToken.None);
                 return new AiConfigurationApplyResult
                 {
                     RolledBack = true,
@@ -213,7 +243,7 @@ public sealed class AiConfigurationApplyService
 
     public async Task<AiConfigurationApplyResult> UndoLatestAsync(CancellationToken cancellationToken = default)
     {
-        var checkpoint = _checkpointService.LoadLatest();
+        AiConfigurationCheckpoint? checkpoint = _checkpointService.LoadLatest();
         if (checkpoint == null) return new AiConfigurationApplyResult { Message = "没有可撤销的 AI 配置。" };
 
         AiConfigurationState current = _backend.CaptureState();
@@ -249,64 +279,120 @@ public sealed class AiConfigurationApplyService
         }
     }
 
-    private static void ApplySettingsPatch(
-        AiConfigurationState state,
-        AppSettingsPatch patch,
-        IReadOnlyList<ConfigurationDiffItem> diff,
+    private static HashSet<string> GetRequestedSelection(
+        PreparedAiConfiguration prepared,
         AiConfigurationApplyOptions options)
     {
-        bool ShouldApply(string propertyName)
+        if (options.SelectedComponents != null)
+            return new HashSet<string>(options.SelectedComponents, StringComparer.Ordinal);
+        if (options.SelectedProperties != null)
         {
-            var item = diff.FirstOrDefault(candidate => candidate.PropertyName == propertyName);
-            if (item == null || item.RiskLevel == ConfigurationRiskLevel.Forbidden) return false;
-            if (options.SelectedProperties != null && !options.SelectedProperties.Contains(propertyName)) return false;
-            if (options.ApplyOnlyLowRisk && item.RiskLevel != ConfigurationRiskLevel.Low) return false;
-            if (item.RiskLevel == ConfigurationRiskLevel.High && !options.PrivacyChangesApproved) return false;
-            return true;
+            return options.SelectedProperties
+                .Select(property => ConfigurationDiffItem.CreateSelectionKey(ConfigurationComponentType.Setting, property))
+                .ToHashSet(StringComparer.Ordinal);
         }
-
-        var settings = state.Settings;
-        if (patch.Theme is { } theme && ShouldApply(nameof(patch.Theme))) settings.Theme = theme;
-        if (patch.StartupBehavior is { } startup && ShouldApply(nameof(patch.StartupBehavior))) settings.StartupBehavior = startup;
-        if (patch.CloseBehavior is { } close && ShouldApply(nameof(patch.CloseBehavior))) settings.CloseBehavior = close;
-        if (patch.AutoLockMinutes is { } autoLock && ShouldApply(nameof(patch.AutoLockMinutes))) settings.AutoLockMinutes = autoLock;
-        if (patch.EnablePasswords is { } passwords && ShouldApply(nameof(patch.EnablePasswords))) settings.EnablePasswords = passwords;
-        if (patch.EnableReminders is { } reminders && ShouldApply(nameof(patch.EnableReminders))) settings.EnableReminders = reminders;
-        if (patch.EnableWallpaper is { } wallpaper && ShouldApply(nameof(patch.EnableWallpaper))) settings.EnableWallpaper = wallpaper;
-        if (patch.EnableDynamicInfo is { } dynamicInfo && ShouldApply(nameof(patch.EnableDynamicInfo))) settings.EnableDynamicInfo = dynamicInfo;
-        if (patch.EnableNotifications is { } notifications && ShouldApply(nameof(patch.EnableNotifications))) settings.EnableNotifications = notifications;
-        if (patch.EnableAiAssistant is { } assistant && ShouldApply(nameof(patch.EnableAiAssistant))) settings.EnableAiAssistant = assistant;
-        if (patch.IsWallpaperRotationEnabled is { } rotation && ShouldApply(nameof(patch.IsWallpaperRotationEnabled))) settings.IsWallpaperRotationEnabled = rotation;
-        if (patch.WallpaperRotationIntervalMinutes is { } interval && ShouldApply(nameof(patch.WallpaperRotationIntervalMinutes))) settings.WallpaperRotationIntervalMinutes = interval;
-        if (patch.WallpaperRotationMode is { } rotationMode && ShouldApply(nameof(patch.WallpaperRotationMode))) settings.WallpaperRotationMode = rotationMode;
-        if (patch.WindowsAutoStart is { } autoStart && ShouldApply(nameof(patch.WindowsAutoStart))) state.WindowsAutoStart = autoStart;
-        if (patch.MainWindowHotkey is { } mainHotkey && ShouldApply(nameof(patch.MainWindowHotkey))) settings.MainWindowHotkey = CloneHotkey(mainHotkey);
-        if (patch.AiQuickHotkey is { } aiHotkey && ShouldApply(nameof(patch.AiQuickHotkey))) settings.AiQuickHotkey = CloneHotkey(aiHotkey);
-        if (patch.CommandPaletteHotkey is { } paletteHotkey && ShouldApply(nameof(patch.CommandPaletteHotkey))) settings.CommandPaletteHotkey = CloneHotkey(paletteHotkey);
-        if (patch.ClipboardAiHotkey is { } clipboardHotkey && ShouldApply(nameof(patch.ClipboardAiHotkey))) settings.ClipboardAiHotkey = CloneHotkey(clipboardHotkey);
-        if (patch.AiNetworkMode is { } networkMode && ShouldApply(nameof(patch.AiNetworkMode))) settings.AiNetworkMode = networkMode;
-        if (patch.AllowAiClipboard is { } clipboard && ShouldApply(nameof(patch.AllowAiClipboard))) settings.AllowAiClipboard = clipboard;
-        if (patch.AllowAiReminderContext is { } reminderContext && ShouldApply(nameof(patch.AllowAiReminderContext))) settings.AllowAiReminderContext = reminderContext;
-        if (patch.AllowAiWallpaperContext is { } wallpaperContext && ShouldApply(nameof(patch.AllowAiWallpaperContext))) settings.AllowAiWallpaperContext = wallpaperContext;
-        if (patch.AllowAiDynamicDataContext is { } dynamicContext && ShouldApply(nameof(patch.AllowAiDynamicDataContext))) settings.AllowAiDynamicDataContext = dynamicContext;
-        if (patch.AllowAiSystemInfo is { } systemInfo && ShouldApply(nameof(patch.AllowAiSystemInfo))) settings.AllowAiSystemInfo = systemInfo;
-        if (patch.AllowBackgroundCloudRequests is { } backgroundCloud && ShouldApply(nameof(patch.AllowBackgroundCloudRequests))) settings.AllowBackgroundCloudRequests = backgroundCloud;
+        return prepared.Diff.Where(item => item.IsSelected)
+            .Select(item => item.SelectionKey)
+            .ToHashSet(StringComparer.Ordinal);
     }
 
-    private static HotkeyBinding CloneHotkey(HotkeyBinding binding) => new(binding.Modifiers, binding.Key);
-
-    private static void MaterializeDynamicDataDrafts(
-        AiConfigurationState state,
-        IEnumerable<DynamicDataDraft> drafts)
+    private static string? ValidateWallpaperDependencies(
+        PreparedAiConfiguration prepared,
+        bool wallpaperSelected,
+        IReadOnlySet<string> selectedDynamicRefs)
     {
-        var materialized = DynamicDataDraftMaterializer.Materialize(drafts, AiProviderRegistry.GetAllProviders());
-        foreach (var source in materialized.Sources)
+        if (!wallpaperSelected || prepared.PreparedWallpaper == null) return null;
+        HashSet<string> existingIds = prepared.OriginalState.DynamicDataSources
+            .Select(source => source.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach ((string draftRef, string actualId) in prepared.DynamicDataReferenceMap)
         {
-            int existingIndex = state.DynamicDataSources.FindIndex(item => item.Id == source.Id);
-            if (existingIndex >= 0) state.DynamicDataSources[existingIndex] = source;
-            else state.DynamicDataSources.Add(source);
-            state.Settings.EnableDynamicInfo = true;
+            if (existingIds.Contains(actualId)) continue;
+            bool isBound = prepared.PreparedWallpaper.TextElements.Any(element =>
+                string.Equals(element.DataSourceId, actualId, StringComparison.Ordinal));
+            if (isBound && !selectedDynamicRefs.Contains(draftRef))
+                return $"壁纸依赖动态数据“{draftRef}”。请同时勾选该动态数据，或取消壁纸变更。";
         }
+        return null;
+    }
+
+    private static AiConfigurationState BuildSelectedCandidate(
+        AiConfigurationState current,
+        PreparedAiConfiguration prepared,
+        IReadOnlyCollection<ConfigurationDiffItem> selectedItems,
+        bool wallpaperSelected,
+        IReadOnlySet<string> selectedDynamicRefs)
+    {
+        AiConfigurationState candidate = AiConfigurationStateCloner.Clone(current);
+        bool hasWallpaperComponent = prepared.Diff.Any(item => item.ComponentType == ConfigurationComponentType.Wallpaper);
+        bool hasDynamicComponents = prepared.Diff.Any(item => item.ComponentType == ConfigurationComponentType.DynamicData);
+
+        foreach (ConfigurationDiffItem item in selectedItems.Where(item =>
+                     item.ComponentType == ConfigurationComponentType.Setting))
+        {
+            if (hasWallpaperComponent && !wallpaperSelected && item.PropertyName == nameof(AppSettingsPatch.EnableWallpaper))
+                continue;
+            if (hasDynamicComponents && selectedDynamicRefs.Count == 0 && item.PropertyName == nameof(AppSettingsPatch.EnableDynamicInfo))
+                continue;
+            CopyPreparedSetting(candidate, prepared.CandidateState, item.PropertyName);
+        }
+
+        foreach (string draftRef in selectedDynamicRefs)
+        {
+            if (!prepared.DynamicDataReferenceMap.TryGetValue(draftRef, out string? actualId)) continue;
+            DynamicDataSource? preparedSource = prepared.CandidateState.DynamicDataSources.FirstOrDefault(source =>
+                string.Equals(source.Id, actualId, StringComparison.Ordinal));
+            if (preparedSource == null) continue;
+            int index = candidate.DynamicDataSources.FindIndex(source =>
+                string.Equals(source.Id, actualId, StringComparison.Ordinal));
+            if (index >= 0) candidate.DynamicDataSources[index] = Clone(preparedSource);
+            else candidate.DynamicDataSources.Add(Clone(preparedSource));
+        }
+        if (selectedDynamicRefs.Count > 0) candidate.Settings.EnableDynamicInfo = true;
+
+        if (wallpaperSelected && prepared.PreparedWallpaper != null)
+        {
+            WallpaperState exactWallpaper = Clone(prepared.PreparedWallpaper);
+            int index = candidate.Wallpapers.FindIndex(wallpaper =>
+                string.Equals(wallpaper.Name, exactWallpaper.Name, StringComparison.Ordinal));
+            if (index >= 0) candidate.Wallpapers[index] = exactWallpaper;
+            else candidate.Wallpapers.Add(exactWallpaper);
+            candidate.Settings.EnableWallpaper = true;
+            candidate.Settings.CurrentWallpaperName = exactWallpaper.Name;
+        }
+
+        return candidate;
+    }
+
+    private static void CopyPreparedSetting(
+        AiConfigurationState destination,
+        AiConfigurationState preparedCandidate,
+        string propertyName)
+    {
+        if (propertyName == nameof(AppSettingsPatch.WindowsAutoStart))
+        {
+            destination.WindowsAutoStart = preparedCandidate.WindowsAutoStart;
+            return;
+        }
+        var property = typeof(AppSettings).GetProperty(propertyName);
+        if (property?.CanRead != true || property.CanWrite != true) return;
+        object? value = property.GetValue(preparedCandidate.Settings);
+        property.SetValue(destination.Settings, value == null ? null : CloneObject(value));
+    }
+
+    private static object CloneObject(object value)
+    {
+        Type type = value.GetType();
+        if (type.IsValueType || value is string) return value;
+        string json = JsonSerializer.Serialize(value, type);
+        return JsonSerializer.Deserialize(json, type) ?? value;
+    }
+
+    private static T Clone<T>(T value)
+    {
+        string json = JsonSerializer.Serialize(value);
+        return JsonSerializer.Deserialize<T>(json)
+            ?? throw new InvalidOperationException($"无法复制 {typeof(T).Name}。");
     }
 
     private static AiConfigurationApplyResult SuccessWithoutApply(string message) => new()

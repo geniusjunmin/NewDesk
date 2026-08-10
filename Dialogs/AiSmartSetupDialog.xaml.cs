@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using NewDesk.Models;
 using NewDesk.Models.Ai.Configuration;
 using NewDesk.Services;
 using NewDesk.Services.Ai;
@@ -13,9 +14,11 @@ public partial class AiSmartSetupDialog : Window
 {
     private readonly AiSetupMode _mode;
     private readonly AiConfigurationPlanner _planner = new();
+    private readonly AiConfigurationPreparationService _preparationService = new();
     private readonly AiConfigurationApplyService _applyService = new();
     private CancellationTokenSource? _cancellation;
     private AiConfigurationPlan? _plan;
+    private PreparedAiConfiguration? _prepared;
     private List<ConfigurationDiffItem> _diff = new();
 
     public AiSmartSetupDialog(AiSetupMode mode, string? initialPrompt = null)
@@ -89,12 +92,25 @@ public partial class AiSmartSetupDialog : Window
             }
 
             _plan = result.Plan;
-            var current = SettingsService.LoadSettings();
-            _diff = ConfigurationDiffService.Create(current, WindowsStartupService.IsEnabled(), _plan).ToList();
+            AiConfigurationState current = new DefaultAiConfigurationBackend().CaptureState();
+            AiConfigurationPreparationResult preparation = _preparationService.Prepare(
+                _plan,
+                current,
+                _mode,
+                AiProviderRegistry.GetAllProviders());
+            if (!preparation.IsSuccess || preparation.Prepared == null)
+            {
+                ShowStep(1);
+                StatusText.Text = preparation.Error;
+                return;
+            }
+
+            _prepared = preparation.Prepared;
+            _diff = _prepared.Diff.ToList();
             DiffItemsControl.ItemsSource = _diff;
             PlanTitleText.Text = _plan.Title;
             PlanSummaryText.Text = _plan.Summary;
-            RenderWallpaperPreview(_plan);
+            RenderWallpaperPreview(_prepared.PreparedWallpaper);
             PrivacyApprovalCheckBox.Visibility = _diff.Any(item => item.RiskLevel == ConfigurationRiskLevel.High)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -114,43 +130,25 @@ public partial class AiSmartSetupDialog : Window
         }
     }
 
-    private void RenderWallpaperPreview(AiConfigurationPlan plan)
+    private void RenderWallpaperPreview(WallpaperState? wallpaper)
     {
         WallpaperPreviewImage.Source = null;
         WallpaperPreviewText.Visibility = Visibility.Visible;
-        if (plan.Wallpaper == null)
+        if (wallpaper == null)
         {
             WallpaperPreviewText.Text = "该方案不包含壁纸修改";
-            return;
-        }
-
-        var settings = SettingsService.LoadSettings();
-        var current = WallpaperService.LoadWallpapers().FirstOrDefault(wallpaper =>
-            string.Equals(wallpaper.Name, settings.CurrentWallpaperName, StringComparison.Ordinal));
-        var sourceIds = DynamicDataService.LoadSources().Select(source => source.Id)
-            .Concat(plan.DynamicDataDrafts.Select(draft => draft.DraftRef))
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Select(id => id!)
-            .ToList();
-        var layout = WallpaperLayoutEngine.CreateDraft(
-            plan.Wallpaper,
-            current,
-            dataSourceIds: sourceIds);
-        if (!layout.IsValid)
-        {
-            WallpaperPreviewText.Text = $"壁纸预览未通过布局检查：{string.Join("；", layout.Errors)}";
             return;
         }
 
         const int width = 640;
         const int height = 360;
         ImageSource? background = null;
-        string path = WallpaperService.ResolveAssetPath(layout.Draft.BackgroundImagePath, layout.Draft.BackgroundAssetId);
+        string path = WallpaperService.ResolveAssetPath(wallpaper.BackgroundImagePath, wallpaper.BackgroundAssetId);
         if (!string.IsNullOrEmpty(path))
             background = BitmapFrame.Create(new Uri(path), BitmapCreateOptions.IgnoreImageCache, BitmapCacheOption.OnLoad);
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
-            WallpaperPreviewRenderer.DrawWallpaperPreview(context, layout.Draft, new Size(width, height), background);
+            WallpaperPreviewRenderer.DrawWallpaperPreview(context, wallpaper, new Size(width, height), background);
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual);
         bitmap.Freeze();
@@ -179,20 +177,19 @@ public partial class AiSmartSetupDialog : Window
 
     private async Task ApplyPlanAsync(bool applyOnlyLowRisk)
     {
-        if (_plan == null || _plan.NeedsClarification) return;
+        if (_plan == null || _prepared == null || _plan.NeedsClarification) return;
         ApplyButton.IsEnabled = SafeApplyButton.IsEnabled = false;
         try
         {
-            var selected = _diff.Where(item => item.IsSelected).Select(item => item.PropertyName).ToHashSet(StringComparer.Ordinal);
-            var result = await _applyService.ApplyAsync(
-                _plan,
-                _mode,
+            var selected = _diff.Where(item => item.IsSelected).Select(item => item.SelectionKey).ToHashSet(StringComparer.Ordinal);
+            var result = await _applyService.ApplyPreparedAsync(
+                _prepared,
                 new AiConfigurationApplyOptions
                 {
                     UserApproved = true,
                     ApplyOnlyLowRisk = applyOnlyLowRisk,
                     PrivacyChangesApproved = PrivacyApprovalCheckBox.IsChecked == true,
-                    SelectedProperties = selected
+                    SelectedComponents = selected
                 });
             StatusText.Text = result.Message;
             if (result.IsSuccess)
