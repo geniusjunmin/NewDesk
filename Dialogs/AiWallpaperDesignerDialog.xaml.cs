@@ -144,7 +144,10 @@ public partial class AiWallpaperDesignerDialog : Window
             _configurationPlan = result.ConfigurationPlan;
             if (!PrepareExactDraft()) return;
             RenderPreview(Draft);
-            DesignSummaryText.Text = _configurationPlan.Wallpaper?.ReasoningSummary ?? _configurationPlan.Summary;
+            string summary = _configurationPlan.Wallpaper?.ReasoningSummary ?? _configurationPlan.Summary;
+            DesignSummaryText.Text = result.Warnings.Count == 0
+                ? summary
+                : $"{summary}\n{string.Join("\n", result.Warnings.Select(warning => $"• {warning}"))}";
             StatusText.Text = "草稿已生成。当前真实壁纸配置尚未修改。";
             ApplyEditorButton.IsEnabled = SaveDesktopButton.IsEnabled = true;
         }
@@ -164,8 +167,13 @@ public partial class AiWallpaperDesignerDialog : Window
 
     private void RenderPreview(WallpaperState draft)
     {
-        const int width = 960;
-        const int height = 540;
+        Size previewSize = WallpaperPreviewSizeCalculator.Fit(
+            draft.DesignWidth,
+            draft.DesignHeight,
+            960,
+            540);
+        int width = (int)previewSize.Width;
+        int height = (int)previewSize.Height;
         ImageSource? background = null;
         string path = WallpaperService.ResolveAssetPath(draft.BackgroundImagePath, draft.BackgroundAssetId);
         if (!string.IsNullOrEmpty(path))

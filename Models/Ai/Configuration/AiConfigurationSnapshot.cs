@@ -7,11 +7,35 @@ public sealed class AiConfigurationSnapshot
 {
     public AiAppSettingsSnapshot Settings { get; set; } = new();
     public AiWallpaperRotationSnapshot WallpaperRotation { get; set; } = new();
+    public SanitizedDisplaySnapshot Display { get; set; } = new();
     public int WallpaperCount { get; set; }
     public string? CurrentWallpaperName { get; set; }
     public List<AiProviderMetadata> Providers { get; set; } = new();
     public List<AiDynamicDataMetadata> DynamicDataSources { get; set; } = new();
     public List<AiWallpaperMetadata> Wallpapers { get; set; } = new();
+}
+
+public enum DisplayOrientation
+{
+    Landscape,
+    Portrait,
+    Square
+}
+
+public sealed class SanitizedDisplaySnapshot
+{
+    public int MonitorCount { get; set; }
+    public int PrimaryWidth { get; set; }
+    public int PrimaryHeight { get; set; }
+    public DisplayOrientation Orientation { get; set; }
+    public List<SanitizedDisplaySize> Displays { get; set; } = new();
+}
+
+public sealed class SanitizedDisplaySize
+{
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public DisplayOrientation Orientation { get; set; }
 }
 
 public sealed class AiAppSettingsSnapshot

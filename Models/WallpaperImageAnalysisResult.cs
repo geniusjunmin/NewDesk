@@ -5,6 +5,10 @@ public sealed class WallpaperImageAnalysisResult
     public int Width { get; set; }
     public int Height { get; set; }
     public double AspectRatio { get; set; }
+    public int SourceCropX { get; set; }
+    public int SourceCropY { get; set; }
+    public int SourceCropWidth { get; set; }
+    public int SourceCropHeight { get; set; }
     public double GlobalLuminance { get; set; }
     public double GlobalContrast { get; set; }
     public List<string> TopDominantColors { get; set; } = new();

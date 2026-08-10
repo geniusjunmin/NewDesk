@@ -11,6 +11,7 @@ public sealed class AiWallpaperDesignResult
     public WallpaperState? Draft { get; init; }
     public AiConfigurationPlan? ConfigurationPlan { get; init; }
     public WallpaperImageAnalysisResult? ImageAnalysis { get; init; }
+    public IReadOnlyList<string> Warnings { get; init; } = [];
     public string Error { get; init; } = string.Empty;
 }
 
@@ -36,6 +37,9 @@ public sealed class AiWallpaperDesignService
         string? pendingLocalBackgroundPath = null)
     {
         WallpaperImageAnalysisResult? analysis = null;
+        SanitizedDisplaySnapshot display = SanitizedDisplaySnapshotService.Capture();
+        double targetWidth = currentWallpaper?.DesignWidth > 0 ? currentWallpaper.DesignWidth : display.PrimaryWidth;
+        double targetHeight = currentWallpaper?.DesignHeight > 0 ? currentWallpaper.DesignHeight : display.PrimaryHeight;
         string localImagePath = !string.IsNullOrWhiteSpace(pendingLocalBackgroundPath)
             ? pendingLocalBackgroundPath
             : currentWallpaper == null
@@ -43,7 +47,11 @@ public sealed class AiWallpaperDesignService
                 : WallpaperService.ResolveAssetPath(currentWallpaper.BackgroundImagePath, currentWallpaper.BackgroundAssetId);
         if (!string.IsNullOrEmpty(localImagePath))
         {
-            analysis = await _imageAnalysisService.AnalyzeAsync(localImagePath, cancellationToken);
+            analysis = await _imageAnalysisService.AnalyzeForTargetAsync(
+                localImagePath,
+                targetWidth,
+                targetHeight,
+                cancellationToken);
         }
 
         string safeIntent = string.IsNullOrWhiteSpace(localImagePath)
@@ -73,8 +81,8 @@ public sealed class AiWallpaperDesignService
         }
 
         var design = plannerResult.Plan.Wallpaper;
-        design.DesignWidth = currentWallpaper?.DesignWidth > 0 ? currentWallpaper.DesignWidth : design.DesignWidth;
-        design.DesignHeight = currentWallpaper?.DesignHeight > 0 ? currentWallpaper.DesignHeight : design.DesignHeight;
+        design.DesignWidth = targetWidth;
+        design.DesignHeight = targetHeight;
         design.PendingLocalBackgroundPath = string.IsNullOrWhiteSpace(pendingLocalBackgroundPath)
             ? null
             : pendingLocalBackgroundPath;
@@ -98,7 +106,8 @@ public sealed class AiWallpaperDesignService
         {
             Draft = layout.Draft,
             ConfigurationPlan = plannerResult.Plan,
-            ImageAnalysis = analysis
+            ImageAnalysis = analysis,
+            Warnings = layout.Warnings
         };
     }
 

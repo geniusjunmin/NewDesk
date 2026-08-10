@@ -109,7 +109,9 @@ public partial class AiSmartSetupDialog : Window
             _diff = _prepared.Diff.ToList();
             DiffItemsControl.ItemsSource = _diff;
             PlanTitleText.Text = _plan.Title;
-            PlanSummaryText.Text = _plan.Summary;
+            PlanSummaryText.Text = _prepared.Warnings.Count == 0
+                ? _plan.Summary
+                : $"{_plan.Summary}\n\n布局提示：\n{string.Join("\n", _prepared.Warnings.Select(warning => $"• {warning}"))}";
             RenderWallpaperPreview(_prepared.PreparedWallpaper);
             PrivacyApprovalCheckBox.Visibility = _diff.Any(item => item.RiskLevel == ConfigurationRiskLevel.High)
                 ? Visibility.Visible
@@ -140,8 +142,13 @@ public partial class AiSmartSetupDialog : Window
             return;
         }
 
-        const int width = 640;
-        const int height = 360;
+        Size previewSize = WallpaperPreviewSizeCalculator.Fit(
+            wallpaper.DesignWidth,
+            wallpaper.DesignHeight,
+            640,
+            360);
+        int width = (int)previewSize.Width;
+        int height = (int)previewSize.Height;
         ImageSource? background = null;
         string path = WallpaperService.ResolveAssetPath(wallpaper.BackgroundImagePath, wallpaper.BackgroundAssetId);
         if (!string.IsNullOrEmpty(path))

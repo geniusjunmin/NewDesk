@@ -12,6 +12,7 @@ public sealed class WallpaperLayoutResult
     public WallpaperState Draft { get; init; } = new();
     public IReadOnlyList<Rect> ElementRects { get; init; } = [];
     public IReadOnlyList<string> Errors { get; init; } = [];
+    public IReadOnlyList<string> Warnings { get; init; } = [];
     public bool IsValid => Errors.Count == 0;
 }
 
@@ -21,7 +22,8 @@ public static class WallpaperLayoutEngine
         WallpaperDesignPlan plan,
         WallpaperState? baseWallpaper = null,
         WallpaperImageAnalysisResult? imageAnalysis = null,
-        IReadOnlyCollection<string>? dataSourceIds = null)
+        IReadOnlyCollection<string>? dataSourceIds = null,
+        IReadOnlyDictionary<string, string>? representativeValues = null)
     {
         double width = plan.DesignWidth > 0 ? plan.DesignWidth : baseWallpaper?.DesignWidth ?? 1920;
         double height = plan.DesignHeight > 0 ? plan.DesignHeight : baseWallpaper?.DesignHeight ?? 1080;
@@ -47,7 +49,11 @@ public static class WallpaperLayoutEngine
         foreach (var elementPlan in plan.Elements.OrderBy(element => element.ZIndex))
         {
             var element = CreateElement(elementPlan);
-            Size measured = MeasureElement(element);
+            string? representativeValue = !string.IsNullOrWhiteSpace(element.DataSourceId) &&
+                                          representativeValues?.TryGetValue(element.DataSourceId, out string? value) == true
+                ? value
+                : null;
+            Size measured = MeasureElement(element, representativeValue);
             Point anchored = GetAnchorPosition(elementPlan.Anchor, width, height, measured, marginX, marginY);
             double x = anchored.X + (elementPlan.OffsetXPercent / 100d * width);
             double y = anchored.Y + (elementPlan.OffsetYPercent / 100d * height);
@@ -61,17 +67,30 @@ public static class WallpaperLayoutEngine
             rects.Add(rect);
         }
 
+        if (imageAnalysis != null)
+        {
+            for (int index = 0; index < draft.TextElements.Count && index < rects.Count; index++)
+                WallpaperLayoutValidator.AutoCorrectContrast(draft.TextElements[index], rects[index], draft, imageAnalysis);
+        }
+
         var validation = WallpaperLayoutValidator.Validate(draft, rects, imageAnalysis, dataSourceIds ?? []);
-        return new WallpaperLayoutResult { Draft = draft, ElementRects = rects, Errors = validation.Errors };
+        return new WallpaperLayoutResult
+        {
+            Draft = draft,
+            ElementRects = rects,
+            Errors = validation.Errors,
+            Warnings = validation.Warnings
+        };
     }
 
-    internal static Size MeasureElement(TextElementState element)
+    internal static Size MeasureElement(TextElementState element, string? representativeValue = null)
     {
         string text = element.DynamicType switch
         {
             "GregorianDate" => "2026-08-08",
             "LunarDate" => "农历 六月廿六",
             "DayOfWeek" => "星期六",
+            "DataSource" or "Api" when !string.IsNullOrWhiteSpace(representativeValue) => representativeValue,
             _ => string.IsNullOrWhiteSpace(element.Text) ? "示例文本" : element.Text
         };
         string font = InstalledFontService.ResolveFont(element.FontFamily);

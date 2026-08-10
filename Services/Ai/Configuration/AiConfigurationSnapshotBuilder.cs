@@ -25,6 +25,7 @@ public static class AiConfigurationSnapshotBuilder
         var wallpaperList = wallpapers.ToList();
         return new AiConfigurationSnapshot
         {
+            Display = SanitizedDisplaySnapshotService.Capture(),
             Settings = new AiAppSettingsSnapshot
             {
                 Theme = settings.Theme,

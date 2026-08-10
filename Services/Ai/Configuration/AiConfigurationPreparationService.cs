@@ -59,6 +59,11 @@ public sealed class AiConfigurationPreparationService
             if (plan.Wallpaper != null)
             {
                 WallpaperDesignPlan resolvedPlan = CloneWallpaperPlan(plan.Wallpaper);
+                if (snapshot.Display.PrimaryWidth > 0 && snapshot.Display.PrimaryHeight > 0)
+                {
+                    resolvedPlan.DesignWidth = snapshot.Display.PrimaryWidth;
+                    resolvedPlan.DesignHeight = snapshot.Display.PrimaryHeight;
+                }
                 foreach (WallpaperElementPlan element in resolvedPlan.Elements)
                 {
                     if (!string.IsNullOrWhiteSpace(element.DataSourceRef) &&
@@ -72,10 +77,33 @@ public sealed class AiConfigurationPreparationService
                         string.Equals(wallpaper.Name, candidate.Settings.CurrentWallpaperName, StringComparison.Ordinal))
                     ?? candidate.Wallpapers.FirstOrDefault(wallpaper =>
                         string.Equals(wallpaper.Name, resolvedPlan.Name, StringComparison.Ordinal));
+                var representativeValues = BuildRepresentativeValues(
+                    candidate.DynamicDataSources,
+                    plan.DynamicDataDrafts,
+                    materialized.ReferenceMap);
+                WallpaperImageAnalysisResult? imageAnalysis = null;
+                string imagePath = resolvedPlan.PendingLocalBackgroundPath
+                    ?? WallpaperService.ResolveAssetPath(baseWallpaper?.BackgroundImagePath, baseWallpaper?.BackgroundAssetId);
+                if (!string.IsNullOrWhiteSpace(imagePath))
+                {
+                    try
+                    {
+                        imageAnalysis = new WallpaperImageAnalysisService().AnalyzeForTarget(
+                            imagePath,
+                            resolvedPlan.DesignWidth,
+                            resolvedPlan.DesignHeight);
+                    }
+                    catch (Exception ex)
+                    {
+                        warnings.Add($"无法分析壁纸可见裁剪区域：{ex.Message}");
+                    }
+                }
                 WallpaperLayoutResult layout = WallpaperLayoutEngine.CreateDraft(
                     resolvedPlan,
                     baseWallpaper,
-                    dataSourceIds: candidate.DynamicDataSources.Select(source => source.Id).ToList());
+                    imageAnalysis,
+                    candidate.DynamicDataSources.Select(source => source.Id).ToList(),
+                    representativeValues);
                 if (!layout.IsValid)
                 {
                     return new AiConfigurationPreparationResult
@@ -83,6 +111,7 @@ public sealed class AiConfigurationPreparationService
                         Error = $"壁纸布局验证失败：{string.Join("；", layout.Errors)}"
                     };
                 }
+                warnings.AddRange(layout.Warnings);
 
                 preparedWallpaper = Clone(layout.Draft);
                 int existingIndex = candidate.Wallpapers.FindIndex(wallpaper =>
@@ -200,6 +229,33 @@ public sealed class AiConfigurationPreparationService
             var targetProperty = typeof(AppSettings).GetProperty(item.PropertyName);
             if (targetProperty?.CanWrite == true) targetProperty.SetValue(candidate.Settings, CloneObject(value));
         }
+    }
+
+    private static IReadOnlyDictionary<string, string> BuildRepresentativeValues(
+        IEnumerable<DynamicDataSource> sources,
+        IEnumerable<DynamicDataDraft> drafts,
+        IReadOnlyDictionary<string, string> referenceMap)
+    {
+        var values = sources
+            .Where(source => !string.IsNullOrWhiteSpace(source.Id))
+            .ToDictionary(
+                source => source.Id,
+                source => !string.IsNullOrWhiteSpace(source.LastCachedValue)
+                    ? source.LastCachedValue!
+                    : string.IsNullOrWhiteSpace(source.Name) ? "动态数据：123,456" : $"{source.Name}：123,456",
+                StringComparer.Ordinal);
+        foreach (DynamicDataDraft draft in drafts)
+        {
+            if (string.IsNullOrWhiteSpace(draft.DraftRef) ||
+                !referenceMap.TryGetValue(draft.DraftRef, out string? actualId)) continue;
+            values[actualId] = draft.Kind switch
+            {
+                DynamicDataDraftKind.WeatherPreset => $"{draft.City ?? "London"}：18°C",
+                DynamicDataDraftKind.AiText => "今天专注完成最重要的一件事",
+                _ => values.GetValueOrDefault(actualId, "动态数据：123,456")
+            };
+        }
+        return values;
     }
 
     private static WallpaperDesignPlan CloneWallpaperPlan(WallpaperDesignPlan plan)

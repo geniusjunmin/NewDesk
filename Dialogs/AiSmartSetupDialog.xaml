@@ -94,7 +94,7 @@
                         <TextBlock x:Name="PlanSummaryText" Style="{StaticResource BodyTextStyle}" TextWrapping="Wrap"/>
                         <Border x:Name="WallpaperPreviewPlaceholder" Background="{DynamicResource SurfaceSecondaryBackground}" CornerRadius="8" Height="180" Margin="0,16,0,0" ClipToBounds="True">
                             <Grid>
-                                <Image x:Name="WallpaperPreviewImage" Stretch="UniformToFill"/>
+                                <Image x:Name="WallpaperPreviewImage" Stretch="Uniform"/>
                                 <TextBlock x:Name="WallpaperPreviewText" Text="该方案不包含壁纸修改" Style="{StaticResource CaptionTextStyle}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="20"/>
                             </Grid>
