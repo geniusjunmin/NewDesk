@@ -13,6 +13,10 @@ error.json
 *.tmp
 *.log
 
+# Workspace prompt reference files
+最新需求.txt
+建议UI.png
+
 # Windows OS generated
 Thumbs.db
 ehthumbs.db
