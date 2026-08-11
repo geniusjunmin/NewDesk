@@ -31,6 +31,44 @@ public class WallpaperCompatibilityTests
         Assert.Equal("18", WallpaperTextRenderer.ResolveElementText(element, context));
     }
 
+    [Fact]
+    public void DataSourceElement_PreservesTextAroundNamedPlaceholder()
+    {
+        var element = new TextElementState
+        {
+            DynamicType = "DataSource",
+            DataSourceId = "gold",
+            Text = "今日金价：{今日金价}"
+        };
+        var context = new WallpaperRenderContext
+        {
+            DataSourceValues = new Dictionary<string, string> { ["gold"] = "765.20 元/克" }
+        };
+
+        Assert.Equal("今日金价：765.20 元/克", WallpaperTextRenderer.ResolveElementText(element, context));
+    }
+
+    [Fact]
+    public void DynamicTemplate_IsIdempotentAcrossPreviewAndFinalRender()
+    {
+        const string template = "今日金价：{今日金价}";
+        string preview = WallpaperTextRenderer.ApplyDynamicValueTemplate(template, "765.20");
+        string final = WallpaperTextRenderer.ApplyDynamicValueTemplate(template, preview);
+
+        Assert.Equal("今日金价：765.20", preview);
+        Assert.Equal(preview, final);
+    }
+
+    [Fact]
+    public void DynamicTemplate_ReplacesEveryPlaceholderButKeepsStaticText()
+    {
+        string result = WallpaperTextRenderer.ApplyDynamicValueTemplate(
+            "开盘 {今日金价} / 当前 {今日金价}",
+            "765.20");
+
+        Assert.Equal("开盘 765.20 / 当前 765.20", result);
+    }
+
     [Theory]
     [InlineData("104857600", "100.00 MB")]
     [InlineData("1610612736", "1.50 GB")]

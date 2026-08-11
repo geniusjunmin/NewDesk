@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
 using NewDesk.Models;
@@ -10,6 +11,11 @@ namespace NewDesk.Services;
 
 public static class WallpaperTextRenderer
 {
+    private static readonly Regex DynamicPlaceholderPattern = new(
+        @"\{[^{}\r\n]{1,128}\}",
+        RegexOptions.Compiled,
+        TimeSpan.FromMilliseconds(100));
+
     public static WallpaperRenderContext CreateCachedRenderContext(List<DynamicDataSource>? sources = null)
     {
         var values = sources?
@@ -36,16 +42,40 @@ public static class WallpaperTextRenderer
             !string.IsNullOrEmpty(element.DataSourceId) &&
             context?.DataSourceValues.TryGetValue(element.DataSourceId, out var dataSourceValue) == true)
         {
-            return dataSourceValue;
+            return ApplyDynamicValueTemplate(element.Text, dataSourceValue);
         }
 
         if (element.DynamicType == "Api" &&
             context?.LegacyApiValues.TryGetValue(element.Id, out var legacyApiValue) == true)
         {
-            return legacyApiValue;
+            return ApplyDynamicValueTemplate(element.Text, legacyApiValue);
         }
 
         return element.Text;
+    }
+
+    public static string ApplyDynamicValueTemplate(string? template, string dynamicValue)
+    {
+        if (string.IsNullOrEmpty(template)) return dynamicValue;
+
+        MatchCollection matches = DynamicPlaceholderPattern.Matches(template);
+        if (matches.Count == 0) return dynamicValue;
+
+        // DrawElement can receive either the raw fetched value or a value already
+        // resolved by ResolveElementText. Keep this operation idempotent so preview
+        // and exported wallpaper use exactly the same text.
+        Match first = matches[0];
+        Match last = matches[^1];
+        string prefix = template[..first.Index];
+        string suffix = template[(last.Index + last.Length)..];
+        if ((prefix.Length > 0 || suffix.Length > 0) &&
+            dynamicValue.StartsWith(prefix, StringComparison.Ordinal) &&
+            dynamicValue.EndsWith(suffix, StringComparison.Ordinal))
+        {
+            return dynamicValue;
+        }
+
+        return DynamicPlaceholderPattern.Replace(template, dynamicValue);
     }
 
     public static void DrawElement(
@@ -65,7 +95,7 @@ public static class WallpaperTextRenderer
         else if (element.DynamicType == "DayOfWeek") textToRender = DateTime.Now.ToString("dddd", new CultureInfo("zh-CN"));
         else if ((element.DynamicType == "Api" || element.DynamicType == "DataSource" || !string.IsNullOrEmpty(element.DataSourceId)) && !string.IsNullOrEmpty(apiResultText))
         {
-            textToRender = apiResultText;
+            textToRender = ApplyDynamicValueTemplate(element.Text, apiResultText);
         }
 
         if (string.IsNullOrEmpty(textToRender)) return;
