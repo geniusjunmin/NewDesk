@@ -1,25 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
-using NewDesk.Models;
-using NewDesk.Services;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using NewDesk.Dialogs;
+using NewDesk.Models;
+using NewDesk.Models.DynamicData;
+using NewDesk.Services;
 using NewDesk.Services.Ai;
-using NewDesk.Services.Ai.Configuration;
-using NewDesk.Services.Security;
 
 namespace NewDesk.Views;
 
 public partial class DynamicInfoView : UserControl
 {
-    private List<DynamicDataSource> _sources = new();
-    private DynamicDataSource? _selectedSource;
-    private string _selectedPreset = "Weather";
+    private List<DynamicDataSource> _sources = [];
     private readonly string? _initialSourceId;
 
     public DynamicInfoView() : this(null)
@@ -30,395 +26,268 @@ public partial class DynamicInfoView : UserControl
     {
         _initialSourceId = initialSourceId;
         InitializeComponent();
-        Loaded += DynamicInfoView_Loaded;
-    }
-
-    private void DynamicInfoView_Loaded(object sender, RoutedEventArgs e)
-    {
-        LoadSources();
+        Loaded += (_, _) => LoadSources();
     }
 
     private void LoadSources()
     {
         _sources = DynamicDataService.LoadSources();
-        AiTextProviderComboBox.ItemsSource = AiProviderRegistry.GetAllProviders().Where(provider => provider.IsEnabled).ToList();
-        if (_sources.Count == 0)
-        {
-            _sources = DynamicDataService.GetDefaultPresets();
-            DynamicDataService.SaveSources(_sources);
-        }
+        RefreshCards();
+    }
 
-        if (_sources.Count > 0)
+    private void RefreshCards()
+    {
+        var cards = _sources
+            .OrderByDescending(source => string.Equals(source.Id, _initialSourceId, StringComparison.Ordinal))
+            .Select(SourceCardViewModel.Create)
+            .ToList();
+        SourceCardsItemsControl.ItemsSource = cards;
+        bool isEmpty = cards.Count == 0;
+        EmptyStateBorder.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+        SavedSourcesPanel.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void AddDynamicDataButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new AddDynamicDataDialog { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() == true)
+            HandleAddChoice(dialog.SelectedChoice);
+    }
+
+    private void EmptyWebSelectionButton_Click(object sender, RoutedEventArgs e) =>
+        HandleAddChoice(AddDynamicDataChoice.WebSelection);
+
+    private void EmptyAiButton_Click(object sender, RoutedEventArgs e) =>
+        HandleAddChoice(AddDynamicDataChoice.AiText);
+
+    private void HandleAddChoice(AddDynamicDataChoice choice)
+    {
+        switch (choice)
         {
-            _selectedSource = _sources.FirstOrDefault(source =>
-                string.Equals(source.Id, _initialSourceId, StringComparison.Ordinal)) ?? _sources[0];
-            SourceListBox.ItemsSource = _sources;
-            SourceListBox.SelectedItem = _selectedSource;
-            PopulateSourceToUI(_selectedSource);
+            case AddDynamicDataChoice.Weather:
+                AddWeatherSource();
+                break;
+            case AddDynamicDataChoice.WebSelection:
+                ToastManager.Show("从网页选取", "网页数据选择器正在准备打开。", ToastType.Info);
+                break;
+            case AddDynamicDataChoice.AiText:
+                AddAiTextSource();
+                break;
+            case AddDynamicDataChoice.AdvancedApi:
+                ToastManager.Show("高级 API", "高级数据源编辑器将在这里打开。", ToastType.Info);
+                break;
         }
     }
 
-    private void PopulateSourceToUI(DynamicDataSource source)
+    private void AddWeatherSource()
     {
-        _selectedPreset = "Custom";
-        SourceTypeComboBox.SelectedIndex = source.Type == DynamicDataSourceType.AiText ? 1 : 0;
-        SourceNameTextBox.Text = source.Name;
-        ApiUrlTextBox.Text = source.Url;
-        ApiRegexTextBox.Text = source.ExtractionRule;
-        ExtractionTypeComboBox.SelectedIndex = source.ExtractionType switch
+        var input = new InputDialog("快捷添加天气", "输入城市名称：", "London")
         {
-            "Regex" => 1,
-            "Raw" => 2,
-            _ => 0
+            Owner = Window.GetWindow(this)
         };
-        ApiPrefixTextBox.Text = source.FormatPrefix;
-        ApiSuffixTextBox.Text = source.FormatSuffix;
-        TransformModeComboBox.SelectedIndex = source.TransformMode switch
+        if (input.ShowDialog() != true) return;
+
+        DynamicDataSource source = BuiltInDynamicDataPresetFactory.CreateWeather(input.InputText);
+        _sources.Add(source);
+        if (!SaveSources("天气动态信息已添加。"))
+            _sources.Remove(source);
+    }
+
+    private void AddAiTextSource()
+    {
+        var input = new InputDialog("AI 生成信息", "描述希望 AI 定期生成的内容：", "给我一句简短的今日专注提示")
         {
-            DynamicDataTransformMode.ByteSize => 1,
-            DynamicDataTransformMode.Script => 2,
-            _ => 0
+            Owner = Window.GetWindow(this)
         };
-        ApiFormattingTextBox.Text = source.TransformScript;
-        AiTextProviderComboBox.SelectedValue = source.AiProviderId;
-        AiTextModelTextBox.Text = source.AiModelId ?? string.Empty;
-        AiTextPromptTextBox.Text = source.AiPrompt ?? string.Empty;
-        AiTextRefreshTextBox.Text = source.RefreshIntervalMinutes.ToString();
-        AiTextCacheTtlTextBox.Text = source.CacheTtlMinutes.ToString();
-        AiTextAllowBackgroundCloudCheckBox.IsChecked = source.AllowBackgroundCloudRequests;
-        UpdateSourceTypePanels();
-        PreviewResultText.Text = !string.IsNullOrEmpty(source.LastCachedValue) ? source.LastCachedValue : "点击“测试连接”查看 API 返回数据";
-    }
+        if (input.ShowDialog() != true) return;
 
-    private void SyncUIToSource(DynamicDataSource source)
-    {
-        source.Name = string.IsNullOrWhiteSpace(SourceNameTextBox.Text) ? "未命名数据源" : SourceNameTextBox.Text.Trim();
-        source.Type = SourceTypeComboBox.SelectedIndex == 1 ? DynamicDataSourceType.AiText : DynamicDataSourceType.Http;
-        source.Url = ApiUrlTextBox.Text.Trim();
-        source.ExtractionRule = ApiRegexTextBox.Text.Trim();
-        source.ExtractionType = (ExtractionTypeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "JsonPath";
-        source.FormatPrefix = ApiPrefixTextBox.Text;
-        source.FormatSuffix = ApiSuffixTextBox.Text;
-        source.TransformMode = GetSelectedTransformMode();
-        source.TransformScript = ApiFormattingTextBox.Text.Trim();
-        source.AiProviderId = AiTextProviderComboBox.SelectedValue as string;
-        source.AiModelId = string.IsNullOrWhiteSpace(AiTextModelTextBox.Text) ? null : AiTextModelTextBox.Text.Trim();
-        source.AiPrompt = string.IsNullOrWhiteSpace(AiTextPromptTextBox.Text) ? null : AiTextPromptTextBox.Text.Trim();
-        source.RefreshIntervalMinutes = int.TryParse(AiTextRefreshTextBox.Text, out int refresh) ? Math.Max(0, refresh) : 0;
-        source.CacheTtlMinutes = int.TryParse(AiTextCacheTtlTextBox.Text, out int ttl) ? Math.Max(1, ttl) : 15;
-        source.AllowBackgroundCloudRequests = AiTextAllowBackgroundCloudCheckBox.IsChecked == true;
-    }
-
-    private void PresetCard_Click(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is Border border && border.Tag is string tag)
+        var provider = AiProviderRegistry.GetDefaultProvider();
+        var source = new DynamicDataSource
         {
-            _selectedPreset = tag;
-            if (tag == "Weather")
+            Name = "AI 信息",
+            Type = DynamicDataSourceType.AiText,
+            Recipe = new DynamicExtractionRecipe
             {
-                var weather = BuiltInDynamicDataPresetFactory.CreateWeather("Beijing");
-                ApiUrlTextBox.Text = weather.Url;
-                ApiRegexTextBox.Text = weather.ExtractionRule;
-                ExtractionTypeComboBox.SelectedIndex = 0;
-                ApiPrefixTextBox.Text = "北京：";
-                ApiSuffixTextBox.Text = "°C";
-            }
-            else if (tag == "Crypto")
-            {
-                ApiUrlTextBox.Text = "https://api.coindesk.com/v1/bpi/currentprice.json";
-                ApiRegexTextBox.Text = "$.bpi.USD.rate";
-                ExtractionTypeComboBox.SelectedIndex = 0;
-                ApiPrefixTextBox.Text = "BTC: $";
-                ApiSuffixTextBox.Text = "";
-            }
-            else
-            {
-                SimpleModePanel.Visibility = Visibility.Visible;
-            }
-        }
+                AcquisitionKind = DynamicDataAcquisitionKind.AiText,
+                ExtractionKind = DynamicDataExtractionKind.Raw
+            },
+            AiProviderId = provider?.ProviderId,
+            AiPrompt = input.InputText.Trim(),
+            RefreshIntervalMinutes = 15,
+            CacheTtlMinutes = 15
+        };
+        _sources.Add(source);
+        if (!SaveSources("AI 动态信息已添加。后台 Cloud 请求仍需在高级设置中明确授权。"))
+            _sources.Remove(source);
     }
 
-    private async void TestApiButton_Click(object sender, RoutedEventArgs e)
+    private async void RefreshSourceButton_Click(object sender, RoutedEventArgs e)
     {
-        TestApiButton.IsEnabled = false;
-        TestApiButton.Content = "⟳ 正在测试...";
-        PreviewResultText.Text = "正在连接 API 服务...";
-
+        if (sender is not Button { Tag: DynamicDataSource source } button) return;
+        button.IsEnabled = false;
+        string originalContent = button.Content?.ToString() ?? "刷新";
+        button.Content = "刷新中…";
         try
         {
-            string city = CityTextBox.Text.Trim();
-            if (string.IsNullOrEmpty(city)) city = "Beijing";
-
-            string url = _selectedPreset == "Weather"
-                ? $"https://wttr.in/{city}?format=j1"
-                : ApiUrlTextBox.Text.Trim();
-
-            if (string.IsNullOrEmpty(url))
-            {
-                ToastManager.Show("提示", "请输入有效的 API URL。", ToastType.Warning);
-                return;
-            }
-
-            var tempSource = new DynamicDataSource
-            {
-                Name = "Test Source",
-                Url = url,
-                ExtractionType = (ExtractionTypeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "JsonPath",
-                ExtractionRule = ApiRegexTextBox.Text.Trim(),
-                FormatPrefix = ApiPrefixTextBox.Text,
-                FormatSuffix = ApiSuffixTextBox.Text,
-                TransformMode = GetSelectedTransformMode(),
-                TransformScript = ApiFormattingTextBox.Text.Trim(),
-                Method = _selectedSource?.Method ?? "GET",
-                Headers = _selectedSource != null ? new Dictionary<string, string>(_selectedSource.Headers) : new(),
-                SecretHeaders = _selectedSource != null ? new Dictionary<string, string>(_selectedSource.SecretHeaders) : new()
-            };
-
-            var result = await DynamicDataService.TestSourceAsync(tempSource);
-            PreviewResultText.Text = result.Success ? result.Value : result.Error;
-            if (!result.Success)
-            {
-                JsonSelectorBorder.Visibility = Visibility.Collapsed;
-                ToastManager.Show("连接失败", result.Error, ToastType.Error);
-                return;
-            }
-
-            try
-            {
-                using var doc = JsonDocument.Parse(result.RawContent);
-                PopulateJsonTree(doc.RootElement);
-                JsonSelectorBorder.Visibility = Visibility.Visible;
-            }
-            catch
-            {
-                JsonSelectorBorder.Visibility = Visibility.Collapsed;
-            }
-
-            ToastManager.Show("连接成功", "已成功提取 API 数据！", ToastType.Success);
+            string value = await DynamicDataService.FetchValueAsync(source, forceRefresh: true);
+            RefreshCards();
+            ToastManager.Show(
+                value == "——" ? "刷新失败" : "刷新成功",
+                value == "——" ? source.LastError ?? "未能获取数据。" : $"{source.Name}：{value}",
+                value == "——" ? ToastType.Error : ToastType.Success);
         }
         catch (Exception ex)
         {
-            PreviewResultText.Text = "无法连接 API，请检查网络或 URL 拼写。";
-            ToastManager.Show("错误", $"API 连接异常: {ex.Message}", ToastType.Error);
+            ToastManager.Show("刷新失败", ex.Message, ToastType.Error);
         }
         finally
         {
-            TestApiButton.IsEnabled = true;
-            TestApiButton.Content = "测试连接";
+            button.IsEnabled = true;
+            button.Content = originalContent;
         }
     }
 
-    private void PopulateJsonTree(JsonElement element)
+    private void AddToDesktopButton_Click(object sender, RoutedEventArgs e)
     {
-        JsonTreeView.Items.Clear();
-        var rootItem = CreateJsonTreeNode("$", "$", element);
-        JsonTreeView.Items.Add(rootItem);
-        rootItem.IsExpanded = true;
+        if (sender is not Button { Tag: DynamicDataSource source }) return;
+        ToastManager.Show("添加到桌面", $"已选择“{source.Name}”，将在壁纸集成阶段打开当前桌面编辑器。", ToastType.Info);
     }
 
-    private TreeViewItem CreateJsonTreeNode(string keyName, string fullPath, JsonElement element)
+    private void EditSourceButton_Click(object sender, RoutedEventArgs e)
     {
-        var item = new TreeViewItem
+        if (sender is not Button { Tag: DynamicDataSource source }) return;
+        ToastManager.Show("编辑动态信息", $"将打开“{source.Name}”的高级设置。", ToastType.Info);
+    }
+
+    private void MoreSourceButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: DynamicDataSource source } button) return;
+
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        var advanced = new MenuItem { Header = "高级设置", Tag = source };
+        advanced.Click += (_, _) => EditSource(source);
+        var delete = new MenuItem { Header = "删除", Tag = source };
+        delete.Click += (_, _) => DeleteSource(source);
+        menu.Items.Add(advanced);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(delete);
+        menu.IsOpen = true;
+    }
+
+    private void EditSource(DynamicDataSource source) =>
+        ToastManager.Show("高级设置", $"将打开“{source.Name}”的高级数据源编辑器。", ToastType.Info);
+
+    private void DeleteSource(DynamicDataSource source)
+    {
+        var confirm = new ConfirmDialog("删除动态信息", $"确定删除“{source.Name}”吗？", isDanger: true)
         {
-            Header = $"{keyName} ({element.ValueKind})",
-            Tag = fullPath
+            Owner = Window.GetWindow(this)
         };
+        if (confirm.ShowDialog() != true) return;
 
-        if (element.ValueKind == JsonValueKind.Object)
-        {
-            foreach (var prop in element.EnumerateObject())
-            {
-                string childPath = fullPath == "$" ? $"$.{prop.Name}" : $"{fullPath}.{prop.Name}";
-                item.Items.Add(CreateJsonTreeNode(prop.Name, childPath, prop.Value));
-            }
-        }
-        else if (element.ValueKind == JsonValueKind.Array)
-        {
-            int index = 0;
-            foreach (var arrElem in element.EnumerateArray())
-            {
-                string childPath = $"{fullPath}[{index}]";
-                item.Items.Add(CreateJsonTreeNode($"[{index++}]", childPath, arrElem));
-            }
-        }
-        else
-        {
-            item.Header = $"{keyName}: {element}";
-        }
-
-        return item;
+        int index = _sources.IndexOf(source);
+        if (index < 0) return;
+        _sources.RemoveAt(index);
+        if (!SaveSources("动态信息已删除。"))
+            _sources.Insert(index, source);
     }
 
-    private void JsonTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    private bool SaveSources(string successMessage)
     {
-        if (JsonTreeView.SelectedItem is TreeViewItem item && item.Tag is string jsonPath)
-        {
-            ApiRegexTextBox.Text = jsonPath;
-            ExtractionTypeComboBox.SelectedIndex = 0;
-            ToastManager.Show("自动提取规则", $"已自动填充 JsonPath 提取规则: {jsonPath}", ToastType.Info);
-        }
-    }
-
-    private void SaveApiConfigButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_selectedSource == null)
-        {
-            _selectedSource = new DynamicDataSource { Name = "未命名数据源" };
-            _sources.Add(_selectedSource);
-        }
-
-        SyncUIToSource(_selectedSource);
-
-        var res = DynamicDataService.SaveSources(_sources);
-        if (res.IsSuccess)
-        {
-            SourceListBox.ItemsSource = null;
-            SourceListBox.ItemsSource = _sources;
-            SourceListBox.SelectedItem = _selectedSource;
-            ToastManager.Show("配置已保存", "动态信息与 API 规则已成功保存！", ToastType.Success);
-        }
-        else
-        {
-            ToastManager.Show("保存失败", $"动态信息保存失败: {res.Message}", ToastType.Error);
-        }
-    }
-
-    private void SourceTypeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (HttpSettingsPanel == null) return;
-        UpdateSourceTypePanels();
-    }
-
-    private void UpdateSourceTypePanels()
-    {
-        bool isAiText = SourceTypeComboBox.SelectedIndex == 1;
-        HttpSettingsPanel.Visibility = isAiText ? Visibility.Collapsed : Visibility.Visible;
-        AiTextSettingsPanel.Visibility = isAiText ? Visibility.Visible : Visibility.Collapsed;
-        if (isAiText) UpdateAiTextCloudStatus();
-    }
-
-    private void AiTextProvider_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateAiTextCloudStatus();
-
-    private void UpdateAiTextCloudStatus()
-    {
-        if (AiTextCloudPermissionStatusText == null) return;
-        if (AiTextProviderComboBox.SelectedItem is not NewDesk.Models.Ai.AiProviderConfig provider)
-        {
-            AiTextCloudPermissionStatusText.Text = "请选择 AI Provider。这里不会显示或读取 API Key。";
-            return;
-        }
-        bool isLocal = NetworkEndpointClassifier.IsLocalEndpoint(provider.BaseUrl);
-        var settings = SettingsService.LoadSettings();
-        AiTextCloudPermissionStatusText.Text = isLocal
-            ? "🏠 本地 AI：最短刷新间隔 1 分钟。"
-            : settings.AllowBackgroundCloudRequests
-                ? "☁ Cloud：仍需该数据源单独允许后台请求，建议最短 15 分钟。"
-                : "⚠ 需要用户授权后台 Cloud AI；保存数据源不会自动开启授权。";
-    }
-
-    private async void AiConfigureButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_selectedSource == null) return;
-        var source = CloneSource(_selectedSource);
-        SyncUIToSource(source);
-        if (source.Type != DynamicDataSourceType.Http)
-        {
-            ToastManager.Show("AI 配置", "AI 提取助手仅用于 HTTP API 数据源。", ToastType.Info);
-            return;
-        }
-        var intentDialog = new InputDialog("AI 帮我配置", "描述要提取的数据以及如何转换、计算或格式化：") { Owner = Window.GetWindow(this) };
-        if (intentDialog.ShowDialog() != true || string.IsNullOrWhiteSpace(intentDialog.InputText)) return;
-
-        PreviewResultText.Text = "正在获取一次 API 响应并交给 AI 分析...";
-        var result = await new DynamicDataAiConfigurationService().ConfigureAsync(
-            source,
-            intentDialog.InputText,
-            AiProviderRegistry.GetDefaultProvider(),
-            preview => CloudConsentService.ShowInteractiveConsentAsync(Window.GetWindow(this), preview));
-        if (!result.IsSuccess || result.Draft == null)
-        {
-            PreviewResultText.Text = result.Error;
-            ToastManager.Show("AI 配置失败", result.Error, ToastType.Error);
-            return;
-        }
-
-        SourceNameTextBox.Text = result.Draft.Name;
-        ExtractionTypeComboBox.SelectedIndex = result.Draft.ExtractionType switch { "Regex" => 1, "Raw" => 2, _ => 0 };
-        ApiRegexTextBox.Text = result.Draft.ExtractionRule;
-        ApiPrefixTextBox.Text = result.Draft.FormatPrefix;
-        ApiSuffixTextBox.Text = result.Draft.FormatSuffix;
-        TransformModeComboBox.SelectedIndex = result.Draft.TransformMode switch
-        {
-            DynamicDataTransformMode.ByteSize => 1,
-            DynamicDataTransformMode.Script => 2,
-            _ => 0
-        };
-        ApiFormattingTextBox.Text = result.Draft.TransformScript;
-        PreviewResultText.Text = $"Current: {result.CurrentPreview}\nAI Recommended: {result.RecommendedPreview}\n\n尚未保存，请确认后点击“保存动态信息配置”。";
-    }
-
-    private DynamicDataTransformMode GetSelectedTransformMode() => TransformModeComboBox.SelectedIndex switch
-    {
-        1 => DynamicDataTransformMode.ByteSize,
-        2 => DynamicDataTransformMode.Script,
-        _ => DynamicDataTransformMode.None
-    };
-
-    private void TransformModeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (TransformScriptPanel == null) return;
-        bool showScript = GetSelectedTransformMode() == DynamicDataTransformMode.Script;
-        TransformScriptPanel.Visibility = showScript ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void UseTransformTemplateButton_Click(object sender, RoutedEventArgs e)
-    {
-        string template = (TransformTemplateComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "unit";
-        TransformModeComboBox.SelectedIndex = 2;
-        ApiFormattingTextBox.Text = DynamicValueTransformService.GetTemplate(template);
-        ToastManager.Show("已插入转换模板", "请根据数据含义修改参数，然后点击“测试连接”验证结果。", ToastType.Info);
-    }
-
-    private static DynamicDataSource CloneSource(DynamicDataSource source)
-    {
-        string json = JsonSerializer.Serialize(source);
-        return JsonSerializer.Deserialize<DynamicDataSource>(json)!;
-    }
-
-    private void SourceListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (SourceListBox.SelectedItem is not DynamicDataSource source || ReferenceEquals(source, _selectedSource)) return;
-        _selectedSource = source;
-        PopulateSourceToUI(source);
-    }
-
-    private void NewSourceButton_Click(object sender, RoutedEventArgs e)
-    {
-        var source = new DynamicDataSource { Name = "新数据源", ExtractionType = "JsonPath" };
-        _sources.Add(source);
-        SourceListBox.ItemsSource = null;
-        SourceListBox.ItemsSource = _sources;
-        SourceListBox.SelectedItem = source;
-    }
-
-    private void DeleteSourceButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_selectedSource == null) return;
-        var removed = _selectedSource;
-        int removedIndex = _sources.IndexOf(removed);
-        _sources.Remove(removed);
-        _selectedSource = null;
-        var result = DynamicDataService.SaveSources(_sources);
+        OperationResult result = DynamicDataService.SaveSources(_sources);
         if (!result.IsSuccess)
         {
-            _sources.Insert(Math.Max(0, removedIndex), removed);
-            _selectedSource = removed;
-            ToastManager.Show("删除失败", result.Message, ToastType.Error);
-            return;
+            ToastManager.Show("保存失败", result.Message, ToastType.Error);
+            RefreshCards();
+            return false;
         }
 
-        SourceListBox.ItemsSource = null;
-        SourceListBox.ItemsSource = _sources;
-        if (_sources.Count > 0) SourceListBox.SelectedIndex = 0;
+        RefreshCards();
+        ToastManager.Show("已保存", successMessage, ToastType.Success);
+        return true;
+    }
+
+    public sealed class SourceCardViewModel
+    {
+        public required DynamicDataSource Source { get; init; }
+        public required string Icon { get; init; }
+        public required string Name { get; init; }
+        public required string Value { get; init; }
+        public required string Domain { get; init; }
+        public required string UpdatedText { get; init; }
+        public required string StatusText { get; init; }
+        public required Brush StatusBrush { get; init; }
+
+        public static SourceCardViewModel Create(DynamicDataSource source)
+        {
+            DynamicDataSourceHealth health = ResolveHealth(source);
+            return new SourceCardViewModel
+            {
+                Source = source,
+                Icon = ResolveIcon(source),
+                Name = string.IsNullOrWhiteSpace(source.Name) ? "未命名动态信息" : source.Name,
+                Value = string.IsNullOrWhiteSpace(source.LastCachedValue) ? "等待首次刷新" : source.LastCachedValue,
+                Domain = ResolveDomain(source),
+                UpdatedText = FormatRelativeTime(source.LastSuccessfulTime ?? source.LastCachedTime),
+                StatusText = health switch
+                {
+                    DynamicDataSourceHealth.Healthy => "正常",
+                    DynamicDataSourceHealth.Degraded => "暂用缓存",
+                    DynamicDataSourceHealth.Broken => "需要修复",
+                    DynamicDataSourceHealth.NeedsLogin => "需要登录",
+                    _ => "尚未验证"
+                },
+                StatusBrush = health switch
+                {
+                    DynamicDataSourceHealth.Healthy => Brushes.MediumSeaGreen,
+                    DynamicDataSourceHealth.Degraded => Brushes.Goldenrod,
+                    DynamicDataSourceHealth.Broken => Brushes.IndianRed,
+                    DynamicDataSourceHealth.NeedsLogin => Brushes.DarkOrange,
+                    _ => Brushes.SlateGray
+                }
+            };
+        }
+
+        private static DynamicDataSourceHealth ResolveHealth(DynamicDataSource source)
+        {
+            if (source.Health != DynamicDataSourceHealth.Unknown) return source.Health;
+            if (!string.IsNullOrWhiteSpace(source.LastError))
+                return string.IsNullOrWhiteSpace(source.LastCachedValue)
+                    ? DynamicDataSourceHealth.Broken
+                    : DynamicDataSourceHealth.Degraded;
+            return source.LastSuccessfulTime.HasValue
+                ? DynamicDataSourceHealth.Healthy
+                : DynamicDataSourceHealth.Unknown;
+        }
+
+        private static string ResolveIcon(DynamicDataSource source)
+        {
+            if (source.Type == DynamicDataSourceType.AiText ||
+                source.Recipe?.AcquisitionKind == DynamicDataAcquisitionKind.AiText) return "✨";
+            if (source.Name.Contains("天气", StringComparison.OrdinalIgnoreCase)) return "🌤";
+            if (source.Recipe?.AcquisitionKind is DynamicDataAcquisitionKind.StaticHtml or DynamicDataAcquisitionKind.BrowserDom)
+                return "🌐";
+            return "📊";
+        }
+
+        private static string ResolveDomain(DynamicDataSource source)
+        {
+            string? url = source.Recipe?.RequestUrl;
+            if (string.IsNullOrWhiteSpace(url)) url = source.SourcePageUrl;
+            if (string.IsNullOrWhiteSpace(url)) url = source.Url;
+            if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)) return uri.Host;
+            return source.Type == DynamicDataSourceType.AiText ? "AI" : "本地配置";
+        }
+
+        private static string FormatRelativeTime(DateTime? time)
+        {
+            if (!time.HasValue) return "尚未更新";
+            TimeSpan age = DateTime.Now - time.Value;
+            if (age.TotalSeconds < 60) return "刚刚";
+            if (age.TotalMinutes < 60) return $"{Math.Max(1, (int)age.TotalMinutes)} 分钟前";
+            if (age.TotalHours < 24) return $"{Math.Max(1, (int)age.TotalHours)} 小时前";
+            if (age.TotalDays < 7) return $"{Math.Max(1, (int)age.TotalDays)} 天前";
+            return time.Value.ToString("yyyy-MM-dd");
+        }
     }
 }

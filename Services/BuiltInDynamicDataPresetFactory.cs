@@ -1,4 +1,5 @@
 using NewDesk.Models;
+using NewDesk.Models.DynamicData;
 
 namespace NewDesk.Services;
 
@@ -13,6 +14,13 @@ public static class BuiltInDynamicDataPresetFactory
             Id = string.IsNullOrWhiteSpace(id) ? Guid.NewGuid().ToString("N") : id,
             Name = $"{normalizedCity} 天气",
             Type = DynamicDataSourceType.Http,
+            Recipe = new DynamicExtractionRecipe
+            {
+                AcquisitionKind = DynamicDataAcquisitionKind.HttpApi,
+                ExtractionKind = DynamicDataExtractionKind.JsonPath,
+                RequestUrl = $"https://wttr.in/{encodedCity}?format=j1",
+                JsonPath = "$.current_condition[0].temp_C"
+            },
             Url = $"https://wttr.in/{encodedCity}?format=j1",
             Method = "GET",
             ExtractionType = "JsonPath",
