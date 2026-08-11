@@ -60,6 +60,7 @@ public static class DynamicDataService
     private static readonly DynamicDataFetcherRouter FetcherRouter = new(new IDynamicDataFetcher[]
     {
         new HttpApiDynamicDataFetcher(),
+        new StaticHtmlDynamicDataFetcher(),
         new AiTextDynamicDataFetcher()
     });
 

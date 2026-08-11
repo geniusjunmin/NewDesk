@@ -1,0 +1,10 @@
+{
+  "location": "London",
+  "weather": {
+    "current": {
+      "temperature": 18,
+      "unit": "°C",
+      "description": "Cloudy"
+    }
+  }
+}

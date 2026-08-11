@@ -71,6 +71,7 @@ public static class WebSelectionMessageParser
                 TagName = tagName.ToLowerInvariant(),
                 AttributeCandidates = attributes,
                 SelectorCandidates = ReadStringArray(root, "selectorCandidates", 5, 2048),
+                SelectorCandidateDetails = ReadSelectorDetails(root),
                 NearbyText = ReadOptionalString(root, "nearbyText", 4096),
                 ParentTag = ReadOptionalString(root, "parentTag", 64),
                 XPathFallback = ReadOptionalString(root, "xpathFallback", 2048),
@@ -142,6 +143,34 @@ public static class WebSelectionMessageParser
             if (!string.IsNullOrWhiteSpace(value) && value.Length <= maxLength) result.Add(value);
         }
         return result;
+    }
+
+    private static List<WebSelectorCandidate> ReadSelectorDetails(JsonElement root)
+    {
+        var candidates = new List<WebSelectorCandidate>();
+        if (!root.TryGetProperty("selectorDetails", out JsonElement array) || array.ValueKind != JsonValueKind.Array)
+            return candidates;
+
+        foreach (JsonElement item in array.EnumerateArray())
+        {
+            if (candidates.Count >= 5 || item.ValueKind != JsonValueKind.Object) break;
+            if (!TryString(item, "selector", 2048, out string selector) || string.IsNullOrWhiteSpace(selector)) continue;
+            TryString(item, "strategy", 64, out string strategy);
+            candidates.Add(new WebSelectorCandidate
+            {
+                Selector = selector,
+                MatchCount = ReadBoundedInteger(item, "matchCount", 100_000),
+                SelectedValueMatchCount = ReadBoundedInteger(item, "selectedValueMatchCount", 100_000),
+                Strategy = strategy
+            });
+        }
+        return SelectorCandidateScorer.Rank(candidates).ToList();
+    }
+
+    private static int ReadBoundedInteger(JsonElement element, string name, int maximum)
+    {
+        if (!element.TryGetProperty(name, out JsonElement value) || !value.TryGetInt32(out int number)) return 0;
+        return Math.Clamp(number, 0, maximum);
     }
 
     private static WebElementBoundingRect ReadRect(JsonElement root)

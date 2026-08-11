@@ -84,20 +84,60 @@
         return result;
     }
 
-    function selectorCandidates(element) {
-        const candidates = [];
-        const add = selector => {
-            if (selector && selector.length <= 2048 && !candidates.includes(selector) && candidates.length < 5) candidates.push(selector);
-        };
-        if (element.id) add(`#${escapeCss(element.id)}`);
+    function isLikelyRandomToken(token) {
+        const value = String(token || '');
+        if (!value || value.length > 72) return true;
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) return true;
+        if (/^[0-9a-f]{10,}$/i.test(value)) return true;
+        if (/^(?:css|jsx)-[a-z0-9_-]*\d[a-z0-9_-]*$|^_[a-z0-9]{6,}$/i.test(value)) return true;
+        if (/^:r[0-9a-z]+:$|^react(?:-|_)?select.*\d/i.test(value)) return true;
+        return value.length >= 14 && /[a-z]/i.test(value) && /\d/.test(value) && /^[a-z0-9_-]+$/i.test(value);
+    }
 
-        for (const name of ['data-testid', 'data-test', 'data-qa', 'aria-label', 'itemprop']) {
+    function stableSimpleSelector(element) {
+        if (!element || element.nodeType !== Node.ELEMENT_NODE) return '';
+        if (element.id && !isLikelyRandomToken(element.id)) return `#${escapeCss(element.id)}`;
+        for (const name of ['data-testid', 'data-test', 'data-id', 'data-qa', 'itemprop', 'name', 'aria-label']) {
             const value = element.getAttribute(name);
-            if (value && value.length <= 128) add(`${element.tagName.toLowerCase()}[${name}="${String(value).replace(/"/g, '\\"')}"]`);
+            if (value && value.length <= 128 && !/(auth|token|secret|session|csrf|cookie|pass|bearer)/i.test(name))
+                return `${element.tagName.toLowerCase()}[${name}="${String(value).replace(/"/g, '\\"')}"]`;
+        }
+        const classes = Array.from(element.classList || []).filter(name => name.length <= 64 && !isLikelyRandomToken(name)).slice(0, 2);
+        return classes.length ? `${element.tagName.toLowerCase()}.${classes.map(escapeCss).join('.')}` : element.tagName.toLowerCase();
+    }
+
+    function verifySelector(selector, element, strategy) {
+        try {
+            const matches = Array.from(document.querySelectorAll(selector));
+            if (!matches.includes(element)) return null;
+            const selectedText = elementText(element);
+            const selectedValueMatchCount = matches.filter(match => elementText(match) === selectedText).length;
+            return { selector, matchCount: matches.length, selectedValueMatchCount, strategy };
+        } catch {
+            return null;
+        }
+    }
+
+    function selectorCandidates(element) {
+        const details = [];
+        const add = (selector, strategy) => {
+            if (!selector || selector.length > 2048 || details.some(candidate => candidate.selector === selector) || details.length >= 5) return;
+            const verified = verifySelector(selector, element, strategy);
+            if (verified) details.push(verified);
+        };
+        if (element.id && !isLikelyRandomToken(element.id)) add(`#${escapeCss(element.id)}`, 'stable-id');
+
+        for (const name of ['data-testid', 'data-test', 'data-id', 'data-qa', 'itemprop', 'name', 'aria-label']) {
+            const value = element.getAttribute(name);
+            if (value && value.length <= 128) add(`${element.tagName.toLowerCase()}[${name}="${String(value).replace(/"/g, '\\"')}"]`, 'stable-attribute');
         }
 
-        const classes = Array.from(element.classList || []).filter(name => name.length <= 64).slice(0, 3);
-        if (classes.length) add(`${element.tagName.toLowerCase()}.${classes.map(escapeCss).join('.')}`);
+        const classes = Array.from(element.classList || []).filter(name => name.length <= 64 && !isLikelyRandomToken(name)).slice(0, 3);
+        if (classes.length) add(`${element.tagName.toLowerCase()}.${classes.map(escapeCss).join('.')}`, 'stable-class');
+
+        const parentSelector = stableSimpleSelector(element.parentElement);
+        const childSelector = stableSimpleSelector(element);
+        if (parentSelector && childSelector) add(`${parentSelector} > ${childSelector}`, 'parent-child');
 
         const path = [];
         let node = element;
@@ -111,8 +151,9 @@
             path.unshift(part);
             node = parent;
         }
-        add(path.join(' > '));
-        return candidates;
+        add(path.join(' > '), 'nth-of-type');
+        add(element.tagName.toLowerCase(), 'element');
+        return details;
     }
 
     function xpathFor(element) {
@@ -136,6 +177,7 @@
         const rect = element.getBoundingClientRect();
         const text = elementText(element);
         const parent = element.parentElement;
+        const selectors = selectorCandidates(element);
         const payload = {
             type: 'elementSelected',
             pageUrl: location.href.slice(0, 4096),
@@ -144,7 +186,8 @@
             text,
             innerText: text,
             attributes: stableAttributes(element),
-            selectorCandidates: selectorCandidates(element),
+            selectorCandidates: selectors.map(candidate => candidate.selector),
+            selectorDetails: selectors,
             xpathFallback: xpathFor(element),
             rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
             nearbyText: clip(parent ? (parent.innerText || parent.textContent || '') : '', maxTextLength),

@@ -10,6 +10,7 @@ public sealed class WebElementSelection
     public string TagName { get; set; } = string.Empty;
     public Dictionary<string, string> AttributeCandidates { get; set; } = new();
     public List<string> SelectorCandidates { get; set; } = [];
+    public List<WebSelectorCandidate> SelectorCandidateDetails { get; set; } = [];
     public string NearbyText { get; set; } = string.Empty;
     public string? ParentTag { get; set; }
     public string? XPathFallback { get; set; }
