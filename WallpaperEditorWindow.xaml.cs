@@ -1134,6 +1134,7 @@ public partial class WallpaperEditorWindow : Window
         _showWizardQuickStyle = false;
         RenderCanvasElements();
         UpdateWizardUi();
+        WizardElementContextPanel.FocusContentEditor();
     }
 
     private void ExitFocusMode()
@@ -1149,10 +1150,16 @@ public partial class WallpaperEditorWindow : Window
         if (_selectedElement == null || _currentWallpaper == null) return;
         if (_selectedElement.IsLocked && e.Action is WallpaperElementStyleAction.Position or WallpaperElementStyleAction.Coordinates)
             return;
+        if (e.Action == WallpaperElementStyleAction.Content &&
+            string.Equals(_selectedElement.Text, e.Value as string ?? string.Empty, StringComparison.Ordinal))
+            return;
 
         PushUndoSnapshot();
         switch (e.Action)
         {
+            case WallpaperElementStyleAction.Content:
+                _selectedElement.Text = e.Value as string ?? string.Empty;
+                break;
             case WallpaperElementStyleAction.FontFamily:
                 _selectedElement.FontFamily = e.Value as string ?? _selectedElement.FontFamily;
                 break;

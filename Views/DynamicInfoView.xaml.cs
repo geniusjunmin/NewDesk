@@ -139,12 +139,7 @@ public partial class DynamicInfoView : UserControl
     private void EditSourceButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: DynamicDataSource source }) return;
-        if (ShouldRepair(source))
-        {
-            RepairSource(source);
-            return;
-        }
-        ToastManager.Show("编辑动态信息", $"将打开“{source.Name}”的高级设置。", ToastType.Info);
+        OpenEditDialog(source);
     }
 
     private void MoreSourceButton_Click(object sender, RoutedEventArgs e)
@@ -152,45 +147,60 @@ public partial class DynamicInfoView : UserControl
         if (sender is not Button { Tag: DynamicDataSource source } button) return;
 
         var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
-        var advanced = new MenuItem { Header = ShouldRepair(source) ? "重新选择" : "高级设置", Tag = source };
-        advanced.Click += (_, _) =>
-        {
-            if (ShouldRepair(source)) RepairSource(source);
-            else OpenAdvancedEditor(source);
-        };
+        var browser = new MenuItem { Header = "用浏览器重新选择", Tag = source };
+        browser.Click += (_, _) => RepairSource(source);
+        var basic = new MenuItem { Header = "基本设置", Tag = source };
+        basic.Click += (_, _) => OpenBasicEditor(source);
+        var advanced = new MenuItem { Header = "高级设置", Tag = source };
+        advanced.Click += (_, _) => OpenAdvancedEditor(source);
         var delete = new MenuItem { Header = "删除", Tag = source };
         delete.Click += (_, _) => DeleteSource(source);
+        menu.Items.Add(browser);
+        menu.Items.Add(basic);
         menu.Items.Add(advanced);
         menu.Items.Add(new Separator());
         menu.Items.Add(delete);
         menu.IsOpen = true;
     }
 
-    private void EditSource(DynamicDataSource source) =>
-        ToastManager.Show("高级设置", $"将打开“{source.Name}”的高级数据源编辑器。", ToastType.Info);
+    private void OpenEditDialog(DynamicDataSource source)
+    {
+        var dialog = new EditDynamicDataDialog(source) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true) return;
+        switch (dialog.SelectedChoice)
+        {
+            case EditDynamicDataChoice.BrowserSelection:
+                RepairSource(source);
+                break;
+            case EditDynamicDataChoice.Basic:
+                OpenBasicEditor(source);
+                break;
+            case EditDynamicDataChoice.Advanced:
+                OpenAdvancedEditor(source);
+                break;
+        }
+    }
 
     private void RepairSource(DynamicDataSource source)
     {
-        string? initialUrl = source.SourcePageUrl;
-        if (string.IsNullOrWhiteSpace(initialUrl)) initialUrl = source.Recipe?.RequestUrl;
-        if (string.IsNullOrWhiteSpace(initialUrl)) initialUrl = source.Url;
+        string? initialUrl = DynamicDataSourceEditService.ResolveBrowserInitialUrl(source);
         var picker = new WebDataPickerWindow(initialUrl) { Owner = Window.GetWindow(this) };
         if (picker.ShowDialog() != true || picker.SelectedElement == null ||
             picker.DiscoveryResult?.RecommendedCandidate == null) return;
 
-        DynamicDataDiscoveryCandidate candidate = picker.DiscoveryResult.RecommendedCandidate;
-        DynamicDataSourceRepairService.ApplyVerifiedRepair(
-            source,
-            picker.SelectedElement,
-            candidate,
-            DateTime.Now);
-        SaveSources("动态信息获取方式已更新，桌面绑定保持不变。");
-    }
+        var review = new DynamicDataReviewDialog(picker.SelectedElement, picker.DiscoveryResult, source)
+        {
+            Owner = Window.GetWindow(this)
+        };
+        if (review.ShowDialog() != true || review.ResultSource == null) return;
 
-    private static bool ShouldRepair(DynamicDataSource source) =>
-        source.Health is DynamicDataSourceHealth.Broken or DynamicDataSourceHealth.Degraded &&
-        (source.Recipe?.AcquisitionKind is DynamicDataAcquisitionKind.StaticHtml or DynamicDataAcquisitionKind.BrowserDom ||
-         !string.IsNullOrWhiteSpace(source.SourcePageUrl));
+        DynamicDataSource replacement = DynamicDataSourceEditService.PrepareBrowserReplacement(source, review.ResultSource);
+        if (ReplaceSource(source, replacement, "动态信息获取方式已更新，桌面绑定保持不变。") &&
+            review.FormattingFallbackApplied)
+        {
+            ToastManager.Show("显示转换已重置", "旧转换不适用于新数据，已改为保持原值；前后缀仍然保留。", ToastType.Warning);
+        }
+    }
 
     private void DeleteSource(DynamicDataSource source)
     {
@@ -252,8 +262,7 @@ public partial class DynamicInfoView : UserControl
     private void EditAdvancedButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: DynamicDataSource source }) return;
-        if (ShouldRepair(source)) RepairSource(source);
-        else OpenAdvancedEditor(source);
+        OpenEditDialog(source);
     }
 
     private void OpenNewAdvancedSource()
@@ -268,10 +277,25 @@ public partial class DynamicInfoView : UserControl
     {
         var editor = new AdvancedDataSourceEditorWindow(source) { Owner = Window.GetWindow(this) };
         if (editor.ShowDialog() != true || editor.ResultSource == null) return;
-        int index = _sources.IndexOf(source);
-        if (index < 0) return;
-        _sources[index] = editor.ResultSource;
-        if (!SaveSources("动态信息设置已更新。")) _sources[index] = source;
+        ReplaceSource(source, editor.ResultSource, "动态信息设置已更新。");
+    }
+
+    private void OpenBasicEditor(DynamicDataSource source)
+    {
+        var editor = new BasicDynamicDataEditorDialog(source) { Owner = Window.GetWindow(this) };
+        if (editor.ShowDialog() != true || editor.ResultSource == null) return;
+        ReplaceSource(source, editor.ResultSource, "动态信息基本设置已更新。");
+    }
+
+    private bool ReplaceSource(DynamicDataSource original, DynamicDataSource replacement, string successMessage)
+    {
+        int index = _sources.IndexOf(original);
+        if (index < 0) return false;
+        _sources[index] = replacement;
+        if (SaveSources(successMessage)) return true;
+        _sources[index] = original;
+        RefreshCards();
+        return false;
     }
 
     private void AddSourceToDesktop(DynamicDataSource source)

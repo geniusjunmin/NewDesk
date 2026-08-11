@@ -22,6 +22,19 @@
                     <TextBlock x:Name="PanelTitleText" Text="调整内容" Style="{StaticResource Header1TextStyle}"/>
                     <TextBlock Text="双击画布元素可进入专注编辑。" Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,14"/>
 
+                    <TextBlock Text="文字内容" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
+                    <TextBox x:Name="ContentEditorTextBox"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             MinHeight="78"
+                             MaxLength="500"
+                             VerticalScrollBarVisibility="Auto"
+                             LostKeyboardFocus="ContentEditorTextBox_LostKeyboardFocus"
+                             PreviewKeyDown="ContentEditorTextBox_PreviewKeyDown"
+                             Margin="0,0,0,4"/>
+                    <TextBlock Text="支持多行文字和动态占位符；按 Ctrl+Enter 完成修改。"
+                               Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
                     <Border x:Name="DynamicStatusCard" Style="{StaticResource CardStyle}" Padding="10" Margin="0,0,0,12" Visibility="Collapsed">
                         <StackPanel>
                             <TextBlock x:Name="DynamicNameText" Text="动态信息" FontWeight="SemiBold"/>

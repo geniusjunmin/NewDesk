@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Threading;
 using NewDesk.Models;
 using NewDesk.Models.DynamicData;
 
@@ -8,6 +10,7 @@ namespace NewDesk.Controls;
 
 public enum WallpaperElementStyleAction
 {
+    Content,
     FontFamily,
     FontSize,
     Color,
@@ -76,6 +79,7 @@ public partial class WallpaperElementContextPanel : UserControl
         string name = ElementName(element);
         PanelTitleText.Text = $"调整“{name}”";
         FocusElementText.Text = name;
+        ContentEditorTextBox.Text = element.Text ?? string.Empty;
         FontFamilyCombo.SelectedItem = element.FontFamily;
         FontSizeSlider.Value = Math.Clamp(element.FontSize, FontSizeSlider.Minimum, FontSizeSlider.Maximum);
         FontSizeValueText.Text = Math.Round(element.FontSize).ToString();
@@ -102,6 +106,15 @@ public partial class WallpaperElementContextPanel : UserControl
             };
         }
         _updating = false;
+    }
+
+    public void FocusContentEditor()
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            ContentEditorTextBox.Focus();
+            ContentEditorTextBox.SelectAll();
+        }, DispatcherPriority.Input);
     }
 
     private static string ElementName(TextElementState element) => element.DynamicType switch
@@ -161,6 +174,21 @@ public partial class WallpaperElementContextPanel : UserControl
     }
 
     private void DoneFocusButton_Click(object sender, RoutedEventArgs e) => DoneFocusRequested?.Invoke(this, EventArgs.Empty);
+    private void ContentEditorTextBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => CommitContent();
+
+    private void ContentEditorTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        CommitContent();
+        Keyboard.ClearFocus();
+        e.Handled = true;
+    }
+
+    private void CommitContent()
+    {
+        if (!_updating) Emit(WallpaperElementStyleAction.Content, ContentEditorTextBox.Text);
+    }
+
     private void ChangeDynamicButton_Click(object sender, RoutedEventArgs e) => ChangeDynamicRequested?.Invoke(this, EventArgs.Empty);
     private void DeleteButton_Click(object sender, RoutedEventArgs e) => DeleteRequested?.Invoke(this, EventArgs.Empty);
 }

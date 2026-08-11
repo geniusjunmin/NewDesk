@@ -72,7 +72,7 @@
                 </Grid>
 
                 <TextBlock Text="刷新频率" Style="{StaticResource CaptionTextStyle}"/>
-                <ComboBox x:Name="RefreshComboBox" Margin="0,5,0,14" SelectedIndex="3">
+                <ComboBox x:Name="RefreshComboBox" Margin="0,5,0,14" SelectedIndex="3" SelectionChanged="RefreshComboBox_SelectionChanged">
                     <ComboBoxItem Content="手动刷新" Tag="0"/>
                     <ComboBoxItem Content="每 5 分钟" Tag="5"/>
                     <ComboBoxItem Content="每 10 分钟" Tag="10"/>
@@ -98,7 +98,7 @@
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
             <Button Content="取消" Style="{StaticResource SecondaryButton}" Width="88" IsCancel="True" Margin="0,0,10,0"/>
             <Button Content="保存" Style="{StaticResource SecondaryButton}" Width="96" Click="SaveButton_Click" Margin="0,0,10,0"/>
-            <Button Content="保存并添加到桌面" Style="{StaticResource ModernButton}" Width="170" Click="SaveAndDesktopButton_Click" IsDefault="True"/>
+            <Button x:Name="SaveAndDesktopButton" Content="保存并添加到桌面" Style="{StaticResource ModernButton}" Width="170" Click="SaveAndDesktopButton_Click" IsDefault="True"/>
         </StackPanel>
     </Grid>
 </Window>
