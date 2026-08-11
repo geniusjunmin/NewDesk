@@ -27,9 +27,7 @@ public static class WallpaperDynamicDataIntegrationService
         if (element == null)
             return new WallpaperDynamicDataIntegrationResult { Error = "动态信息不存在。" };
         wallpaper.TextElements.Add(element);
-        int requested = source.RefreshIntervalMinutes;
-        if (requested > 0 && (wallpaper.RefreshIntervalMinutes <= 0 || requested < wallpaper.RefreshIntervalMinutes))
-            wallpaper.RefreshIntervalMinutes = requested;
+        WallpaperDynamicRefreshPolicy.ApplySourceRecommendation(wallpaper, source);
 
         return new WallpaperDynamicDataIntegrationResult
         {

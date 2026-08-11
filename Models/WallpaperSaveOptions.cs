@@ -5,4 +5,5 @@ public sealed record WallpaperSaveOptions(
     bool ApplyToDesktop,
     bool EnableRotation,
     int RotationIntervalMinutes,
-    WallpaperRotationMode RotationMode);
+    WallpaperRotationMode RotationMode,
+    int RefreshIntervalMinutes);

@@ -272,6 +272,22 @@ public static class AutomatedTestRunner
                 layerDrawer.SetElements(testState.TextElements, testState.TextElements[0].Id);
                 var backgroundPicker = new Controls.WallpaperBackgroundPicker();
                 backgroundPicker.SetFitMode(WallpaperImageFitMode.Cover);
+                var savePanel = new Controls.WallpaperSavePanel();
+                savePanel.SetState(new WallpaperState
+                {
+                    Name = "Dynamic wallpaper",
+                    RefreshIntervalMinutes = 15,
+                    TextElements =
+                    [
+                        new TextElementState
+                        {
+                            DynamicType = "DataSource",
+                            DataSourceId = "runtime-picker-test"
+                        }
+                    ]
+                }, SettingsService.LoadSettings(), canUndoDesktop: false);
+                if (((System.Windows.Controls.Border)savePanel.FindName("DynamicRefreshCard")).Visibility != System.Windows.Visibility.Visible)
+                    throw new InvalidOperationException("Dynamic wallpaper refresh settings were not shown.");
             });
 
             RunTest("AI Secret Storage (DPAPI) & Redactor Unit Tests", () =>

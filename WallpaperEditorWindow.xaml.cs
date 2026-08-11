@@ -21,6 +21,7 @@ using NewDesk.Models.DynamicData;
 using NewDesk.Services;
 using NewDesk.Services.Ai;
 using NewDesk.Services.Ai.Configuration;
+using NewDesk.Services.DynamicData;
 using NewDesk.Views;
 
 namespace NewDesk;
@@ -59,6 +60,7 @@ public partial class WallpaperEditorWindow : Window
     private string? _checkpointPreviousWallpaperName;
     private bool _showWizardQuickStyle;
     private bool _updatingWallpaperSelectors;
+    private bool _updatingDynamicRefreshControls;
     private bool _isWizardRightPanelCollapsed;
     private double _draggedElementWidth;
     private double _draggedElementHeight;
@@ -277,6 +279,7 @@ public partial class WallpaperEditorWindow : Window
         WizardBackgroundPicker.SetFitMode(
             _currentWallpaper.BackgroundImageFitMode,
             HasImageBackground(_currentWallpaper));
+        UpdateAdvancedDynamicRefreshControls();
         ApplyEditorMode(_editorSession.Mode, persist: false);
         UpdateWizardUi();
     }
@@ -310,6 +313,7 @@ public partial class WallpaperEditorWindow : Window
         }
 
         if (wizard) UpdateWizardUi();
+        else UpdateAdvancedDynamicRefreshControls();
     }
 
     private void RefreshWizardWallpaperSelector(WallpaperState selected)
@@ -573,6 +577,11 @@ public partial class WallpaperEditorWindow : Window
         if (!string.Equals(_currentWallpaper.Name, e.Options.Name, StringComparison.Ordinal))
         {
             _currentWallpaper.Name = e.Options.Name;
+            MarkDirty();
+        }
+        if (_currentWallpaper.RefreshIntervalMinutes != e.Options.RefreshIntervalMinutes)
+        {
+            _currentWallpaper.RefreshIntervalMinutes = e.Options.RefreshIntervalMinutes;
             MarkDirty();
         }
         if (!SaveCurrentWallpaper()) return;
@@ -1827,6 +1836,7 @@ public partial class WallpaperEditorWindow : Window
         _editorSession?.MarkDirty();
         UpdateWindowTitle();
         if (_editorSession?.Mode == WallpaperEditorMode.Wizard) UpdateWizardUi();
+        else UpdateAdvancedDynamicRefreshControls();
     }
 
     private void UpdateWindowTitle()
@@ -2008,6 +2018,7 @@ public partial class WallpaperEditorWindow : Window
             : WallpaperEditorSession.DeepClone(_editorSession.OriginalWallpaper);
         try
         {
+            SynchronizeCurrentWallpaperDynamicSources();
             _editorSession?.Commit();
             if (_editorSession != null && !_wallpapers.Contains(_editorSession.OriginalWallpaper))
                 _wallpapers.Add(_editorSession.OriginalWallpaper);
@@ -2046,6 +2057,10 @@ public partial class WallpaperEditorWindow : Window
                 }
                 _isDirty = false;
                 UpdateWindowTitle();
+                AppSettings currentSettings = SettingsService.LoadSettings();
+                if (_currentWallpaper != null &&
+                    string.Equals(currentSettings.CurrentWallpaperName, _currentWallpaper.Name, StringComparison.Ordinal))
+                    WallpaperService.StartAutoRefresh(_currentWallpaper);
                 ToastManager.Show("保存成功", "壁纸配置已保存！", ToastType.Success);
                 return true;
             }
@@ -2068,6 +2083,19 @@ public partial class WallpaperEditorWindow : Window
             ToastManager.Show("保存错误", ex.Message, ToastType.Error);
             return false;
         }
+    }
+
+    private void SynchronizeCurrentWallpaperDynamicSources()
+    {
+        if (_currentWallpaper == null || _currentWallpaper.RefreshIntervalMinutes <= 0) return;
+        List<DynamicDataSource> sources = DynamicDataService.LoadSources();
+        if (!WallpaperDynamicRefreshPolicy.SynchronizeBoundSources(
+                _currentWallpaper,
+                sources,
+                _currentWallpaper.RefreshIntervalMinutes)) return;
+        OperationResult result = DynamicDataService.SaveSources(sources);
+        if (!result.IsSuccess)
+            ToastManager.Show("刷新设置未完全保存", result.Message, ToastType.Warning);
     }
 
     private async void ApplyToDesktopButton_Click(object sender, RoutedEventArgs e)
@@ -2525,6 +2553,63 @@ public partial class WallpaperEditorWindow : Window
         };
 
         SettingsService.SaveSettings(settings);
+    }
+
+    private void UpdateAdvancedDynamicRefreshControls()
+    {
+        if (_currentWallpaper == null) return;
+        bool hasDynamicContent = WallpaperDynamicRefreshPolicy.HasDynamicContent(_currentWallpaper);
+        AdvancedDynamicRefreshSection.Visibility = hasDynamicContent ? Visibility.Visible : Visibility.Collapsed;
+        AdvancedDynamicRefreshSeparator.Visibility = hasDynamicContent ? Visibility.Visible : Visibility.Collapsed;
+
+        _updatingDynamicRefreshControls = true;
+        try
+        {
+            bool enabled = hasDynamicContent && _currentWallpaper.RefreshIntervalMinutes > 0;
+            AdvancedEnableDynamicRefreshCheckBox.IsChecked = enabled;
+            AdvancedDynamicRefreshOptions.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            int interval = _currentWallpaper.RefreshIntervalMinutes > 0
+                ? _currentWallpaper.RefreshIntervalMinutes
+                : WallpaperDynamicRefreshPolicy.DefaultRefreshIntervalMinutes;
+            ComboBoxItem? match = AdvancedDynamicRefreshIntervalComboBox.Items
+                .OfType<ComboBoxItem>()
+                .FirstOrDefault(item => string.Equals(item.Tag?.ToString(), interval.ToString(), StringComparison.Ordinal));
+            if (match == null)
+            {
+                match = new ComboBoxItem { Content = $"{interval} 分钟（当前）", Tag = interval.ToString() };
+                AdvancedDynamicRefreshIntervalComboBox.Items.Add(match);
+            }
+            AdvancedDynamicRefreshIntervalComboBox.SelectedItem = match;
+        }
+        finally
+        {
+            _updatingDynamicRefreshControls = false;
+        }
+    }
+
+    private void AdvancedDynamicRefreshCheckBox_Click(object sender, RoutedEventArgs e) =>
+        ApplyAdvancedDynamicRefreshSelection();
+
+    private void AdvancedDynamicRefreshIntervalComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        ApplyAdvancedDynamicRefreshSelection();
+
+    private void ApplyAdvancedDynamicRefreshSelection()
+    {
+        if (_isInitializing || _updatingDynamicRefreshControls || _currentWallpaper == null) return;
+        int interval = 0;
+        if (AdvancedEnableDynamicRefreshCheckBox.IsChecked == true)
+        {
+            interval = int.TryParse(
+                (AdvancedDynamicRefreshIntervalComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString(),
+                out int selectedMinutes)
+                ? selectedMinutes
+                : WallpaperDynamicRefreshPolicy.DefaultRefreshIntervalMinutes;
+        }
+        AdvancedDynamicRefreshOptions.Visibility = interval > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_currentWallpaper.RefreshIntervalMinutes == interval) return;
+        PushUndoSnapshot();
+        _currentWallpaper.RefreshIntervalMinutes = interval;
+        MarkDirty();
     }
 
     private void WallpaperMoreMenu_Click(object sender, RoutedEventArgs e)

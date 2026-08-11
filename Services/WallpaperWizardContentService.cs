@@ -1,4 +1,5 @@
 using NewDesk.Models;
+using NewDesk.Services.DynamicData;
 
 namespace NewDesk.Services;
 
@@ -34,6 +35,7 @@ public sealed class WallpaperWizardContentService
             ?? throw new ArgumentException("Dynamic data source is required.", nameof(source));
         _placement.Place(wallpaper, element, analysis);
         wallpaper.TextElements.Add(element);
+        WallpaperDynamicRefreshPolicy.ApplySourceRecommendation(wallpaper, source);
         return element;
     }
 
