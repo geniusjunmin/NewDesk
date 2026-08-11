@@ -68,7 +68,7 @@ public partial class DynamicInfoView : UserControl
                 AddWeatherSource();
                 break;
             case AddDynamicDataChoice.WebSelection:
-                ToastManager.Show("从网页选取", "网页数据选择器正在准备打开。", ToastType.Info);
+                OpenWebDataPicker();
                 break;
             case AddDynamicDataChoice.AiText:
                 AddAiTextSource();
@@ -77,6 +77,18 @@ public partial class DynamicInfoView : UserControl
                 ToastManager.Show("高级 API", "高级数据源编辑器将在这里打开。", ToastType.Info);
                 break;
         }
+    }
+
+    private void OpenWebDataPicker()
+    {
+        var picker = new WebDataPickerWindow { Owner = Window.GetWindow(this) };
+        if (picker.ShowDialog() != true || picker.SelectedElement == null) return;
+        ToastManager.Show(
+            "已选取网页数据",
+            string.IsNullOrWhiteSpace(picker.SelectedElement.SelectedText)
+                ? "已选取网页元素，下一步将自动分析稳定获取方式。"
+                : $"已选取：{picker.SelectedElement.SelectedText}",
+            ToastType.Success);
     }
 
     private void AddWeatherSource()

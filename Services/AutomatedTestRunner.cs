@@ -186,11 +186,13 @@ public static class AutomatedTestRunner
                 mainWindow.NavigateTo("Help");
             });
 
-            RunTest("Dialog Windows Instantiation (setup, API, AI smart setup and wallpaper designer)", () =>
+            RunTest("Dialog Windows Instantiation (setup, dynamic data, API, AI smart setup and wallpaper designer)", () =>
             {
                 var settings = SettingsService.LoadSettings();
                 var confirm = new ConfirmDialog("Test Title", "Test Message");
                 var wizard = new SetupWizardWindow(settings);
+                var addDynamicData = new AddDynamicDataDialog();
+                var webDataPicker = new WebDataPickerWindow("https://example.test");
 
                 var testElem = new TextElementState { Text = "Test API", DynamicType = "Api" };
                 var apiWizard = new ApiDataWizardWindow(testElem);
