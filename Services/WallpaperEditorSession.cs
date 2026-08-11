@@ -93,6 +93,7 @@ public sealed class WallpaperEditorSession
         target.BackgroundImagePath = clone.BackgroundImagePath;
         target.BackgroundAssetId = clone.BackgroundAssetId;
         target.BackgroundMode = clone.BackgroundMode;
+        target.BackgroundImageFitMode = clone.BackgroundImageFitMode;
         target.BackgroundColor1 = clone.BackgroundColor1;
         target.BackgroundColor2 = clone.BackgroundColor2;
         target.BackgroundGradientAngle = clone.BackgroundGradientAngle;

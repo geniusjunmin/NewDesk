@@ -249,9 +249,11 @@ public sealed partial class WallpaperLayoutOptimizationService
         double marginY = height * 0.05;
         double gap = Math.Max(10, height * 0.018);
         var orderedElements = draft.TextElements
+            .Where(element => !element.IsLocked)
             .OrderBy(GetSemanticOrder)
             .ThenBy(element => element.Y)
             .ToList();
+        if (orderedElements.Count == 0) return;
 
         List<Size> sizes = orderedElements.Select(MeasureForOptimization).ToList();
         for (int attempt = 0; attempt < 20; attempt++)
@@ -470,8 +472,8 @@ public sealed partial class WallpaperLayoutOptimizationService
     private static bool ApplyPatch(TextElementState element, WallpaperElementLayoutPatch patch, out string error)
     {
         error = string.Empty;
-        if (patch.X is { } x) element.X = x;
-        if (patch.Y is { } y) element.Y = y;
+        if (!element.IsLocked && patch.X is { } x) element.X = x;
+        if (!element.IsLocked && patch.Y is { } y) element.Y = y;
         if (patch.FontSize is { } size)
         {
             if (size is < 8 or > 300) { error = $"元素 {patch.Id} 字号超出 8-300。"; return false; }
@@ -503,7 +505,18 @@ public sealed partial class WallpaperLayoutOptimizationService
         error = string.Empty;
         double marginX = Math.Max(1, draft.DesignWidth * 0.03);
         double marginY = Math.Max(1, draft.DesignHeight * 0.03);
-        foreach (var element in draft.TextElements)
+        foreach (TextElementState locked in draft.TextElements.Where(element => element.IsLocked))
+        {
+            Size size = MeasureForOptimization(locked);
+            if (locked.X < 0 || locked.Y < 0 || locked.X + size.Width > draft.DesignWidth || locked.Y + size.Height > draft.DesignHeight)
+            {
+                error = "锁定元素超出画布，请先解锁或手动调整。";
+                return false;
+            }
+            rects.Add(new Rect(locked.X, locked.Y, size.Width, size.Height));
+        }
+
+        foreach (var element in draft.TextElements.Where(element => !element.IsLocked))
         {
             Size size = MeasureForOptimization(element);
             while ((size.Width > draft.DesignWidth - marginX * 2 || size.Height > draft.DesignHeight - marginY * 2) && element.FontSize > 8)

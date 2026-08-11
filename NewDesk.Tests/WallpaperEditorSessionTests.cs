@@ -90,6 +90,7 @@ public sealed class WallpaperEditorSessionTests
         var original = new WallpaperState { Name = "Original" };
         var session = new WallpaperEditorSession(original);
         session.WorkingWallpaper.Name = "Office";
+        session.WorkingWallpaper.BackgroundImageFitMode = WallpaperImageFitMode.Contain;
         session.WorkingWallpaper.TextElements.Add(new TextElementState { Text = "Date" });
         session.MarkDirty();
 
@@ -97,6 +98,7 @@ public sealed class WallpaperEditorSessionTests
 
         Assert.Same(original, committed);
         Assert.Equal("Office", original.Name);
+        Assert.Equal(WallpaperImageFitMode.Contain, original.BackgroundImageFitMode);
         Assert.Equal("Date", Assert.Single(original.TextElements).Text);
         Assert.False(session.IsDirty);
     }

@@ -30,18 +30,23 @@ public sealed class WallpaperDesignDiagnosticsService
             issues.Add(Issue(WallpaperDiagnosticKind.MissingBackground, WallpaperDiagnosticSeverity.Error,
                 "背景图片找不到了，请重新选择。", "The resolved background image path does not exist.", canReconfigure: true));
 
+        WallpaperRenderContext renderContext = WallpaperTextRenderer.CreateCachedRenderContext(sources.ToList());
         List<ElementBox> boxes = wallpaper.TextElements.Where(element => element.IsVisible)
-            .Select(element => new ElementBox(element, EstimateWidth(element), EstimateHeight(element))).ToList();
+            .Select(element => new ElementBox(
+                element,
+                EstimateWidth(element, DiagnosticText(element, renderContext)),
+                EstimateHeight(element)))
+            .ToList();
         foreach (ElementBox box in boxes)
         {
             TextElementState element = box.Element;
             string name = ElementName(element);
             if (box.X < 0 || box.Y < 0 || box.Right > width || box.Bottom > height)
                 issues.Add(Issue(WallpaperDiagnosticKind.OutOfBounds, WallpaperDiagnosticSeverity.Error,
-                    $"“{name}”有一部分超出了屏幕。", $"Bounds {box.X:0},{box.Y:0},{box.Width:0},{box.Height:0} exceed {width:0}x{height:0}.", element.Id, canAutoFix: true));
+                    $"“{name}”有一部分超出了屏幕。", $"Bounds {box.X:0},{box.Y:0},{box.Width:0},{box.Height:0} exceed {width:0}x{height:0}.", element.Id, canAutoFix: !element.IsLocked));
             else if (box.X < EdgeMargin || box.Y < EdgeMargin || width - box.Right < EdgeMargin || height - box.Bottom < EdgeMargin)
                 issues.Add(Issue(WallpaperDiagnosticKind.NearEdge, WallpaperDiagnosticSeverity.Warning,
-                    $"“{name}”离屏幕边缘有点近。", $"Safe edge margin is {EdgeMargin:0} logical pixels.", element.Id, canAutoFix: true));
+                    $"“{name}”离屏幕边缘有点近。", $"Safe edge margin is {EdgeMargin:0} logical pixels.", element.Id, canAutoFix: !element.IsLocked));
 
             if (!installedFonts.Contains(element.FontFamily))
                 issues.Add(Issue(WallpaperDiagnosticKind.MissingFont, WallpaperDiagnosticSeverity.Warning,
@@ -69,7 +74,7 @@ public sealed class WallpaperDesignDiagnosticsService
             if (overlap < 0.35) continue;
             issues.Add(Issue(WallpaperDiagnosticKind.Overlap, WallpaperDiagnosticSeverity.Warning,
                 $"“{ElementName(boxes[first].Element)}”和“{ElementName(boxes[second].Element)}”重叠较多。",
-                $"Estimated overlap ratio: {overlap:0.00}.", boxes[second].Element.Id, canAutoFix: true));
+                $"Estimated overlap ratio: {overlap:0.00}.", boxes[second].Element.Id, canAutoFix: !boxes[second].Element.IsLocked));
         }
 
         return new WallpaperDiagnosticReport { Issues = issues };
@@ -94,12 +99,23 @@ public sealed class WallpaperDesignDiagnosticsService
         "DataSource" => "动态信息", _ => string.IsNullOrWhiteSpace(element.Text) ? "文字" : element.Text
     };
 
-    internal static double EstimateWidth(TextElementState element) =>
-        Math.Clamp(Math.Max(4, element.Text?.Length ?? 4) * element.FontSize * 0.62 +
+    internal static double EstimateWidth(TextElementState element) => EstimateWidth(element, element.Text);
+
+    internal static double EstimateWidth(TextElementState element, string? text) =>
+        Math.Clamp(Math.Max(4, text?.Length ?? 4) * element.FontSize * 0.62 +
                    (element.BackgroundEnabled ? element.BackgroundPadding * 2 : 0), 60, 900);
 
     internal static double EstimateHeight(TextElementState element) =>
         Math.Max(24, element.FontSize * 1.35 + (element.BackgroundEnabled ? element.BackgroundPadding * 2 : 0));
+
+    private static string DiagnosticText(TextElementState element, WallpaperRenderContext renderContext)
+    {
+        string resolved = WallpaperTextRenderer.ResolveElementText(element, renderContext);
+        bool dynamic = element.DynamicType is "Api" or "DataSource" || !string.IsNullOrWhiteSpace(element.DataSourceId);
+        if (dynamic && string.Equals(resolved, element.Text, StringComparison.Ordinal))
+            return WallpaperTextRenderer.ApplyDynamicValueTemplate(element.Text, "8888888888888888");
+        return resolved;
+    }
 
     private static double ContrastRatio(string foreground, string background)
     {

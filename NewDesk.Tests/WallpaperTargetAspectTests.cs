@@ -49,6 +49,22 @@ public sealed class WallpaperTargetAspectTests : IDisposable
     }
 
     [Fact]
+    public void ImageFitModes_CoverCropsAndContainPreservesWholeImage()
+    {
+        var landscape = new Size(1920, 1080);
+        var portrait = new Size(1080, 1920);
+
+        Rect cover = WallpaperBackgroundRenderer.GetUniformToFillRect(landscape, portrait);
+        Rect contain = WallpaperBackgroundRenderer.GetUniformToFitRect(landscape, portrait);
+
+        Assert.Equal(1920, cover.Height);
+        Assert.True(cover.Width > portrait.Width);
+        Assert.Equal(1080, contain.Width);
+        Assert.True(contain.Height < portrait.Height);
+        Assert.True(contain.Y > 0);
+    }
+
+    [Fact]
     public void SafeZone_ValidatorActuallyUsesImageAnalysis()
     {
         WallpaperImageAnalysisResult analysis = AnalysisWithCell(0, 0, brightness: 0.4, edgeDensity: 0.9, variance: 0.1);

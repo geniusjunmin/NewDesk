@@ -13,6 +13,15 @@
                 <Button Content="◩  渐变" Style="{StaticResource SecondaryButton}" Click="GradientButton_Click" Margin="5,0,0,0"/>
             </UniformGrid>
 
+            <StackPanel x:Name="FitModeSection" Visibility="Collapsed">
+                <TextBlock Text="图片显示方式" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
+                <UniformGrid Columns="2" Margin="0,0,0,6">
+                    <RadioButton x:Name="CoverRadioButton" Content="填满屏幕" GroupName="ImageFit" IsChecked="True" Checked="FitModeRadio_Checked" Margin="2"/>
+                    <RadioButton x:Name="ContainRadioButton" Content="完整显示" GroupName="ImageFit" Checked="FitModeRadio_Checked" Margin="2"/>
+                </UniformGrid>
+                <TextBlock x:Name="FitModeHintText" Text="图片将自动裁剪以适合屏幕。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+            </StackPanel>
+
             <TextBlock Text="最近使用" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,8"/>
             <ComboBox x:Name="RecentWallpaperComboBox" DisplayMemberPath="Name" Margin="0,0,0,8"/>
             <Button Content="使用这个背景" Style="{StaticResource SecondaryButton}" Click="RecentButton_Click" Margin="0,0,0,16"/>

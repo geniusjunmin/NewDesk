@@ -35,6 +35,24 @@ public sealed class WallpaperDiagnosticsTests
     }
 
     [Fact]
+    public void ReviewDoesNotOfferPositionAutoFixForLockedElement()
+    {
+        var wallpaper = new WallpaperState
+        {
+            BackgroundMode = WallpaperBackgroundMode.Solid,
+            DesignWidth = 500,
+            DesignHeight = 300,
+            TextElements = [new TextElementState { Text = "Locked", X = 480, Y = 280, FontSize = 40, IsLocked = true }]
+        };
+
+        WallpaperDiagnosticIssue issue = Assert.Single(
+            new WallpaperDesignDiagnosticsService().Analyze(wallpaper, installedFonts: AvailableFonts).Issues,
+            item => item.Kind == WallpaperDiagnosticKind.OutOfBounds);
+
+        Assert.False(issue.CanAutoFix);
+    }
+
+    [Fact]
     public void ReviewDetectsBrokenDataSource()
     {
         var source = new DynamicDataSource
@@ -57,6 +75,35 @@ public sealed class WallpaperDiagnosticsTests
         Assert.Equal(WallpaperDiagnosticSeverity.Error, issue.Severity);
         Assert.Contains("London Weather", issue.Message);
         Assert.True(issue.CanReconfigure);
+    }
+
+    [Fact]
+    public void ReviewUsesRenderedDynamicValueWidth()
+    {
+        var source = new DynamicDataSource
+        {
+            Id = "gold", Name = "今日金价", Health = DynamicDataSourceHealth.Healthy,
+            LastCachedValue = "1234567890123456"
+        };
+        var wallpaper = new WallpaperState
+        {
+            BackgroundMode = WallpaperBackgroundMode.Solid,
+            DesignWidth = 500,
+            DesignHeight = 300,
+            TextElements =
+            [
+                new TextElementState
+                {
+                    DynamicType = "DataSource", DataSourceId = source.Id,
+                    Text = "价格：{今日金价}", X = 200, Y = 100, FontSize = 30
+                }
+            ]
+        };
+
+        WallpaperDiagnosticReport report = new WallpaperDesignDiagnosticsService().Analyze(
+            wallpaper, [source], installedFonts: AvailableFonts);
+
+        Assert.Contains(report.Issues, issue => issue.Kind == WallpaperDiagnosticKind.OutOfBounds);
     }
 
     [Fact]

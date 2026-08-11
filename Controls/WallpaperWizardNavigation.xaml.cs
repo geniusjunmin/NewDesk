@@ -40,14 +40,19 @@ public partial class WallpaperWizardNavigation : UserControl
     {
         bool selected = session.WizardStep == step;
         bool complete = IsVisuallyComplete(step, session);
+        Brush primary = Application.Current.TryFindResource("PrimaryBrush") as Brush ?? Brushes.DodgerBlue;
+        Brush secondary = Application.Current.TryFindResource("TextSecondary") as Brush ?? Brushes.Gray;
         button.Background = selected
-            ? Application.Current.TryFindResource("PrimaryBrush") as Brush
+            ? primary
             : Application.Current.TryFindResource("SurfaceBackground") as Brush;
         button.Foreground = selected ? Brushes.White : Application.Current.TryFindResource("TextPrimary") as Brush;
         status.Text = complete ? "✓" : ((int)step + 1).ToString();
-        status.Foreground = complete && !selected
-            ? Application.Current.TryFindResource("SuccessBrush") as Brush
-            : button.Foreground;
+        if (status.Parent is Border badge)
+        {
+            badge.Background = complete ? primary : selected ? Brushes.White : Brushes.Transparent;
+            badge.BorderBrush = complete || selected ? primary : secondary;
+            status.Foreground = complete ? Brushes.White : selected ? primary : secondary;
+        }
     }
 
     private static bool IsVisuallyComplete(WallpaperWizardStep step, WallpaperEditorSession session) =>

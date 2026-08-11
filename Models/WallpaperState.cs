@@ -11,12 +11,19 @@ public enum WallpaperBackgroundMode
     LinearGradient
 }
 
+public enum WallpaperImageFitMode
+{
+    Cover,
+    Contain
+}
+
 public class WallpaperState
 {
     public string Name { get; set; } = string.Empty;
     public string? BackgroundImagePath { get; set; }
     public string? BackgroundAssetId { get; set; }
     public WallpaperBackgroundMode BackgroundMode { get; set; } = WallpaperBackgroundMode.Auto;
+    public WallpaperImageFitMode BackgroundImageFitMode { get; set; } = WallpaperImageFitMode.Cover;
     public string BackgroundColor1 { get; set; } = "#0F172A";
     public string BackgroundColor2 { get; set; } = "#1E293B";
     public double BackgroundGradientAngle { get; set; } = 135;

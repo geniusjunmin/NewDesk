@@ -74,6 +74,24 @@ public sealed class WallpaperLayoutOptimizationTests
     }
 
     [Fact]
+    public async Task OptimizeOnly_DoesNotMoveLockedElement()
+    {
+        var wallpaper = Wallpaper();
+        wallpaper.TextElements[0].IsLocked = true;
+        double originalX = wallpaper.TextElements[0].X;
+        double originalY = wallpaper.TextElements[0].Y;
+        var client = new FakeClient(ValidResponse(wallpaper));
+
+        WallpaperLayoutOptimizationResult result = await new WallpaperLayoutOptimizationService(client)
+            .OptimizeAsync(wallpaper, LocalProvider());
+
+        Assert.True(result.IsSuccess, result.Error);
+        TextElementState locked = result.Draft!.TextElements.Single(element => element.IsLocked);
+        Assert.Equal(originalX, locked.X);
+        Assert.Equal(originalY, locked.Y);
+    }
+
+    [Fact]
     public async Task Optimize_InvalidResponsesUseLocalSafeFallbackAndStillModifyLayout()
     {
         var wallpaper = Wallpaper();

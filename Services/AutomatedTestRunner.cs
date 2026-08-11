@@ -257,6 +257,10 @@ public static class AutomatedTestRunner
                 };
 
                 var editor = new WallpaperEditorWindow(testState);
+                var layerDrawer = new Controls.WallpaperLayerDrawer();
+                layerDrawer.SetElements(testState.TextElements, testState.TextElements[0].Id);
+                var backgroundPicker = new Controls.WallpaperBackgroundPicker();
+                backgroundPicker.SetFitMode(WallpaperImageFitMode.Cover);
             });
 
             RunTest("AI Secret Storage (DPAPI) & Redactor Unit Tests", () =>

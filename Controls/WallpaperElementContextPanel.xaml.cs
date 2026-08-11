@@ -86,11 +86,6 @@ public partial class WallpaperElementContextPanel : UserControl
         ShadowToggle.IsChecked = element.ShadowEnabled;
         StrokeToggle.IsChecked = element.StrokeEnabled;
         BackgroundToggle.IsChecked = element.BackgroundEnabled;
-        PositionXText.Text = Math.Round(element.X).ToString();
-        PositionYText.Text = Math.Round(element.Y).ToString();
-        ZIndexText.Text = element.ZIndex.ToString();
-        LockToggle.IsChecked = element.IsLocked;
-        VisibleToggle.IsChecked = element.IsVisible;
 
         bool dynamic = element.DynamicType == "DataSource" || !string.IsNullOrWhiteSpace(element.DataSourceId);
         DynamicStatusCard.Visibility = dynamic ? Visibility.Visible : Visibility.Collapsed;
@@ -161,23 +156,6 @@ public partial class WallpaperElementContextPanel : UserControl
     }
 
     private void EffectToggle_Click(object sender, RoutedEventArgs e)
-    {
-        if (_updating || sender is not CheckBox { Tag: string tag } toggle) return;
-        if (Enum.TryParse(tag, out WallpaperElementStyleAction action)) Emit(action, toggle.IsChecked == true);
-    }
-
-    private void PositionText_LostFocus(object sender, RoutedEventArgs e)
-    {
-        if (_updating || !double.TryParse(PositionXText.Text, out double x) || !double.TryParse(PositionYText.Text, out double y)) return;
-        Emit(WallpaperElementStyleAction.Coordinates, (x, y));
-    }
-
-    private void ZIndexText_LostFocus(object sender, RoutedEventArgs e)
-    {
-        if (!_updating && int.TryParse(ZIndexText.Text, out int zIndex)) Emit(WallpaperElementStyleAction.ZIndex, zIndex);
-    }
-
-    private void StateToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_updating || sender is not CheckBox { Tag: string tag } toggle) return;
         if (Enum.TryParse(tag, out WallpaperElementStyleAction action)) Emit(action, toggle.IsChecked == true);
