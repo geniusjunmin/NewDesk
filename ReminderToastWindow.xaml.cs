@@ -9,9 +9,15 @@ public partial class ReminderToastWindow : Window
 {
     private bool _autoClose;
 
-    public ReminderToastWindow(string title, string message, Services.ToastType type = Services.ToastType.Info, bool autoClose = true)
+    public ReminderToastWindow(
+        string title,
+        string message,
+        Services.ToastType type = Services.ToastType.Info,
+        bool autoClose = true,
+        bool localizeTitle = true)
     {
         InitializeComponent();
+        if (!localizeTitle) Services.LocalizationService.SetExclude(TitleTextBlock, true);
         _autoClose = autoClose;
         TitleTextBlock.Text = title;
         MessageTextBlock.Text = message;

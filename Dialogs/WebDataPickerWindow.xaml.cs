@@ -26,6 +26,9 @@ public partial class WebDataPickerWindow : Window
     public WebDataPickerWindow(string? initialUrl = null)
     {
         InitializeComponent();
+        LocalizationService.SetExclude(SelectedValueText, true);
+        LocalizationService.SetExclude(SelectedPageText, true);
+        LocalizationService.SetExclude(NearbyText, true);
         if (!string.IsNullOrWhiteSpace(initialUrl)) UrlTextBox.Text = initialUrl;
         Loaded += WebDataPickerWindow_Loaded;
         Closed += WebDataPickerWindow_Closed;

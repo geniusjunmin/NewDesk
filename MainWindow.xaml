@@ -71,7 +71,7 @@
 
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="220"/> <!-- Left Sidebar -->
+                <ColumnDefinition x:Name="NavigationColumn" Width="220"/> <!-- Left Sidebar -->
                 <ColumnDefinition Width="*"/>   <!-- Right Content -->
             </Grid.ColumnDefinitions>
 

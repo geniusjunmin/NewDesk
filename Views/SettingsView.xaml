@@ -55,6 +55,11 @@
                                     <RadioButton x:Name="ThemeLightRadio" Content="浅色" GroupName="Theme" Click="Theme_SelectionChanged" Margin="0,0,20,0"/>
                                     <RadioButton x:Name="ThemeDarkRadio" Content="深色" GroupName="Theme" Click="Theme_SelectionChanged"/>
                                 </StackPanel>
+                                <TextBlock Text="界面语言" Style="{StaticResource Header2TextStyle}" Margin="0,20,0,8"/>
+                                <ComboBox x:Name="LanguageComboBox" Width="240" HorizontalAlignment="Left"
+                                          DisplayMemberPath="NativeName" SelectionChanged="Language_SelectionChanged"/>
+                                <TextBlock Text="语言切换会立即应用；数据库中的密码名称、提醒标题、壁纸名称和动态数据不会被翻译。"
+                                           Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,7,0,0"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

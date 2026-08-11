@@ -34,6 +34,8 @@ public partial class DynamicDataReviewDialog : Window
         _existingSource = existingSource;
         _candidates = discovery.Candidates.Where(candidate => candidate.ValidationResult.IsValid).ToList();
         InitializeComponent();
+        LocalizationService.SetExclude(PreviewText, true);
+        LocalizationService.SetExclude(TechnicalDetailsText, true);
         NameTextBox.Text = existingSource?.Name ?? DynamicDataSourceFactory.SuggestName(selection);
         CandidateComboBox.ItemsSource = _candidates.Select(CandidateItem.Create).ToList();
         int recommendedIndex = Math.Max(0, _candidates.IndexOf(discovery.RecommendedCandidate!));

@@ -56,6 +56,7 @@ public class AppSettings
     public StartupBehavior StartupBehavior { get; set; } = StartupBehavior.Tray;
     public CloseBehavior CloseBehavior { get; set; } = CloseBehavior.Tray;
     public ThemeMode Theme { get; set; } = ThemeMode.System;
+    public string Language { get; set; } = "zh-CN";
 
     public int AutoLockMinutes { get; set; } = 15;
     public bool LockOnWindowsLock { get; set; } = true;

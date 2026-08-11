@@ -115,9 +115,9 @@
                 <StackPanel Grid.Row="1" Margin="0,0,0,12">
                     <Label Content="预设方案:"/>
                     <ComboBox Name="PresetComboBox" SelectedIndex="0" SelectionChanged="PresetComboBox_SelectionChanged">
-                        <ComboBoxItem Content="自定义"/>
-                        <ComboBoxItem Content="天气 - 当前温度 (wttr.in)"/>
-                        <ComboBoxItem Content="天气 - 天气描述 (wttr.in)"/>
+                        <ComboBoxItem Content="自定义" Tag="Custom"/>
+                        <ComboBoxItem Content="天气 - 当前温度 (wttr.in)" Tag="WeatherTemperature"/>
+                        <ComboBoxItem Content="天气 - 天气描述 (wttr.in)" Tag="WeatherDescription"/>
                     </ComboBox>
                 </StackPanel>
 
@@ -168,9 +168,9 @@
                 <StackPanel Grid.Row="6" Margin="0,0,0,12">
                     <Label Content="结果处理:"/>
                     <ComboBox Name="ApiFormattingComboBox" SelectedIndex="0" SelectionChanged="ApiFormattingComboBox_SelectionChanged">
-                        <ComboBoxItem Content="直接显示提取结果"/>
-                        <ComboBoxItem Content="流量单位转换 (B -> MB/GB)"/>
-                        <ComboBoxItem Content="安全转换脚本 (JSON)"/>
+                        <ComboBoxItem Content="直接显示提取结果" Tag="直接显示提取结果"/>
+                        <ComboBoxItem Content="流量单位转换 (B -> MB/GB)" Tag="流量单位转换 (B -> MB/GB)"/>
+                        <ComboBoxItem Content="安全转换脚本 (JSON)" Tag="安全转换脚本 (JSON)"/>
                     </ComboBox>
                     <TextBlock Text="脚本支持：replace、regexReplace、add、subtract、multiply、divide、round、format、prefix、suffix、upper、lower、trim、bytes" Foreground="#666666" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
                     <TextBox Name="ApiTransformScriptTextBox" Visibility="Collapsed" MinHeight="90" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" TextChanged="ContentChanged_TriggerPreview"

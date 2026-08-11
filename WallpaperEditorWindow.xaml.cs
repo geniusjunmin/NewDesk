@@ -845,7 +845,7 @@ public partial class WallpaperEditorWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = "选择壁纸图片",
-            Filter = "图片文件|*.jpg;*.jpeg;*.png;*.bmp;*.webp|所有文件|*.*"
+            Filter = LocalizationService.Translate("图片文件|*.jpg;*.jpeg;*.png;*.bmp;*.webp|所有文件|*.*")
         };
         if (dialog.ShowDialog(this) != true) return;
 
@@ -1435,8 +1435,9 @@ public partial class WallpaperEditorWindow : Window
     private TextBlock CreateTextBlockForElement(TextElementState element)
     {
         string text = WallpaperTextRenderer.ResolveElementText(element, _previewRenderContext);
-
-        return WallpaperElementVisualFactory.CreateTextBlock(element, text);
+        TextBlock textBlock = WallpaperElementVisualFactory.CreateTextBlock(element, text);
+        LocalizationService.SetExclude(textBlock, true);
+        return textBlock;
     }
 
     private void SelectElement(TextElementState? element)
@@ -1989,7 +1990,7 @@ public partial class WallpaperEditorWindow : Window
         {
             var dialog = new OpenFileDialog
             {
-                Filter = "图片文件 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp"
+                Filter = LocalizationService.Translate("图片文件 (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp")
             };
 
             if (dialog.ShowDialog() == true)
@@ -2638,16 +2639,12 @@ public partial class WallpaperEditorWindow : Window
     private bool PromptSaveUnsavedChanges()
     {
         if (!_isDirty) return true;
-        MessageBoxResult result = MessageBox.Show(
-            this,
-            "当前壁纸有未保存的修改。\n\n选择“是”保存，选择“否”放弃修改，或选择“取消”继续编辑。",
-            "保存修改？",
-            MessageBoxButton.YesNoCancel,
-            MessageBoxImage.Question);
-        return result switch
+        var dialog = new UnsavedChangesDialog { Owner = this };
+        dialog.ShowDialog();
+        return dialog.Choice switch
         {
-            MessageBoxResult.Yes => SaveCurrentWallpaper(),
-            MessageBoxResult.No => true,
+            UnsavedChangesChoice.Save => SaveCurrentWallpaper(),
+            UnsavedChangesChoice.Discard => true,
             _ => false
         };
     }

@@ -12,6 +12,7 @@ public partial class App : System.Windows.Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        LocalizationService.Initialize(SettingsService.LoadSettings().Language);
         base.OnStartup(e);
 
         // Automated Test Runner Flag

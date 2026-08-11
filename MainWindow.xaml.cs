@@ -32,6 +32,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LocalizationService.LanguageChanged += LocalizationService_LanguageChanged;
+        UpdateNonVisualLocalizedText();
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
 
@@ -440,6 +442,25 @@ public partial class MainWindow : Window
         {
             ReminderService.Stop();
         }
+    }
+
+    private void LocalizationService_LanguageChanged(object? sender, EventArgs e)
+    {
+        UpdateNonVisualLocalizedText();
+        UpdateLocalizedLayout();
+        LocalizationService.LocalizeTree(TrayContextMenu);
+    }
+
+    private void UpdateNonVisualLocalizedText()
+    {
+        MyNotifyIcon.ToolTipText = LocalizationService.Translate("NewDesk 桌面助手");
+        UpdateLocalizedLayout();
+    }
+
+    private void UpdateLocalizedLayout()
+    {
+        string language = LocalizationService.CurrentLanguage;
+        NavigationColumn.Width = new GridLength(language is "zh-CN" or "zh-TW" or "ja-JP" or "ko-KR" ? 220 : 270);
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e)

@@ -554,7 +554,7 @@
                                                         </TextBlock.Style>
                                                     </TextBlock>
                                                 </Button.Content>
-                                                <Button.ToolTip>显示/隐藏图层</Button.ToolTip>
+                                                <Button.ToolTip><TextBlock Text="显示/隐藏图层"/></Button.ToolTip>
                                             </Button>
                                             <Button Style="{StaticResource SecondaryButton}" Padding="4,2" FontSize="10" Margin="2,0" Click="ToggleLayerLock_Click" Tag="{Binding}">
                                                 <Button.Content>
@@ -571,7 +571,7 @@
                                                         </TextBlock.Style>
                                                     </TextBlock>
                                                 </Button.Content>
-                                                <Button.ToolTip>锁定/解锁位置</Button.ToolTip>
+                                                <Button.ToolTip><TextBlock Text="锁定/解锁位置"/></Button.ToolTip>
                                             </Button>
                                             <Button Content="▲" Style="{StaticResource SecondaryButton}" Padding="4,2" FontSize="10" Margin="2,0" Click="MoveLayerUp_Click" Tag="{Binding}"/>
                                             <Button Content="▼" Style="{StaticResource SecondaryButton}" Padding="4,2" FontSize="10" Margin="2,0" Click="MoveLayerDown_Click" Tag="{Binding}"/>

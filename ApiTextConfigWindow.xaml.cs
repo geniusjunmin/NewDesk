@@ -32,6 +32,8 @@ public partial class ApiTextConfigWindow : Window
     public ApiTextConfigWindow()
     {
         InitializeComponent();
+        LocalizationService.SetExclude(ResultPreviewTextBlock, true);
+        LocalizationService.SetExclude(RawResponseTextBox, true);
     }
 
     public ApiTextConfigWindow(ApiConfig config) : this()
@@ -49,7 +51,7 @@ public partial class ApiTextConfigWindow : Window
         
         foreach (ComboBoxItem item in ApiFormattingComboBox.Items)
         {
-            if (item.Content.ToString() == config.Formatting)
+            if (item.Tag?.ToString() == config.Formatting)
             {
                 ApiFormattingComboBox.SelectedItem = item;
                 break;
@@ -64,11 +66,11 @@ public partial class ApiTextConfigWindow : Window
         var selectedItem = PresetComboBox.SelectedItem as ComboBoxItem;
         if (selectedItem == null) return;
 
-        string preset = selectedItem.Content.ToString() ?? "";
+        string preset = selectedItem.Tag?.ToString() ?? "Custom";
 
         switch (preset)
         {
-            case "天气 - 当前温度 (wttr.in)":
+            case "WeatherTemperature":
                 PresetParamGrid.Visibility = Visibility.Visible;
                 PresetParamLabel.Content = "城市名称:";
                 ApiUrlTextBox.Text = "https://wttr.in/{CITY}?format=j1";
@@ -78,7 +80,7 @@ public partial class ApiTextConfigWindow : Window
                 ApiFormattingComboBox.IsEnabled = false;
                 ApiFormattingComboBox.SelectedIndex = 0;
                 break;
-            case "天气 - 天气描述 (wttr.in)":
+            case "WeatherDescription":
                 PresetParamGrid.Visibility = Visibility.Visible;
                 PresetParamLabel.Content = "城市名称:";
                 ApiUrlTextBox.Text = "https://wttr.in/{CITY}?format=j1";
@@ -88,7 +90,7 @@ public partial class ApiTextConfigWindow : Window
                 ApiFormattingComboBox.IsEnabled = false;
                 ApiFormattingComboBox.SelectedIndex = 0;
                 break;
-            case "自定义":
+            case "Custom":
             default:
                 PresetParamGrid.Visibility = Visibility.Collapsed;
                 // Don't clear if we just loaded the window from an existing config
@@ -123,7 +125,7 @@ public partial class ApiTextConfigWindow : Window
 
         TestButton.IsEnabled = false;
         TestButton.Content = "加载中...";
-        ResultPreviewTextBlock.Text = "正在请求数据...";
+        ResultPreviewTextBlock.Text = LocalizationService.Translate("正在请求数据...");
         RawResponseTextBox.Text = "";
         JsonHelperContainer.Children.Clear();
         JsonHelperScroll.Visibility = Visibility.Collapsed;
@@ -151,7 +153,7 @@ public partial class ApiTextConfigWindow : Window
         catch (Exception ex)
         {
             Services.ToastManager.Show("错误", $"请求失败: {ex.Message}", Services.ToastType.Error);
-            ResultPreviewTextBlock.Text = "请求失败";
+            ResultPreviewTextBlock.Text = LocalizationService.Translate("请求失败");
         }
         finally
         {
@@ -239,7 +241,7 @@ public partial class ApiTextConfigWindow : Window
         string regexPattern = ApiRegexTextBox.Text;
         if (string.IsNullOrEmpty(regexPattern))
         {
-            ResultPreviewTextBlock.Text = "请输入正则表达式";
+            ResultPreviewTextBlock.Text = LocalizationService.Translate("请输入正则表达式");
             return;
         }
 
@@ -251,7 +253,7 @@ public partial class ApiTextConfigWindow : Window
             {
                 string value = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
                 
-                string? formatting = (ApiFormattingComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString();
+                string? formatting = (ApiFormattingComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString();
                 value = WallpaperService.ApplyApiFormatting(value, formatting, ApiTransformScriptTextBox.Text);
                 
                 // Apply Prefix/Suffix
@@ -260,16 +262,16 @@ public partial class ApiTextConfigWindow : Window
             }
             else
             {
-                ResultPreviewTextBlock.Text = "(匹配失败)";
+                ResultPreviewTextBlock.Text = LocalizationService.Translate("(匹配失败)");
             }
         }
         catch (RegexMatchTimeoutException)
         {
-            ResultPreviewTextBlock.Text = "(正则匹配超时)";
+            ResultPreviewTextBlock.Text = LocalizationService.Translate("(正则匹配超时)");
         }
         catch (Exception ex)
         {
-            ResultPreviewTextBlock.Text = $"(正则错误: {ex.Message})";
+            ResultPreviewTextBlock.Text = LocalizationService.Translate($"(正则错误: {ex.Message})");
         }
     }
 
@@ -298,7 +300,7 @@ public partial class ApiTextConfigWindow : Window
         {
             Url = url,
             Regex = regex,
-            Formatting = (ApiFormattingComboBox.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "无",
+            Formatting = (ApiFormattingComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "无",
             TransformScript = ApiTransformScriptTextBox.Text.Trim(),
             Prefix = ApiPrefixTextBox.Text,
             Suffix = ApiSuffixTextBox.Text

@@ -21,6 +21,7 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+        LanguageComboBox.ItemsSource = LocalizationService.SupportedLanguages;
         Loaded += (_, _) => LoadSettingsUI();
     }
 
@@ -47,6 +48,8 @@ public partial class SettingsView : UserControl
             ThemeSystemRadio.IsChecked = _settings.Theme == ThemeMode.System;
             ThemeLightRadio.IsChecked = _settings.Theme == ThemeMode.Light;
             ThemeDarkRadio.IsChecked = _settings.Theme == ThemeMode.Dark;
+            LanguageComboBox.SelectedItem = LocalizationService.SupportedLanguages.First(language =>
+                language.CultureName == LocalizationService.NormalizeCulture(_settings.Language));
             TxtMainWindowHotkey.Text = _settings.MainWindowHotkey?.ToString() ?? "Ctrl + Alt + D";
             TxtCommandPaletteHotkey.Text = _settings.CommandPaletteHotkey?.ToString() ?? "Ctrl + K";
             RefreshDiagnosticsSummary();
@@ -90,6 +93,14 @@ public partial class SettingsView : UserControl
         ThemeManager.ApplyTheme(mode);
     }
 
+    private void Language_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing || LanguageComboBox.SelectedItem is not SupportedLanguage language) return;
+        _settings.Language = language.CultureName;
+        SettingsService.SaveSettings(_settings);
+        LocalizationService.SetLanguage(language.CultureName);
+    }
+
     private void RebindHotkey_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string target }) return;
@@ -122,20 +133,20 @@ public partial class SettingsView : UserControl
     private void RefreshDiagnosticsSummary()
     {
         SettingsDiagnosticIssue[] issues = GetDiagnosticIssues();
+        int errors = issues.Count(issue => issue.Severity == SettingsDiagnosticSeverity.Error);
+        int warnings = issues.Count(issue => issue.Severity == SettingsDiagnosticSeverity.Warning);
         DiagnosticsSummaryText.Text = issues.Length == 0
-            ? "设置检查：未发现明显问题"
-            : $"设置检查：{issues.Count(issue => issue.Severity == SettingsDiagnosticSeverity.Error)} 个错误，" +
-              $"{issues.Count(issue => issue.Severity == SettingsDiagnosticSeverity.Warning)} 个警告";
+            ? LocalizationService.Translate("设置检查：未发现明显问题")
+            : LocalizationService.Translate($"设置检查：{errors} 个错误，{warnings} 个警告");
     }
 
     private void RunDiagnostics_Click(object sender, RoutedEventArgs e)
     {
         SettingsDiagnosticIssue[] issues = GetDiagnosticIssues();
         string message = issues.Length == 0
-            ? "未发现明显的设置问题。"
-            : string.Join("\n\n", issues.Select(issue => $"[{issue.Severity}] {issue.Title}\n{issue.Message}"));
-        MessageBox.Show(Window.GetWindow(this), message, "NewDesk 设置检查", MessageBoxButton.OK,
-            issues.Any(issue => issue.Severity == SettingsDiagnosticSeverity.Error) ? MessageBoxImage.Error : MessageBoxImage.Information);
+            ? LocalizationService.Translate("未发现明显的设置问题。")
+            : string.Join("\n\n", issues.Select(issue => $"[{issue.Severity}] {LocalizationService.Translate(issue.Title)}\n{LocalizationService.Translate(issue.Message)}"));
+        new MessageDialog("NewDesk 设置检查", message) { Owner = Window.GetWindow(this) }.ShowDialog();
         RefreshDiagnosticsSummary();
     }
 
@@ -159,7 +170,7 @@ public partial class SettingsView : UserControl
     {
         try
         {
-            var dialog = new SaveFileDialog { Filter = "NewDesk 备份包 (*.ndbackup)|*.ndbackup|ZIP 压缩包 (*.zip)|*.zip", FileName = $"NewDesk_Backup_{DateTime.Now:yyyyMMdd_HHmmss}.ndbackup" };
+            var dialog = new SaveFileDialog { Filter = LocalizationService.Translate("NewDesk 备份包 (*.ndbackup)|*.ndbackup|ZIP 压缩包 (*.zip)|*.zip"), FileName = $"NewDesk_Backup_{DateTime.Now:yyyyMMdd_HHmmss}.ndbackup" };
             if (dialog.ShowDialog() == true) { BackupService.CreateBackup(dialog.FileName); ToastManager.Show("备份完成", "配置与图片资源已导出。", ToastType.Success); }
         }
         catch (Exception ex) { ToastManager.Show("导出错误", ex.Message, ToastType.Error); }
@@ -171,7 +182,7 @@ public partial class SettingsView : UserControl
         {
             var confirm = new ConfirmDialog("导入备份", "导入会用备份数据替换当前配置，并自动生成恢复快照。确定继续吗？") { Owner = Window.GetWindow(this) };
             if (confirm.ShowDialog() != true) return;
-            var dialog = new OpenFileDialog { Filter = "NewDesk 备份包 (*.ndbackup;*.zip)|*.ndbackup;*.zip" };
+            var dialog = new OpenFileDialog { Filter = LocalizationService.Translate("NewDesk 备份包 (*.ndbackup;*.zip)|*.ndbackup;*.zip") };
             if (dialog.ShowDialog() == true && BackupService.RestoreBackup(dialog.FileName)) { LoadSettingsUI(); ToastManager.Show("导入成功", "数据与资源已恢复。", ToastType.Success); }
         }
         catch (Exception ex) { ToastManager.Show("导入错误", ex.Message, ToastType.Error); }
@@ -183,6 +194,7 @@ public partial class SettingsView : UserControl
         if (confirm.ShowDialog() != true) return;
         _settings = new AppSettings();
         SettingsService.SaveSettings(_settings);
+        LocalizationService.SetLanguage(_settings.Language);
         DataService.MasterPassword = null;
         LoadSettingsUI();
         ToastManager.Show("重置完成", "应用已恢复默认设置。", ToastType.Info);

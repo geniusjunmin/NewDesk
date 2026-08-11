@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using NewDesk.Models;
 using NewDesk.Models.DynamicData;
+using NewDesk.Services;
 
 namespace NewDesk.Controls;
 
@@ -54,7 +55,11 @@ public partial class WallpaperElementContextPanel : UserControl
     public event EventHandler? ChangeDynamicRequested;
     public event EventHandler? DeleteRequested;
 
-    public WallpaperElementContextPanel() => InitializeComponent();
+    public WallpaperElementContextPanel()
+    {
+        InitializeComponent();
+        LocalizationService.SetExclude(DynamicNameText, true);
+    }
 
     public void SetFontFamilies(IEnumerable<string> fontFamilies)
     {

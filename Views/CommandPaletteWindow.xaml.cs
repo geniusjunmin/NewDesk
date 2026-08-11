@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using NewDesk.Services;
 
 namespace NewDesk.Views;
 
@@ -25,6 +26,8 @@ public partial class CommandPaletteWindow : Window
         Owner = mainWindow;
 
         InitCommands(mainWindow);
+        LocalizationService.LanguageChanged += LocalizationService_LanguageChanged;
+        Closed += (_, _) => LocalizationService.LanguageChanged -= LocalizationService_LanguageChanged;
         Loaded += (s, e) =>
         {
             FilterCommands("");
@@ -32,17 +35,24 @@ public partial class CommandPaletteWindow : Window
         };
     }
 
+    private void LocalizationService_LanguageChanged(object? sender, EventArgs e)
+    {
+        if (Owner is not MainWindow mainWindow) return;
+        InitCommands(mainWindow);
+        FilterCommands(SearchTextBox.Text);
+    }
+
     private void InitCommands(MainWindow mainWindow)
     {
         _allCommands = new List<PaletteCommandItem>
         {
-            new PaletteCommandItem { Title = "🏠 导航至 首页概览", Description = "切换至 Dashboard 仪表盘视图", ShortcutKey = "Alt+1", Action = () => mainWindow.NavigateTo("Home") },
-            new PaletteCommandItem { Title = "🔑 导航至 密码管理", Description = "查看与搜索本地密码库", ShortcutKey = "Alt+2", Action = () => mainWindow.NavigateTo("Passwords") },
-            new PaletteCommandItem { Title = "🔔 导航至 提醒事项", Description = "查看农历/公历提醒列表", ShortcutKey = "Alt+3", Action = () => mainWindow.NavigateTo("Reminders") },
-            new PaletteCommandItem { Title = "🖼 导航至 桌面壁纸", Description = "打开壁纸库与三栏式壁纸编辑器", ShortcutKey = "Alt+4", Action = () => mainWindow.NavigateTo("Wallpaper") },
-            new PaletteCommandItem { Title = "⚙ 导航至 系统设置", Description = "管理配置文件、快捷键与主题外观", ShortcutKey = "Alt+6", Action = () => mainWindow.NavigateTo("Settings") },
-            new PaletteCommandItem { Title = "🔒 锁定密码库", Description = "立即清空内存中的主密码并恢复锁定状态", ShortcutKey = "Ctrl+L", Action = () => Services.DataService.MasterPassword = null },
-            new PaletteCommandItem { Title = "🖼 轮播下一张桌面壁纸", Description = "触发 1 次桌面壁纸轮播", ShortcutKey = "Ctrl+W", Action = () => _ = Services.WallpaperService.RotateNextAsync() }
+            new PaletteCommandItem { Title = LocalizationService.Translate("🏠 导航至 首页概览"), Description = LocalizationService.Translate("切换至 Dashboard 仪表盘视图"), ShortcutKey = "Alt+1", Action = () => mainWindow.NavigateTo("Home") },
+            new PaletteCommandItem { Title = LocalizationService.Translate("🔑 导航至 密码管理"), Description = LocalizationService.Translate("查看与搜索本地密码库"), ShortcutKey = "Alt+2", Action = () => mainWindow.NavigateTo("Passwords") },
+            new PaletteCommandItem { Title = LocalizationService.Translate("🔔 导航至 提醒事项"), Description = LocalizationService.Translate("查看农历/公历提醒列表"), ShortcutKey = "Alt+3", Action = () => mainWindow.NavigateTo("Reminders") },
+            new PaletteCommandItem { Title = LocalizationService.Translate("🖼 导航至 桌面壁纸"), Description = LocalizationService.Translate("打开壁纸库与三栏式壁纸编辑器"), ShortcutKey = "Alt+4", Action = () => mainWindow.NavigateTo("Wallpaper") },
+            new PaletteCommandItem { Title = LocalizationService.Translate("⚙ 导航至 系统设置"), Description = LocalizationService.Translate("管理配置文件、快捷键与主题外观"), ShortcutKey = "Alt+6", Action = () => mainWindow.NavigateTo("Settings") },
+            new PaletteCommandItem { Title = LocalizationService.Translate("🔒 锁定密码库"), Description = LocalizationService.Translate("立即清空内存中的主密码并恢复锁定状态"), ShortcutKey = "Ctrl+L", Action = () => Services.DataService.MasterPassword = null },
+            new PaletteCommandItem { Title = LocalizationService.Translate("🖼 轮播下一张桌面壁纸"), Description = LocalizationService.Translate("触发 1 次桌面壁纸轮播"), ShortcutKey = "Ctrl+W", Action = () => _ = Services.WallpaperService.RotateNextAsync() }
         };
     }
 

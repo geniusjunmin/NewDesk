@@ -157,7 +157,7 @@ public static class ReminderService
             ? $"[{statusText}] 设定时间: {reminder.DueAt.Value:yyyy-MM-dd HH:mm}"
             : $"[{statusText}] 目标日期: {reminder.NextReminderDate:yyyy-MM-dd HH:mm}";
 
-        var toast = new ReminderToastWindow(reminder.Title, message, autoClose: false);
+        var toast = new ReminderToastWindow(reminder.Title, message, autoClose: false, localizeTitle: false);
         toast.Show();
     }
 

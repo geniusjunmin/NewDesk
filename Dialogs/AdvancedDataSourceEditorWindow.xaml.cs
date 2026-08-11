@@ -16,6 +16,7 @@ public partial class AdvancedDataSourceEditorWindow : Window
     public AdvancedDataSourceEditorWindow(DynamicDataSource? source = null)
     {
         InitializeComponent();
+        LocalizationService.SetExclude(GeneratedCodeTextBox, true);
         _original = source ?? new DynamicDataSource { Name = "新动态信息", Type = DynamicDataSourceType.Http };
         LoadSource(_original);
     }
@@ -119,7 +120,9 @@ public partial class AdvancedDataSourceEditorWindow : Window
     private void GeneratedCodeExpander_Expanded(object sender, RoutedEventArgs e)
     {
         string url = UrlTextBox.Text.Replace("\"", "\\\"");
-        GeneratedCodeTextBox.Text = $"// 仅供理解；NewDesk 运行时使用经过验证的 Recipe DTO。\nusing var client = new HttpClient();\nstring content = await client.GetStringAsync(\"{url}\");\n// 然后按界面中的提取规则读取值。";
+        string introduction = LocalizationService.Translate("仅供理解；NewDesk 运行时使用经过验证的 Recipe DTO。");
+        string conclusion = LocalizationService.Translate("然后按界面中的提取规则读取值。");
+        GeneratedCodeTextBox.Text = $"// {introduction}\nusing var client = new HttpClient();\nstring content = await client.GetStringAsync(\"{url}\");\n// {conclusion}";
     }
 
     private void CopyGeneratedCodeButton_Click(object sender, RoutedEventArgs e)

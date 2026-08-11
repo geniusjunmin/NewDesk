@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using NewDesk.Models;
 using NewDesk.Models.DynamicData;
+using NewDesk.Services;
 
 namespace NewDesk.Dialogs;
 
@@ -15,6 +16,8 @@ public partial class EditDynamicDataDialog : Window
     {
         ArgumentNullException.ThrowIfNull(source);
         InitializeComponent();
+        LocalizationService.SetExclude(SourceNameText, true);
+        LocalizationService.SetExclude(SourceValueText, true);
         SourceNameText.Text = string.IsNullOrWhiteSpace(source.Name) ? "未命名动态信息" : source.Name;
         SourceValueText.Text = string.IsNullOrWhiteSpace(source.LastCachedValue) ? "尚未获取数据" : source.LastCachedValue;
         SourceDetailText.Text = $"状态：{HealthText(source.Health)}    来源：{ResolveHost(source)}";
