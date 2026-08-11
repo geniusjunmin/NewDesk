@@ -645,7 +645,7 @@
     "刷新分钟必须是整数。":  "Refresh minutes must be an integer.",
     "刷新频率":  "Refresh frequency",
     "双击编辑文字":  "Double click to edit text",
-    "双击画布元素可进入专注编辑。":  "Double-click a canvas element to enter focused editing.",
+    "双击画布文字可直接就地编辑。":  "Double-click canvas text to edit it directly in place.",
     "顺序":  "order",
     "顺序轮换":  "Sequential rotation",
     "四月":  "April",

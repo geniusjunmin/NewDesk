@@ -645,7 +645,7 @@
     "刷新分钟必须是整数。":  "Die Aktualisierungsminuten müssen eine ganze Zahl sein.",
     "刷新频率":  "Aktualisierungshäufigkeit",
     "双击编辑文字":  "Doppelklicken Sie, um den Text zu bearbeiten",
-    "双击画布元素可进入专注编辑。":  "Doppelklicken Sie auf ein Canvas-Element, um die fokussierte Bearbeitung zu starten.",
+    "双击画布文字可直接就地编辑。":  "Doppelklicken Sie auf Text auf der Arbeitsfläche, um ihn direkt an Ort und Stelle zu bearbeiten.",
     "顺序":  "bestellen",
     "顺序轮换":  "Sequentielle Rotation",
     "四月":  "April",

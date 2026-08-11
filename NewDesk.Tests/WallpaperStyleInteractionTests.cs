@@ -78,4 +78,48 @@ public sealed class WallpaperStyleInteractionTests
         Assert.Equal(700, result.X);
         Assert.Equal(700, result.VerticalGuide);
     }
+
+    [Fact]
+    public void InlineTextEditAppliesChangedTextAndAllowsEmptyText()
+    {
+        var element = new TextElementState { Text = "旧文字" };
+
+        Assert.True(WallpaperInlineTextEditService.Apply(element, "画布内编辑"));
+        Assert.Equal("画布内编辑", element.Text);
+        Assert.False(WallpaperInlineTextEditService.Apply(element, "画布内编辑"));
+        Assert.True(WallpaperInlineTextEditService.Apply(element, string.Empty));
+        Assert.Equal(string.Empty, element.Text);
+    }
+
+    [Fact]
+    public void InlineEditorStartsWithStoredTemplateTextAndElementStyle()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var element = new TextElementState
+                {
+                    Text = "今日金价：{今日金价}",
+                    FontSize = 42,
+                    Bold = true,
+                    Alignment = "Right"
+                };
+
+                var editor = WallpaperElementVisualFactory.CreateInlineEditor(element);
+
+                Assert.Equal(element.Text, editor.Text);
+                Assert.Equal(42, editor.FontSize);
+                Assert.Equal(System.Windows.FontWeights.Bold, editor.FontWeight);
+                Assert.Equal(System.Windows.TextAlignment.Right, editor.TextAlignment);
+                Assert.True(editor.AcceptsReturn);
+            }
+            catch (Exception ex) { failure = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+    }
 }

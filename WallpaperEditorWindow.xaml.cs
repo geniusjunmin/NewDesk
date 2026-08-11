@@ -38,6 +38,7 @@ public partial class WallpaperEditorWindow : Window
 
     private double _zoomFactor = 1.0;
     private bool _isDraggingElement = false;
+    private bool _dragHasMoved;
     private Point _dragStartPoint;
     private double _dragStartElementX;
     private double _dragStartElementY;
@@ -65,6 +66,9 @@ public partial class WallpaperEditorWindow : Window
     private double _draggedElementWidth;
     private double _draggedElementHeight;
     private List<WallpaperElementLayoutBox> _dragAlignmentBoxes = [];
+    private TextBox? _inlineTextEditor;
+    private TextElementState? _inlineEditingElement;
+    private bool _endingInlineTextEdit;
     internal int RenderCanvasCallCount { get; private set; }
 
     public WallpaperEditorWindow() : this(null)
@@ -209,6 +213,7 @@ public partial class WallpaperEditorWindow : Window
 
     private void SelectWallpaper(WallpaperState state)
     {
+        CommitInlineTextEdit();
         if (_isDirty && !PromptSaveUnsavedChanges())
         {
             RestoreWallpaperSelectorSelection();
@@ -1312,6 +1317,7 @@ public partial class WallpaperEditorWindow : Window
     private void RenderCanvasElements()
     {
         if (_currentWallpaper == null) return;
+        if (_inlineTextEditor != null && !_endingInlineTextEdit) return;
         RenderCanvasCallCount++;
 
         MainCanvas.Children.Clear();
@@ -1335,11 +1341,20 @@ public partial class WallpaperEditorWindow : Window
             {
                 e.Handled = true;
                 if (!WallpaperFocusModeService.CanInteract(_editorSession, element)) return;
+                if (_inlineTextEditor != null)
+                {
+                    CommitInlineTextEdit();
+                    SelectElement(element);
+                    TextBlock? refreshedVisual = FindCanvasTextVisual(element);
+                    if (e.ClickCount >= 2 && !_isPreviewMode && refreshedVisual != null)
+                        BeginInlineTextEdit(element, refreshedVisual);
+                    return;
+                }
                 SelectElement(element);
 
-                if (e.ClickCount >= 2 && _editorSession?.Mode == WallpaperEditorMode.Wizard)
+                if (e.ClickCount >= 2 && !_isPreviewMode)
                 {
-                    EnterFocusMode(element);
+                    BeginInlineTextEdit(element, textBlock);
                     return;
                 }
 
@@ -1361,6 +1376,113 @@ public partial class WallpaperEditorWindow : Window
 
         UpdateSelectionBorder();
         UpdateLayersList();
+    }
+
+    private void BeginInlineTextEdit(TextElementState element, TextBlock visual)
+    {
+        if (_isPreviewMode) return;
+        if (_inlineTextEditor != null)
+        {
+            if (ReferenceEquals(_inlineEditingElement, element))
+            {
+                _inlineTextEditor.Focus();
+                return;
+            }
+            CommitInlineTextEdit();
+        }
+
+        visual.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        TextBox editor = WallpaperElementVisualFactory.CreateInlineEditor(element);
+        editor.MinWidth = Math.Max(60, visual.DesiredSize.Width + 12);
+        editor.MinHeight = Math.Max(24, visual.DesiredSize.Height + 8);
+        double canvasWidth = double.IsFinite(MainCanvas.Width) && MainCanvas.Width > 0
+            ? MainCanvas.Width
+            : Math.Max(MainCanvas.ActualWidth, element.X + editor.MinWidth);
+        double availableWidth = Math.Max(editor.MinWidth, canvasWidth - element.X + 4);
+        editor.MaxWidth = availableWidth;
+        editor.PreviewKeyDown += InlineTextEditor_PreviewKeyDown;
+        editor.LostKeyboardFocus += InlineTextEditor_LostKeyboardFocus;
+        LocalizationService.SetExclude(editor, true);
+
+        _inlineTextEditor = editor;
+        _inlineEditingElement = element;
+        visual.Visibility = Visibility.Collapsed;
+        SelectionBorder.Visibility = Visibility.Collapsed;
+        Canvas.SetLeft(editor, Math.Max(0, element.X - 2));
+        Canvas.SetTop(editor, Math.Max(0, element.Y - 2));
+        Canvas.SetZIndex(editor, 10000);
+        MainCanvas.Children.Add(editor);
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            if (!ReferenceEquals(_inlineTextEditor, editor)) return;
+            editor.Focus();
+            editor.SelectAll();
+        }));
+    }
+
+    private void InlineTextEditor_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            CancelInlineTextEdit();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            CommitInlineTextEdit();
+            e.Handled = true;
+        }
+    }
+
+    private void InlineTextEditor_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (!_endingInlineTextEdit) CommitInlineTextEdit();
+    }
+
+    private void CommitInlineTextEdit()
+    {
+        if (_inlineTextEditor == null || _inlineEditingElement == null || _endingInlineTextEdit) return;
+        TextBox editor = _inlineTextEditor;
+        TextElementState element = _inlineEditingElement;
+        string editedText = editor.Text;
+        EndInlineTextEdit();
+        if (!string.Equals(element.Text, editedText, StringComparison.Ordinal))
+        {
+            PushUndoSnapshot();
+            WallpaperInlineTextEditService.Apply(element, editedText);
+            MarkDirty();
+        }
+        RenderCanvasElements();
+        UpdatePropertiesPanel();
+    }
+
+    private void CancelInlineTextEdit()
+    {
+        if (_inlineTextEditor == null || _endingInlineTextEdit) return;
+        EndInlineTextEdit();
+        RenderCanvasElements();
+        UpdatePropertiesPanel();
+    }
+
+    private void EndInlineTextEdit()
+    {
+        _endingInlineTextEdit = true;
+        try
+        {
+            if (_inlineTextEditor != null)
+            {
+                _inlineTextEditor.PreviewKeyDown -= InlineTextEditor_PreviewKeyDown;
+                _inlineTextEditor.LostKeyboardFocus -= InlineTextEditor_LostKeyboardFocus;
+                MainCanvas.Children.Remove(_inlineTextEditor);
+            }
+            _inlineTextEditor = null;
+            _inlineEditingElement = null;
+        }
+        finally
+        {
+            _endingInlineTextEdit = false;
+        }
     }
 
     private void ShowElementContextMenu(TextElementState element, UIElement placementTarget)
@@ -1463,15 +1585,7 @@ public partial class WallpaperEditorWindow : Window
             return;
         }
 
-        TextBlock? target = null;
-        foreach (UIElement child in MainCanvas.Children)
-        {
-            if (child is TextBlock tb && tb.Tag == _selectedElement)
-            {
-                target = tb;
-                break;
-            }
-        }
+        TextBlock? target = FindCanvasTextVisual(_selectedElement);
 
         if (target != null)
         {
@@ -1490,11 +1604,15 @@ public partial class WallpaperEditorWindow : Window
         }
     }
 
+    private TextBlock? FindCanvasTextVisual(TextElementState element) =>
+        MainCanvas.Children.OfType<TextBlock>().FirstOrDefault(textBlock => ReferenceEquals(textBlock.Tag, element));
+
     private void StartElementDrag(MouseButtonEventArgs e, UIElement visualElement)
     {
         if (_selectedElement == null || _selectedElement.IsLocked || _isPreviewMode) return;
 
         _isDraggingElement = true;
+        _dragHasMoved = false;
         _draggedVisualElement = visualElement;
         _dragStartPoint = e.GetPosition(MainCanvas);
         _dragStartElementX = _selectedElement.X;
@@ -1508,7 +1626,6 @@ public partial class WallpaperEditorWindow : Window
                 return new WallpaperElementLayoutBox(element.Id, element.X, element.Y, width, height);
             }).ToList() ?? [];
 
-        PushUndoSnapshot();
         Mouse.Capture(MainCanvas);
         MainCanvas.MouseMove += MainCanvas_MouseMove;
         MainCanvas.MouseLeftButtonUp += MainCanvas_MouseLeftButtonUp;
@@ -1535,6 +1652,13 @@ public partial class WallpaperEditorWindow : Window
                 _dragAlignmentBoxes);
             double newX = aligned.X;
             double newY = aligned.Y;
+
+            if (!_dragHasMoved &&
+                (Math.Abs(newX - _selectedElement.X) > 0.01 || Math.Abs(newY - _selectedElement.Y) > 0.01))
+            {
+                PushUndoSnapshot();
+                _dragHasMoved = true;
+            }
 
             if (!WallpaperEditorElementFactory.TrySetPosition(_selectedElement, newX, newY)) return;
 
@@ -1567,7 +1691,8 @@ public partial class WallpaperEditorWindow : Window
             MainCanvas.MouseMove -= MainCanvas_MouseMove;
             MainCanvas.MouseLeftButtonUp -= MainCanvas_MouseLeftButtonUp;
             HideAlignmentGuides();
-            MarkDirty();
+            if (_dragHasMoved) MarkDirty();
+            _dragHasMoved = false;
         }
     }
 
@@ -1856,6 +1981,7 @@ public partial class WallpaperEditorWindow : Window
     // Phase 27: Save wallpapers via WallpaperService
     private bool SaveCurrentWallpaper()
     {
+        CommitInlineTextEdit();
         var materializedAssets = new List<(WallpaperState Wallpaper, string? OldPath, string? OldAssetId, string NewAssetId)>();
         WallpaperState? originalSnapshot = _editorSession == null
             ? null
@@ -2406,6 +2532,7 @@ public partial class WallpaperEditorWindow : Window
 
     private void CanvasContainer_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (_inlineTextEditor != null) CommitInlineTextEdit();
         if (_editorSession?.FocusElementId != null) return;
         if (e.Source == CanvasContainerGrid || e.Source == MainCanvas || e.Source == BackgroundImage)
         {
@@ -2566,6 +2693,16 @@ public partial class WallpaperEditorWindow : Window
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
+        if (_inlineTextEditor?.IsKeyboardFocusWithin == true)
+        {
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.S)
+            {
+                CommitInlineTextEdit();
+                SaveCurrentWallpaper();
+                e.Handled = true;
+            }
+            return;
+        }
         if (e.Key == Key.Escape)
         {
             if (_editorSession?.FocusElementId != null) ExitFocusMode();
@@ -2651,6 +2788,7 @@ public partial class WallpaperEditorWindow : Window
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        CommitInlineTextEdit();
         if (_isDirty)
         {
             e.Cancel = !PromptSaveUnsavedChanges();

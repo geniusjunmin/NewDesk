@@ -645,7 +645,7 @@
     "刷新分钟必须是整数。":  "Los minutos de actualización deben ser un número entero.",
     "刷新频率":  "Frecuencia de actualización",
     "双击编辑文字":  "Haga doble clic para editar el texto",
-    "双击画布元素可进入专注编辑。":  "Haga doble clic en un elemento del lienzo para ingresar a la edición enfocada.",
+    "双击画布文字可直接就地编辑。":  "Haz doble clic en el texto del lienzo para editarlo directamente en el lugar.",
     "顺序":  "orden",
     "顺序轮换":  "Rotación secuencial",
     "四月":  "abril",

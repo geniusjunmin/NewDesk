@@ -20,7 +20,7 @@
 
                 <StackPanel x:Name="EditorPanel" Visibility="Collapsed">
                     <TextBlock x:Name="PanelTitleText" Text="调整内容" Style="{StaticResource Header1TextStyle}"/>
-                    <TextBlock Text="双击画布元素可进入专注编辑。" Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,14"/>
+                    <TextBlock Text="双击画布文字可直接就地编辑。" Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,14"/>
 
                     <TextBlock Text="文字内容" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
                     <TextBox x:Name="ContentEditorTextBox"
