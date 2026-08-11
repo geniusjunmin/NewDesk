@@ -560,6 +560,7 @@
                 <controls:WallpaperQuickStylePanel x:Name="WizardQuickStylePanel" Visibility="Collapsed"/>
                 <controls:WallpaperElementContextPanel x:Name="WizardElementContextPanel" Visibility="Collapsed"/>
                 <controls:WallpaperReviewPanel x:Name="WizardReviewPanel" Visibility="Collapsed"/>
+                <controls:WallpaperSavePanel x:Name="WizardSavePanel" Visibility="Collapsed"/>
                 <StackPanel x:Name="WizardLaterStepPanel" Visibility="Collapsed" Margin="20" VerticalAlignment="Center">
                     <TextBlock x:Name="WizardLaterStepIcon" Text="✨" FontSize="36" HorizontalAlignment="Center"/>
                     <TextBlock x:Name="WizardLaterStepTitle" Text="继续完善" Style="{StaticResource Header1TextStyle}" HorizontalAlignment="Center" Margin="0,12,0,6"/>

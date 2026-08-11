@@ -55,4 +55,14 @@ public sealed class WallpaperWizardTests
 
         Assert.Equal(72, Assert.Single(session.WorkingWallpaper.TextElements).FontSize);
     }
+
+    [Fact]
+    public void WallpaperRotationOnlyShownAtSaveStep()
+    {
+        Assert.False(WallpaperWizardVisibilityPolicy.ShowRotation(WallpaperWizardStep.Background));
+        Assert.False(WallpaperWizardVisibilityPolicy.ShowRotation(WallpaperWizardStep.Content));
+        Assert.False(WallpaperWizardVisibilityPolicy.ShowRotation(WallpaperWizardStep.Style));
+        Assert.False(WallpaperWizardVisibilityPolicy.ShowRotation(WallpaperWizardStep.Review));
+        Assert.True(WallpaperWizardVisibilityPolicy.ShowRotation(WallpaperWizardStep.Save));
+    }
 }

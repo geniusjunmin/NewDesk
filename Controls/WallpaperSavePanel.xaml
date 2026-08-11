@@ -1,0 +1,44 @@
+<UserControl x:Class="NewDesk.Controls.WallpaperSavePanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16">
+            <TextBlock Text="完成" Style="{StaticResource Header1TextStyle}"/>
+            <TextBlock Text="给壁纸起个名字，然后保存或直接应用到桌面。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,0,16"/>
+
+            <TextBlock Text="壁纸名称" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
+            <TextBox x:Name="WallpaperNameTextBox" Margin="0,0,0,16"/>
+
+            <Border Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,12">
+                <StackPanel>
+                    <CheckBox x:Name="EnableRotationCheckBox" Content="加入自动轮播" Click="RotationCheckBox_Click"/>
+                    <StackPanel x:Name="RotationOptionsPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                        <TextBlock Text="切换间隔" Style="{StaticResource CaptionTextStyle}"/>
+                        <ComboBox x:Name="RotationIntervalComboBox" Margin="0,4,0,10">
+                            <ComboBoxItem Content="15 分钟" Tag="15"/>
+                            <ComboBoxItem Content="30 分钟" Tag="30"/>
+                            <ComboBoxItem Content="1 小时" Tag="60"/>
+                            <ComboBoxItem Content="2 小时" Tag="120"/>
+                        </ComboBox>
+                        <TextBlock Text="切换方式" Style="{StaticResource CaptionTextStyle}"/>
+                        <ComboBox x:Name="RotationModeComboBox" Margin="0,4,0,0">
+                            <ComboBoxItem Content="顺序" Tag="Sequential"/>
+                            <ComboBoxItem Content="随机" Tag="Random"/>
+                        </ComboBox>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="ApplyStatusCard" Background="#143D2B" CornerRadius="8" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="✓ 已应用到桌面" Foreground="#6EE7B7" FontWeight="SemiBold"/>
+                    <TextBlock Text="如果不满意，可以立即恢复应用前的桌面。" Foreground="#A7F3D0" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                    <Button Content="撤销刚才的桌面修改" Style="{StaticResource SecondaryButton}" Click="UndoDesktopButton_Click"/>
+                </StackPanel>
+            </Border>
+
+            <Button Content="保存并应用" Style="{StaticResource ModernButton}" Click="SaveApplyButton_Click" Margin="0,0,0,8"/>
+            <Button Content="只保存" Style="{StaticResource SecondaryButton}" Click="SaveOnlyButton_Click"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -49,8 +49,11 @@ public partial class WallpaperEditorWindow : Window
     private readonly WallpaperWizardContentService _wizardContentService = new();
     private readonly WallpaperAlignmentGuideService _alignmentGuideService = new();
     private readonly WallpaperDesignDiagnosticsService _diagnosticsService = new();
+    private readonly WallpaperDesktopCheckpointService _desktopCheckpointService = new();
     private WallpaperImageAnalysisResult? _wizardImageAnalysis;
     private WallpaperDiagnosticReport _diagnosticReport = new();
+    private WallpaperDesktopCheckpoint? _desktopCheckpoint;
+    private string? _checkpointPreviousWallpaperName;
     private bool _showWizardQuickStyle;
     private double _draggedElementWidth;
     private double _draggedElementHeight;
@@ -91,6 +94,8 @@ public partial class WallpaperEditorWindow : Window
         WizardReviewPanel.IssueActionRequested += WizardReviewPanel_IssueActionRequested;
         WizardReviewPanel.AutoFixAllRequested += (_, _) => AutoFixDiagnostics(_diagnosticReport.Issues.Where(issue => issue.CanAutoFix));
         WizardReviewPanel.RerunRequested += (_, _) => UpdateReviewStep();
+        WizardSavePanel.SaveRequested += WizardSavePanel_SaveRequested;
+        WizardSavePanel.UndoDesktopRequested += WizardSavePanel_UndoDesktopRequested;
 
         Loaded += WallpaperEditorWindow_Loaded;
     }
@@ -299,7 +304,10 @@ public partial class WallpaperEditorWindow : Window
                 _editorSession.FocusElementId != null);
         }
         WizardReviewPanel.Visibility = step == WallpaperWizardStep.Review ? Visibility.Visible : Visibility.Collapsed;
-        WizardLaterStepPanel.Visibility = step == WallpaperWizardStep.Save ? Visibility.Visible : Visibility.Collapsed;
+        WizardSavePanel.Visibility = WallpaperWizardVisibilityPolicy.ShowRotation(step) ? Visibility.Visible : Visibility.Collapsed;
+        WizardLaterStepPanel.Visibility = Visibility.Collapsed;
+        if (step == WallpaperWizardStep.Save && _currentWallpaper != null)
+            WizardSavePanel.SetState(_currentWallpaper, SettingsService.LoadSettings(), _desktopCheckpoint != null);
         WizardStepTitle.Text = step switch
         {
             WallpaperWizardStep.Background => "1. 选择背景",
@@ -311,7 +319,8 @@ public partial class WallpaperEditorWindow : Window
         };
         WizardDraftStatus.Visibility = _editorSession.IsDirty ? Visibility.Visible : Visibility.Collapsed;
         WizardPreviousButton.IsEnabled = step > WallpaperWizardStep.Background;
-        WizardNextButton.Content = step == WallpaperWizardStep.Save ? "保存壁纸" : "下一步";
+        WizardNextButton.Visibility = step == WallpaperWizardStep.Save ? Visibility.Collapsed : Visibility.Visible;
+        WizardNextButton.Content = "下一步";
 
         (WizardLaterStepIcon.Text, WizardLaterStepTitle.Text, WizardLaterStepDescription.Text) = step switch
         {
@@ -431,6 +440,90 @@ public partial class WallpaperEditorWindow : Window
         UpdateReviewStep();
     }
 
+    private async void WizardSavePanel_SaveRequested(object? sender, WallpaperSaveRequestedEventArgs e)
+    {
+        if (_currentWallpaper == null) return;
+        if (string.IsNullOrWhiteSpace(e.Options.Name))
+        {
+            ToastManager.Show("请输入壁纸名称", "名称用于在壁纸列表中识别这个桌面。", ToastType.Info);
+            return;
+        }
+
+        if (!string.Equals(_currentWallpaper.Name, e.Options.Name, StringComparison.Ordinal))
+        {
+            _currentWallpaper.Name = e.Options.Name;
+            MarkDirty();
+        }
+        if (!SaveCurrentWallpaper()) return;
+        ConfigureWizardRotation(e.Options);
+        FilterWallpaperList();
+
+        if (!e.Options.ApplyToDesktop)
+        {
+            ToastManager.Show("已保存", $"“{_currentWallpaper.Name}”已保存，未更改当前桌面。", ToastType.Success);
+            UpdateWizardUi();
+            return;
+        }
+
+        AppSettings beforeSettings = SettingsService.LoadSettings();
+        OperationResult<WallpaperDesktopCheckpoint> checkpointResult = _desktopCheckpointService.Capture();
+        WallpaperDesktopCheckpoint? candidateCheckpoint = checkpointResult.IsSuccess ? checkpointResult.Value : null;
+        try
+        {
+            OperationResult result = await GenerateWallpaperMatchingPreviewAsync(_currentWallpaper);
+            if (!result.IsSuccess)
+            {
+                ToastManager.Show("应用失败", result.Message, ToastType.Error);
+                return;
+            }
+
+            AppSettings settings = SettingsService.LoadSettings();
+            settings.CurrentWallpaperName = _currentWallpaper.Name;
+            SettingsService.SaveSettings(settings);
+            WallpaperService.StartAutoRefresh(_currentWallpaper);
+            _desktopCheckpoint = candidateCheckpoint;
+            _checkpointPreviousWallpaperName = beforeSettings.CurrentWallpaperName;
+            ToastManager.Show("应用成功", $"“{_currentWallpaper.Name}”已设为当前 Windows 桌面壁纸。", ToastType.Success);
+            UpdateWizardUi();
+        }
+        catch (Exception ex)
+        {
+            AppDataPath.LogError("WallpaperEditorWindow.WizardSaveApply", ex);
+            ToastManager.Show("应用失败", ex.Message, ToastType.Error);
+        }
+    }
+
+    private void ConfigureWizardRotation(WallpaperSaveOptions options)
+    {
+        AppSettings settings = SettingsService.LoadSettings();
+        settings.IsWallpaperRotationEnabled = options.EnableRotation;
+        settings.WallpaperRotationIntervalMinutes = options.RotationIntervalMinutes;
+        settings.WallpaperRotationMode = options.RotationMode;
+        SettingsService.SaveSettings(settings);
+        if (options.EnableRotation)
+            WallpaperService.StartRotation(_wallpapers, options.RotationIntervalMinutes, options.RotationMode);
+        else
+            WallpaperService.StopRotation();
+    }
+
+    private void WizardSavePanel_UndoDesktopRequested(object? sender, EventArgs e)
+    {
+        if (_desktopCheckpoint == null) return;
+        OperationResult result = _desktopCheckpointService.Restore(_desktopCheckpoint);
+        if (!result.IsSuccess)
+        {
+            ToastManager.Show("恢复失败", result.Message, ToastType.Error);
+            return;
+        }
+        AppSettings settings = SettingsService.LoadSettings();
+        settings.CurrentWallpaperName = _checkpointPreviousWallpaperName;
+        SettingsService.SaveSettings(settings);
+        _desktopCheckpoint = null;
+        _checkpointPreviousWallpaperName = null;
+        ToastManager.Show("已恢复", result.Message, ToastType.Success);
+        UpdateWizardUi();
+    }
+
     private void WizardModeButton_Click(object sender, RoutedEventArgs e) =>
         ApplyEditorMode(WallpaperEditorMode.Wizard, persist: true);
 
@@ -470,11 +563,7 @@ public partial class WallpaperEditorWindow : Window
     {
         if (_editorSession == null) return;
         if (_editorSession.WizardStep == WallpaperWizardStep.Save)
-        {
-            SaveCurrentWallpaper();
-            UpdateWizardUi();
             return;
-        }
         NavigateWizard((WallpaperWizardStep)Math.Min((int)WallpaperWizardStep.Save, (int)_editorSession.WizardStep + 1));
     }
 
