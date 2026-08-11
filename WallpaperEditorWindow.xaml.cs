@@ -14,6 +14,7 @@ using System.Windows.Media.Imaging;
 using ColorPickerWPF;
 using Microsoft.Win32;
 using NewDesk.Dialogs;
+using NewDesk.Controls;
 using NewDesk.Models;
 using NewDesk.Models.Ai.Configuration;
 using NewDesk.Services;
@@ -45,6 +46,9 @@ public partial class WallpaperEditorWindow : Window
     private CancellationTokenSource? _layoutOptimizationCancellation;
     private WallpaperRenderContext _previewRenderContext = new();
     private int _previewRenderContextVersion;
+    private readonly WallpaperWizardContentService _wizardContentService = new();
+    private WallpaperImageAnalysisResult? _wizardImageAnalysis;
+    private bool _showWizardQuickStyle;
     internal int RenderCanvasCallCount { get; private set; }
 
     public WallpaperEditorWindow() : this(null)
@@ -57,6 +61,20 @@ public partial class WallpaperEditorWindow : Window
         _currentWallpaper = wallpaperState;
 
         _undoManager.StateChanged += UndoManager_StateChanged;
+
+        WizardNavigation.StepRequested += WizardNavigation_StepRequested;
+        WizardBackgroundPicker.ActionRequested += WizardBackgroundPicker_ActionRequested;
+        WizardBackgroundPicker.RecentWallpaperRequested += WizardBackgroundPicker_RecentWallpaperRequested;
+        WizardContentPicker.ContentRequested += WizardContentPicker_ContentRequested;
+        WizardQuickStylePanel.ContinueAddingRequested += (_, _) =>
+        {
+            _showWizardQuickStyle = false;
+            UpdateWizardUi();
+        };
+        WizardQuickStylePanel.MoreStylesRequested += (_, _) => NavigateWizard(WallpaperWizardStep.Style);
+        WizardQuickStylePanel.PositionRequested += WizardQuickStylePanel_PositionRequested;
+        WizardQuickStylePanel.SizeRequested += WizardQuickStylePanel_SizeRequested;
+        WizardQuickStylePanel.ColorRequested += WizardQuickStylePanel_ColorRequested;
 
         Loaded += WallpaperEditorWindow_Loaded;
     }
@@ -215,6 +233,333 @@ public partial class WallpaperEditorWindow : Window
         UpdatePropertiesPanel();
         UpdateEmptyState();
         _ = RefreshPreviewRenderContextAsync(_currentWallpaper);
+        _wizardImageAnalysis = null;
+        WizardBackgroundPicker.SetRecentWallpapers(_wallpapers.Where(wallpaper => !ReferenceEquals(wallpaper, state)));
+        ApplyEditorMode(_editorSession.Mode, persist: false);
+        UpdateWizardUi();
+    }
+
+    private void ApplyEditorMode(WallpaperEditorMode mode, bool persist)
+    {
+        _editorSession?.SetMode(mode);
+        bool wizard = mode == WallpaperEditorMode.Wizard;
+        AdvancedLeftPanel.Visibility = wizard ? Visibility.Collapsed : Visibility.Visible;
+        AdvancedRightPanel.Visibility = wizard ? Visibility.Collapsed : Visibility.Visible;
+        AdvancedTopToolbar.Visibility = wizard ? Visibility.Collapsed : Visibility.Visible;
+        AdvancedQuickInsertToolbar.Visibility = wizard ? Visibility.Collapsed : Visibility.Visible;
+        WizardNavigation.Visibility = wizard ? Visibility.Visible : Visibility.Collapsed;
+        WizardRightPanel.Visibility = wizard ? Visibility.Visible : Visibility.Collapsed;
+        WizardTopToolbar.Visibility = wizard ? Visibility.Visible : Visibility.Collapsed;
+
+        if (persist)
+        {
+            AppSettings settings = SettingsService.LoadSettings();
+            settings.PreferredWallpaperEditorMode = mode;
+            SettingsService.SaveSettings(settings);
+        }
+
+        if (wizard) UpdateWizardUi();
+    }
+
+    private void UpdateWizardUi()
+    {
+        if (_editorSession == null) return;
+        WallpaperWizardStep step = _editorSession.WizardStep;
+        WizardNavigation.UpdateState(_editorSession);
+        WizardBackgroundPicker.Visibility = step == WallpaperWizardStep.Background ? Visibility.Visible : Visibility.Collapsed;
+        bool showQuickStyle = step == WallpaperWizardStep.Content && _showWizardQuickStyle && _selectedElement != null;
+        WizardContentPicker.Visibility = step == WallpaperWizardStep.Content && !showQuickStyle ? Visibility.Visible : Visibility.Collapsed;
+        WizardQuickStylePanel.Visibility = showQuickStyle ? Visibility.Visible : Visibility.Collapsed;
+        if (showQuickStyle) WizardQuickStylePanel.SetElement(_selectedElement!);
+        WizardLaterStepPanel.Visibility = step >= WallpaperWizardStep.Style ? Visibility.Visible : Visibility.Collapsed;
+        WizardStepTitle.Text = step switch
+        {
+            WallpaperWizardStep.Background => "1. 选择背景",
+            WallpaperWizardStep.Content => "2. 添加内容",
+            WallpaperWizardStep.Style => "3. 调整样式",
+            WallpaperWizardStep.Review => "4. 检查效果",
+            WallpaperWizardStep.Save => "5. 保存并应用",
+            _ => "创建桌面"
+        };
+        WizardDraftStatus.Visibility = _editorSession.IsDirty ? Visibility.Visible : Visibility.Collapsed;
+        WizardPreviousButton.IsEnabled = step > WallpaperWizardStep.Background;
+        WizardNextButton.Content = step == WallpaperWizardStep.Save ? "保存壁纸" : "下一步";
+
+        (WizardLaterStepIcon.Text, WizardLaterStepTitle.Text, WizardLaterStepDescription.Text) = step switch
+        {
+            WallpaperWizardStep.Style => ("🎨", "调整样式", "选择画布上的文字后，可切换到高级模式调整字体、颜色、阴影与精确位置。"),
+            WallpaperWizardStep.Review => ("👁", "检查效果", "请检查画布中的裁剪、文字可读性和元素位置。"),
+            WallpaperWizardStep.Save => ("✓", "保存并应用", _editorSession.IsDirty ? "草稿尚未保存。点击上方按钮写入壁纸配置。" : "当前壁纸已经保存。"),
+            _ => ("✨", "继续完善", string.Empty)
+        };
+    }
+
+    private void WizardModeButton_Click(object sender, RoutedEventArgs e) =>
+        ApplyEditorMode(WallpaperEditorMode.Wizard, persist: true);
+
+    private void AdvancedModeButton_Click(object sender, RoutedEventArgs e) =>
+        ApplyEditorMode(WallpaperEditorMode.Advanced, persist: true);
+
+    private void WizardPreviewButton_Click(object sender, RoutedEventArgs e)
+    {
+        _isPreviewMode = WizardPreviewButton.IsChecked == true;
+        PreviewButton.IsChecked = _isPreviewMode;
+        UpdateSelectionBorder();
+    }
+
+    private void WizardNavigation_StepRequested(object? sender, WallpaperWizardStepRequestedEventArgs e)
+    {
+        NavigateWizard(e.Step);
+    }
+
+    private void NavigateWizard(WallpaperWizardStep step)
+    {
+        if (_editorSession == null) return;
+        if (step > WallpaperWizardStep.Background && !_editorSession.IsStepComplete(WallpaperWizardStep.Background))
+            ToastManager.Show("小提示", "建议先选择一个背景，也可以稍后再回来设置。", ToastType.Info);
+        _editorSession.GoToStep(step);
+        if (step != WallpaperWizardStep.Content) _showWizardQuickStyle = false;
+        UpdateWizardUi();
+    }
+
+    private void WizardPreviousButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_editorSession == null) return;
+        NavigateWizard((WallpaperWizardStep)Math.Max(0, (int)_editorSession.WizardStep - 1));
+    }
+
+    private void WizardNextButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_editorSession == null) return;
+        if (_editorSession.WizardStep == WallpaperWizardStep.Save)
+        {
+            SaveCurrentWallpaper();
+            UpdateWizardUi();
+            return;
+        }
+        NavigateWizard((WallpaperWizardStep)Math.Min((int)WallpaperWizardStep.Save, (int)_editorSession.WizardStep + 1));
+    }
+
+    private async void WizardBackgroundPicker_ActionRequested(object? sender, WallpaperBackgroundActionEventArgs e)
+    {
+        if (_currentWallpaper == null) return;
+        try
+        {
+            switch (e.Action)
+            {
+                case WallpaperBackgroundPickerAction.Image:
+                    ChooseWizardBackgroundImage();
+                    break;
+                case WallpaperBackgroundPickerAction.Solid:
+                    ChooseWizardSolidBackground();
+                    break;
+                case WallpaperBackgroundPickerAction.Gradient:
+                    ChooseWizardGradientBackground();
+                    break;
+                case WallpaperBackgroundPickerAction.Analyze:
+                    await AnalyzeWizardBackgroundAsync();
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            AppDataPath.LogError("WallpaperWizard.Background", ex);
+            ToastManager.Show("背景设置失败", ex.Message, ToastType.Error);
+        }
+    }
+
+    private void ChooseWizardBackgroundImage()
+    {
+        if (_currentWallpaper == null) return;
+        var dialog = new OpenFileDialog
+        {
+            Title = "选择壁纸图片",
+            Filter = "图片文件|*.jpg;*.jpeg;*.png;*.bmp;*.webp|所有文件|*.*"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.UriSource = new Uri(dialog.FileName, UriKind.Absolute);
+        bitmap.EndInit();
+        _currentWallpaper.BackgroundMode = WallpaperBackgroundMode.Image;
+        _currentWallpaper.BackgroundImagePath = dialog.FileName;
+        _currentWallpaper.BackgroundAssetId = null;
+        _currentWallpaper.DesignWidth = bitmap.PixelWidth > 0 ? bitmap.PixelWidth : 1920;
+        _currentWallpaper.DesignHeight = bitmap.PixelHeight > 0 ? bitmap.PixelHeight : 1080;
+        ReloadWizardBackground();
+        _wizardImageAnalysis = null;
+        WizardBackgroundPicker.SetAnalysisHint("图片已加入草稿。点击分析后会推荐更适合放文字的区域。");
+        MarkDirty();
+    }
+
+    private void ChooseWizardSolidBackground()
+    {
+        if (_currentWallpaper == null || !ColorPickerWindow.ShowDialog(out Color color)) return;
+        _currentWallpaper.BackgroundMode = WallpaperBackgroundMode.Solid;
+        _currentWallpaper.BackgroundColor1 = $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
+        _currentWallpaper.BackgroundImagePath = null;
+        _currentWallpaper.BackgroundAssetId = null;
+        ReloadWizardBackground();
+        _wizardImageAnalysis = null;
+        MarkDirty();
+    }
+
+    private void ChooseWizardGradientBackground()
+    {
+        if (_currentWallpaper == null || !ColorPickerWindow.ShowDialog(out Color first)) return;
+        if (!ColorPickerWindow.ShowDialog(out Color second)) return;
+        _currentWallpaper.BackgroundMode = WallpaperBackgroundMode.LinearGradient;
+        _currentWallpaper.BackgroundColor1 = $"#{first.A:X2}{first.R:X2}{first.G:X2}{first.B:X2}";
+        _currentWallpaper.BackgroundColor2 = $"#{second.A:X2}{second.R:X2}{second.G:X2}{second.B:X2}";
+        _currentWallpaper.BackgroundImagePath = null;
+        _currentWallpaper.BackgroundAssetId = null;
+        ReloadWizardBackground();
+        _wizardImageAnalysis = null;
+        MarkDirty();
+    }
+
+    private void WizardBackgroundPicker_RecentWallpaperRequested(object? sender, WallpaperRecentWallpaperEventArgs e)
+    {
+        if (_currentWallpaper == null) return;
+        WallpaperState source = e.Wallpaper;
+        _currentWallpaper.BackgroundMode = source.BackgroundMode;
+        _currentWallpaper.BackgroundImagePath = source.BackgroundImagePath;
+        _currentWallpaper.BackgroundAssetId = source.BackgroundAssetId;
+        _currentWallpaper.BackgroundColor1 = source.BackgroundColor1;
+        _currentWallpaper.BackgroundColor2 = source.BackgroundColor2;
+        _currentWallpaper.BackgroundGradientAngle = source.BackgroundGradientAngle;
+        _currentWallpaper.DesignWidth = source.DesignWidth;
+        _currentWallpaper.DesignHeight = source.DesignHeight;
+        ReloadWizardBackground();
+        _wizardImageAnalysis = null;
+        MarkDirty();
+    }
+
+    private void ReloadWizardBackground()
+    {
+        if (_currentWallpaper == null) return;
+        string path = WallpaperService.ResolveAssetPath(_currentWallpaper.BackgroundImagePath, _currentWallpaper.BackgroundAssetId);
+        BackgroundImage.Source = null;
+        if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(path, UriKind.Absolute);
+            bitmap.EndInit();
+            BackgroundImage.Source = bitmap;
+        }
+        ApplyEditorBackground(_currentWallpaper);
+        CanvasBorder.Width = MainCanvas.Width = _currentWallpaper.DesignWidth;
+        CanvasBorder.Height = MainCanvas.Height = _currentWallpaper.DesignHeight;
+        FitToScreen();
+        RenderCanvasElements();
+    }
+
+    private async Task AnalyzeWizardBackgroundAsync()
+    {
+        if (_currentWallpaper == null) return;
+        string path = WallpaperService.ResolveAssetPath(_currentWallpaper.BackgroundImagePath, _currentWallpaper.BackgroundAssetId);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            ToastManager.Show("没有可分析的图片", "请先选择一张本地图片。", ToastType.Info);
+            return;
+        }
+
+        WizardBackgroundPicker.SetAnalysisHint("正在本地分析图片，不会上传到网络……");
+        _wizardImageAnalysis = await new WallpaperImageAnalysisService().AnalyzeForTargetAsync(
+            path, _currentWallpaper.DesignWidth, _currentWallpaper.DesignHeight);
+        WallpaperSafeTextZone? zone = _wizardImageAnalysis.SafeTextZones.FirstOrDefault();
+        string zoneName = zone?.Name switch
+        {
+            "TopLeft" => "左上方", "TopRight" => "右上方", "CenterLeft" => "左侧",
+            "Center" => "中央", "CenterRight" => "右侧", "BottomLeft" => "左下方",
+            "BottomRight" => "右下方", _ => "留白区域"
+        };
+        WizardBackgroundPicker.SetAnalysisHint($"建议把主要文字放在{zoneName}，NewDesk 添加内容时会优先使用这里。");
+    }
+
+    private void WizardContentPicker_ContentRequested(object? sender, WallpaperContentRequestedEventArgs e) =>
+        AddWizardContent(e.Kind);
+
+    private void AddWizardContent(WallpaperWizardContentKind kind)
+    {
+        if (_currentWallpaper == null) return;
+        if (kind == WallpaperWizardContentKind.DynamicData)
+        {
+            var dialog = new DynamicDataSourcePickerDialog { Owner = this };
+            if (dialog.ShowDialog() != true || dialog.SelectedDataSource == null) return;
+            PushUndoSnapshot();
+            TextElementState dynamicElement = _wizardContentService.AddDataSource(_currentWallpaper, dialog.SelectedDataSource, _wizardImageAnalysis);
+            SelectElement(dynamicElement);
+        }
+        else
+        {
+            PushUndoSnapshot();
+            TextElementState element = _wizardContentService.Add(_currentWallpaper, kind, _wizardImageAnalysis);
+            SelectElement(element);
+        }
+        _showWizardQuickStyle = true;
+        RenderCanvasElements();
+        MarkDirty();
+    }
+
+    private void WizardQuickStylePanel_PositionRequested(object? sender, WallpaperQuickPositionEventArgs e)
+    {
+        if (_currentWallpaper == null || _selectedElement == null || _selectedElement.IsLocked) return;
+        PushUndoSnapshot();
+        const double margin = 64;
+        (double width, double height) = GetElementSize(_selectedElement);
+        double centerX = Math.Max(margin, (_currentWallpaper.DesignWidth - width) / 2);
+        double right = Math.Max(margin, _currentWallpaper.DesignWidth - margin - width);
+        double bottom = Math.Max(margin, _currentWallpaper.DesignHeight - margin - height);
+        (_selectedElement.X, _selectedElement.Y) = e.Position switch
+        {
+            WallpaperQuickPosition.TopLeft => (margin, margin),
+            WallpaperQuickPosition.TopCenter => (centerX, margin),
+            WallpaperQuickPosition.TopRight => (right, margin),
+            WallpaperQuickPosition.BottomLeft => (margin, bottom),
+            WallpaperQuickPosition.BottomCenter => (centerX, bottom),
+            _ => (right, bottom)
+        };
+        RenderCanvasElements();
+        UpdatePropertiesPanel();
+        MarkDirty();
+    }
+
+    private void WizardQuickStylePanel_SizeRequested(object? sender, WallpaperQuickSizeEventArgs e)
+    {
+        if (_selectedElement == null) return;
+        PushUndoSnapshot();
+        _selectedElement.FontSize = e.Size;
+        RenderCanvasElements();
+        UpdatePropertiesPanel();
+        MarkDirty();
+    }
+
+    private void WizardQuickStylePanel_ColorRequested(object? sender, WallpaperQuickColorEventArgs e)
+    {
+        if (_selectedElement == null || _currentWallpaper == null) return;
+        PushUndoSnapshot();
+        _selectedElement.Color = e.Color == "Auto" ? GetWizardAutomaticTextColor() : e.Color;
+        RenderCanvasElements();
+        UpdatePropertiesPanel();
+        MarkDirty();
+    }
+
+    private string GetWizardAutomaticTextColor()
+    {
+        WallpaperSafeTextZone? zone = _wizardImageAnalysis?.SafeTextZones.FirstOrDefault();
+        if (zone != null) return zone.RecommendedTextColor;
+        if (_currentWallpaper?.BackgroundMode == WallpaperBackgroundMode.Solid)
+        {
+            Color color = ParseColor(_currentWallpaper.BackgroundColor1, Color.FromRgb(15, 23, 42));
+            double luminance = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255d;
+            return luminance >= 0.55 ? "#111111" : "#FFFFFF";
+        }
+        return "#FFFFFF";
     }
 
     private void SetUndoManager(WallpaperUndoManager manager)
@@ -296,6 +641,12 @@ public partial class WallpaperEditorWindow : Window
         _selectedElement = element;
         UpdateSelectionBorder();
         UpdatePropertiesPanel();
+        if (_editorSession?.Mode == WallpaperEditorMode.Wizard &&
+            _editorSession.WizardStep == WallpaperWizardStep.Content && element != null)
+        {
+            _showWizardQuickStyle = true;
+            UpdateWizardUi();
+        }
     }
 
     private void UpdateSelectionBorder()
@@ -536,72 +887,20 @@ public partial class WallpaperEditorWindow : Window
     }
 
     private void AddGregorianDateButton_Click(object sender, RoutedEventArgs e)
-    {
-        AddElement(new TextElementState
-        {
-            Text = "{公历日期}",
-            DynamicType = "GregorianDate",
-            X = 100,
-            Y = 100,
-            FontSize = 48,
-            Color = "#FFFFFF"
-        });
-    }
+        => AddWizardContent(WallpaperWizardContentKind.GregorianDate);
 
     private void AddLunarDateButton_Click(object sender, RoutedEventArgs e)
-    {
-        AddElement(new TextElementState
-        {
-            Text = "{农历日期}",
-            DynamicType = "LunarDate",
-            X = 100,
-            Y = 160,
-            FontSize = 36,
-            Color = "#2563EB"
-        });
-    }
+        => AddWizardContent(WallpaperWizardContentKind.LunarDate);
 
     private void AddDayOfWeekButton_Click(object sender, RoutedEventArgs e)
-    {
-        AddElement(new TextElementState
-        {
-            Text = "{星期}",
-            DynamicType = "DayOfWeek",
-            X = 100,
-            Y = 220,
-            FontSize = 36,
-            Color = "#EF4444"
-        });
-    }
+        => AddWizardContent(WallpaperWizardContentKind.DayOfWeek);
 
     // Phase 22: Dynamic Data Source Picker
     private void AddApiDataButton_Click(object sender, RoutedEventArgs e)
-    {
-        var sources = DynamicDataService.LoadSources();
-        if (sources.Count == 0)
-        {
-            ToastManager.Show("无可用的数据源", "请先在【API 动态信息】模块中添加至少一个数据源。", ToastType.Info);
-            return;
-        }
-
-        var dialog = new DynamicDataSourcePickerDialog { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.SelectedDataSource == null) return;
-        var element = WallpaperEditorElementFactory.CreateDataSourceElement(dialog.SelectedDataSource);
-        if (element != null) AddElement(element);
-    }
+        => AddWizardContent(WallpaperWizardContentKind.DynamicData);
 
     private void AddCustomTextButton_Click(object sender, RoutedEventArgs e)
-    {
-        AddElement(new TextElementState
-        {
-            Text = "新自定义文本",
-            DynamicType = null,
-            X = 100,
-            Y = 340,
-            FontSize = 36,
-            Color = "#FFFFFF"
-        });
-    }
+        => AddWizardContent(WallpaperWizardContentKind.CustomText);
 
     private void PushUndoSnapshot()
     {

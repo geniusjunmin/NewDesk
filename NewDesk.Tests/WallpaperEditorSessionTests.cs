@@ -29,16 +29,24 @@ public sealed class WallpaperEditorSessionTests
     }
 
     [Fact]
-    public void StepCompletion_BackgroundAndContentDetectedFromState()
+    public void StepCompletion_BackgroundDetected()
     {
         var session = new WallpaperEditorSession(new WallpaperState());
         Assert.False(session.IsStepComplete(WallpaperWizardStep.Background));
-        Assert.False(session.IsStepComplete(WallpaperWizardStep.Content));
 
         session.WorkingWallpaper.BackgroundMode = WallpaperBackgroundMode.LinearGradient;
-        session.WorkingWallpaper.TextElements.Add(new TextElementState { Text = "Hello" });
 
         Assert.True(session.IsStepComplete(WallpaperWizardStep.Background));
+    }
+
+    [Fact]
+    public void StepCompletion_ContentDetected()
+    {
+        var session = new WallpaperEditorSession(new WallpaperState());
+        Assert.False(session.IsStepComplete(WallpaperWizardStep.Content));
+
+        session.WorkingWallpaper.TextElements.Add(new TextElementState { Text = "Hello" });
+
         Assert.True(session.IsStepComplete(WallpaperWizardStep.Content));
     }
 

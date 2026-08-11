@@ -1,0 +1,29 @@
+<UserControl x:Class="NewDesk.Controls.WallpaperBackgroundPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16">
+            <TextBlock Text="选择背景" Style="{StaticResource Header1TextStyle}"/>
+            <TextBlock Text="图片会按屏幕比例裁剪，不会被拉伸变形。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,0,16"/>
+
+            <Button Content="🖼  选择本地图片" Style="{StaticResource ModernButton}" Click="ImageButton_Click" Margin="0,0,0,10"/>
+            <UniformGrid Columns="2" Margin="0,0,0,14">
+                <Button Content="■  纯色" Style="{StaticResource SecondaryButton}" Click="SolidButton_Click" Margin="0,0,5,0"/>
+                <Button Content="◩  渐变" Style="{StaticResource SecondaryButton}" Click="GradientButton_Click" Margin="5,0,0,0"/>
+            </UniformGrid>
+
+            <TextBlock Text="最近使用" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,8"/>
+            <ComboBox x:Name="RecentWallpaperComboBox" DisplayMemberPath="Name" Margin="0,0,0,8"/>
+            <Button Content="使用这个背景" Style="{StaticResource SecondaryButton}" Click="RecentButton_Click" Margin="0,0,0,16"/>
+
+            <Border Background="{DynamicResource SurfaceBackground}" CornerRadius="8" Padding="12">
+                <StackPanel>
+                    <TextBlock Text="智能建议" Style="{StaticResource Header2TextStyle}"/>
+                    <TextBlock x:Name="AnalysisHintText" Text="分析图片后，会优先把文字放在更清晰、留白更多的位置。"
+                               Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,0,10"/>
+                    <Button Content="分析当前图片" Style="{StaticResource SecondaryButton}" Click="AnalyzeButton_Click"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

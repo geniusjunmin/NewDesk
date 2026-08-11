@@ -1,0 +1,38 @@
+<UserControl x:Class="NewDesk.Controls.WallpaperQuickStylePanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16">
+            <Button Content="← 继续添加内容" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Click="ContinueAddingButton_Click" Margin="0,0,0,16"/>
+            <TextBlock x:Name="ElementTitleText" Text="已添加内容" Style="{StaticResource Header1TextStyle}"/>
+            <TextBlock Text="先做几个常用调整；更多参数会在下一步显示。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,0,16"/>
+
+            <TextBlock Text="位置" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,8"/>
+            <UniformGrid Columns="3" Margin="0,0,0,16">
+                <Button Content="左上" Tag="TopLeft" Click="PositionButton_Click" Margin="2"/>
+                <Button Content="顶部" Tag="TopCenter" Click="PositionButton_Click" Margin="2"/>
+                <Button Content="右上" Tag="TopRight" Click="PositionButton_Click" Margin="2"/>
+                <Button Content="左下" Tag="BottomLeft" Click="PositionButton_Click" Margin="2"/>
+                <Button Content="底部" Tag="BottomCenter" Click="PositionButton_Click" Margin="2"/>
+                <Button Content="右下" Tag="BottomRight" Click="PositionButton_Click" Margin="2"/>
+            </UniformGrid>
+
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBlock Text="小" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center"/>
+                <Slider x:Name="SizeSlider" Grid.Column="1" Minimum="16" Maximum="120" ValueChanged="SizeSlider_ValueChanged" Margin="10,0"/>
+                <TextBlock x:Name="SizeValueText" Grid.Column="2" Text="36" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center"/>
+            </Grid>
+
+            <TextBlock Text="推荐颜色" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,8"/>
+            <UniformGrid Columns="4" Margin="0,0,0,16">
+                <Button Content="白" Tag="#FFFFFF" Click="ColorButton_Click" Margin="2"/>
+                <Button Content="黑" Tag="#111111" Click="ColorButton_Click" Margin="2"/>
+                <Button Content="蓝" Tag="#2563EB" Click="ColorButton_Click" Margin="2"/>
+                <Button Content="自动" Tag="Auto" Click="ColorButton_Click" Margin="2"/>
+            </UniformGrid>
+
+            <Button Content="更多样式  →" Style="{StaticResource SecondaryButton}" Click="MoreStylesButton_Click"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
