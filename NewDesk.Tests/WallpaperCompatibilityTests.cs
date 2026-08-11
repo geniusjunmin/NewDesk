@@ -257,6 +257,44 @@ public class WallpaperCompatibilityTests
     }
 
     [Fact]
+    public void WallpaperCachePath_ChangesForEveryApply()
+    {
+        string first = WallpaperService.CreateWallpaperCachePath("cache", "monitor_0");
+        string second = WallpaperService.CreateWallpaperCachePath("cache", "monitor_0");
+
+        Assert.NotEqual(first, second);
+        Assert.StartsWith(Path.Combine("cache", "newdesk_wallpaper_monitor_0_"), first);
+        Assert.EndsWith(".png", first);
+    }
+
+    [Fact]
+    public void WallpaperCacheCleanup_RetainsNewestFilesAndUnrelatedFiles()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"newdesk_wallpaper_cache_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            for (int index = 0; index < 5; index++)
+            {
+                string path = Path.Combine(directory, $"newdesk_wallpaper_monitor_0_{index}.png");
+                File.WriteAllText(path, index.ToString());
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(index));
+            }
+            string unrelated = Path.Combine(directory, "user-image.png");
+            File.WriteAllText(unrelated, "keep");
+
+            WallpaperService.CleanupWallpaperCache(directory, filesToKeep: 2);
+
+            Assert.Equal(2, Directory.GetFiles(directory, "newdesk_wallpaper_*.png").Length);
+            Assert.True(File.Exists(unrelated));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void VirtualDesktopBounds_IncludeNegativeMonitorCoordinates()
     {
         var monitors = new[]

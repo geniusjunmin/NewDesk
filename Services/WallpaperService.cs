@@ -18,6 +18,8 @@ namespace NewDesk.Services;
 
 public static class WallpaperService
 {
+    private const int CachedWallpaperFilesToKeep = 32;
+
     [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern int SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);
 
@@ -303,6 +305,8 @@ public static class WallpaperService
                 if (monitorCount == 0) throw new Exception("No monitors detected.");
 
                 bool anySuccess = false;
+                string cacheDir = Path.Combine(AppDataPath.CacheFolder, "Wallpapers");
+                Directory.CreateDirectory(cacheDir);
                 for (uint i = 0; i < monitorCount; i++)
                 {
                     string monitorId = desktopWallpaper.GetMonitorDevicePathAt(i);
@@ -336,9 +340,9 @@ public static class WallpaperService
                     var rtb = new RenderTargetBitmap(pixelWidth, pixelHeight, 96, 96, PixelFormats.Pbgra32);
                     rtb.Render(drawingVisual);
                     var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(rtb) } };
-                    string cacheDir = Path.Combine(AppDataPath.CacheFolder, "Wallpapers");
-                    Directory.CreateDirectory(cacheDir);
-                    string wallpaperPath = Path.Combine(cacheDir, $"wallpaper_{i}.png");
+                    // Windows can keep displaying a cached bitmap when the same file path is
+                    // overwritten. A new path makes every Apply operation observable immediately.
+                    string wallpaperPath = CreateWallpaperCachePath(cacheDir, $"monitor_{i}");
                     using (var fs = new FileStream(wallpaperPath, FileMode.Create, FileAccess.Write)) encoder.Save(fs);
 
                     try
@@ -357,6 +361,7 @@ public static class WallpaperService
                     AppDataPath.LogInfo("IDesktopWallpaper could not apply any monitor; using compatibility mode.");
                     return ApplyFallbackWallpaper(state, renderContext, bgPath);
                 }
+                CleanupWallpaperCache(cacheDir);
                 try { desktopWallpaper.SetPosition(NativeMethods.DesktopWallpaperPosition.Fill); }
                 catch (Exception ex) { AppDataPath.LogError("IDesktopWallpaper.SetPosition", ex); }
                 return OperationResult.Success("壁纸已应用。");
@@ -450,7 +455,10 @@ public static class WallpaperService
             var bitmap = new RenderTargetBitmap(bounds.Width, bounds.Height, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(composite);
             var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
-            outputPath ??= Path.Combine(AppDataPath.CacheFolder, "Wallpapers", "fallback_wallpaper_span.png");
+            bool ownsOutputPath = string.IsNullOrWhiteSpace(outputPath);
+            outputPath ??= CreateWallpaperCachePath(
+                Path.Combine(AppDataPath.CacheFolder, "Wallpapers"),
+                "span");
             Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
             using (var stream = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.Read))
                 encoder.Save(stream);
@@ -459,6 +467,7 @@ public static class WallpaperService
             if (!applied)
                 return OperationResult.Fail("Windows 传统壁纸接口返回失败。", new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()));
 
+            if (ownsOutputPath) CleanupWallpaperCache(Path.GetDirectoryName(outputPath)!);
             AppDataPath.LogInfo($"Compatibility mode applied wallpaper: {outputPath}");
             return OperationResult.Success("壁纸已通过 Windows 兼容模式应用。");
         }
@@ -467,6 +476,33 @@ public static class WallpaperService
             AppDataPath.LogError("WallpaperService.ApplyFallbackWallpaper", ex);
             return OperationResult.Fail($"兼容模式应用壁纸失败：{ex.Message}", ex);
         }
+    }
+
+    internal static string CreateWallpaperCachePath(string cacheDirectory, string target)
+    {
+        string safeTarget = Regex.Replace(target ?? string.Empty, @"[^A-Za-z0-9_-]", "_");
+        if (string.IsNullOrWhiteSpace(safeTarget)) safeTarget = "desktop";
+        string fileName = $"newdesk_wallpaper_{safeTarget}_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.png";
+        return Path.Combine(cacheDirectory, fileName);
+    }
+
+    internal static void CleanupWallpaperCache(string cacheDirectory, int filesToKeep = CachedWallpaperFilesToKeep)
+    {
+        try
+        {
+            if (!Directory.Exists(cacheDirectory)) return;
+            foreach (FileInfo file in new DirectoryInfo(cacheDirectory)
+                         .EnumerateFiles("newdesk_wallpaper_*.png", SearchOption.TopDirectoryOnly)
+                         .OrderByDescending(file => file.LastWriteTimeUtc)
+                         .Skip(Math.Max(1, filesToKeep)))
+            {
+                try { file.Delete(); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     internal static (int Left, int Top, int Width, int Height) GetVirtualDesktopBounds(
