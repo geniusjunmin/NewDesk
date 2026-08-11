@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NewDesk.Models.DynamicData;
+
+namespace NewDesk.Services.DynamicData;
+
+public sealed class DynamicExtractionRecipeValidationResult
+{
+    public bool IsValid => Errors.Count == 0;
+    public List<string> Errors { get; } = [];
+}
+
+public static class DynamicExtractionRecipeValidator
+{
+    public static DynamicExtractionRecipeValidationResult Validate(
+        DynamicExtractionRecipe? recipe,
+        bool allowLegacyPost = false)
+    {
+        var result = new DynamicExtractionRecipeValidationResult();
+        if (recipe == null)
+        {
+            result.Errors.Add("动态数据获取方案不能为空。");
+            return result;
+        }
+
+        if (recipe.Version != 1)
+            result.Errors.Add($"不支持的动态数据获取方案版本：{recipe.Version}。");
+
+        if (recipe.AcquisitionKind != DynamicDataAcquisitionKind.AiText)
+            ValidateRequest(recipe, result.Errors, allowLegacyPost);
+
+        if (recipe.ExtractionKind == DynamicDataExtractionKind.JsonPath &&
+            string.IsNullOrWhiteSpace(recipe.JsonPath))
+            result.Errors.Add("JSON 提取方案缺少 JsonPath。");
+
+        if (recipe.ExtractionKind is DynamicDataExtractionKind.CssText or DynamicDataExtractionKind.CssAttribute &&
+            !HasSelectors(recipe))
+            result.Errors.Add("网页提取方案至少需要一个 CSS 选择器。");
+
+        if (recipe.ExtractionKind == DynamicDataExtractionKind.CssAttribute &&
+            string.IsNullOrWhiteSpace(recipe.AttributeName))
+            result.Errors.Add("属性提取方案缺少属性名称。");
+
+        if (recipe.ExtractionKind == DynamicDataExtractionKind.Regex &&
+            string.IsNullOrWhiteSpace(recipe.RegexPattern))
+            result.Errors.Add("正则提取方案缺少表达式。");
+
+        if (recipe.CssSelectors?.Count > 20)
+            result.Errors.Add("CSS 选择器数量不能超过 20 个。");
+        if (recipe.CssSelectors?.Any(selector => selector?.Length > 2048) == true)
+            result.Errors.Add("单个 CSS 选择器不能超过 2048 个字符。");
+
+        ValidateWaitPolicy(recipe.BrowserDomWaitPolicy, result.Errors);
+        return result;
+    }
+
+    private static void ValidateRequest(
+        DynamicExtractionRecipe recipe,
+        List<string> errors,
+        bool allowLegacyPost)
+    {
+        if (!Uri.TryCreate(recipe.RequestUrl, UriKind.Absolute, out Uri? uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            errors.Add("请求地址必须是有效的 HTTP 或 HTTPS 地址。");
+        }
+
+        bool methodAllowed = string.Equals(recipe.Method, "GET", StringComparison.OrdinalIgnoreCase) ||
+            (allowLegacyPost && string.Equals(recipe.Method, "POST", StringComparison.OrdinalIgnoreCase));
+        if (!methodAllowed)
+            errors.Add("可视化动态数据方案目前只允许 GET 请求。");
+    }
+
+    private static bool HasSelectors(DynamicExtractionRecipe recipe) =>
+        recipe.CssSelectors?.Any(selector => !string.IsNullOrWhiteSpace(selector)) == true;
+
+    private static void ValidateWaitPolicy(BrowserDomWaitPolicy? policy, List<string> errors)
+    {
+        if (policy == null)
+        {
+            errors.Add("浏览器等待策略不能为空。");
+            return;
+        }
+
+        if (policy.NavigationTimeoutSeconds is < 1 or > 60)
+            errors.Add("页面导航超时必须在 1 到 60 秒之间。");
+        if (policy.ElementTimeoutSeconds is < 1 or > 60)
+            errors.Add("元素等待超时必须在 1 到 60 秒之间。");
+        if (policy.StabilizationMilliseconds is < 0 or > 5000)
+            errors.Add("元素稳定等待必须在 0 到 5000 毫秒之间。");
+    }
+}

@@ -58,6 +58,20 @@ public sealed class DynamicDataTests : IDisposable
     }
 
     [Fact]
+    public async Task LegacyRecipeNull_FetchValueAsyncStillWorks()
+    {
+        DynamicDataService.HttpSenderOverride = _ =>
+            Task.FromResult(JsonResponse("{\"temperature\":\"18\"}"));
+        var source = JsonSource();
+
+        string value = await DynamicDataService.FetchValueAsync(source, forceRefresh: true);
+
+        Assert.Null(source.Recipe);
+        Assert.Equal("18", value);
+        Assert.Equal("18", source.LastCachedValue);
+    }
+
+    [Fact]
     public void JsonPath_SelectedTreeNode_SavesFullPath()
     {
         const string raw = "{\"weather\":{\"daily\":[{\"temperature\":18}]}}";

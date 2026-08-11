@@ -5,11 +5,14 @@ using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using NewDesk.Models;
 using NewDesk.Models.Ai;
+using NewDesk.Models.DynamicData;
 using NewDesk.Models.Security;
 using NewDesk.Services.Ai;
+using NewDesk.Services.DynamicData;
 using NewDesk.Services.Security;
 
 namespace NewDesk.Services;
@@ -54,6 +57,11 @@ public static class DynamicDataService
     private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(10) };
     internal static Func<HttpRequestMessage, Task<HttpResponseMessage>>? HttpSenderOverride { get; set; }
     private static List<DynamicDataSource> _sources = new();
+    private static readonly DynamicDataFetcherRouter FetcherRouter = new(new IDynamicDataFetcher[]
+    {
+        new HttpApiDynamicDataFetcher(),
+        new AiTextDynamicDataFetcher()
+    });
 
     private static readonly HashSet<string> SensitiveHeaders = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -165,6 +173,14 @@ public static class DynamicDataService
 
     public static async Task<string> FetchValueAsync(DynamicDataSource source, bool forceRefresh = false)
     {
+        return await FetchValueAsync(source, forceRefresh, CancellationToken.None);
+    }
+
+    public static async Task<string> FetchValueAsync(
+        DynamicDataSource source,
+        bool forceRefresh,
+        CancellationToken cancellationToken)
+    {
         if (!forceRefresh && source.LastCachedTime.HasValue && source.CacheTtlMinutes > 0)
         {
             if (DateTime.Now - source.LastCachedTime.Value < TimeSpan.FromMinutes(source.CacheTtlMinutes))
@@ -178,57 +194,86 @@ public static class DynamicDataService
 
         try
         {
-            if (source.Type == DynamicDataSourceType.AiText)
+            DynamicFetchResult result = await FetcherRouter.FetchAsync(source, cancellationToken);
+            if (result.Success)
             {
-                return await FetchAiTextSourceAsync(source);
+                source.LastCachedValue = result.Value;
+                source.LastCachedTime = DateTime.Now;
+                if (!result.IsFromCache)
+                    source.LastSuccessfulTime = DateTime.Now;
+                source.LastError = string.IsNullOrWhiteSpace(result.Error) ? null : result.Error;
+                source.LastErrorTime = string.IsNullOrWhiteSpace(result.Error) ? null : DateTime.Now;
+                source.Health = result.Health;
+                source.LastValidatedTime = DateTime.Now;
+                if (source.Recipe != null && result.LastWorkingSelectorIndex.HasValue)
+                    source.Recipe.LastWorkingSelectorIndex = result.LastWorkingSelectorIndex;
+                SaveSourcesInternal(_sources);
+                return result.Value;
             }
-            else
+
+            source.LastError = result.Error;
+            source.LastErrorTime = DateTime.Now;
+            source.Health = result.Health;
+            if (!string.IsNullOrEmpty(source.LastCachedValue))
             {
-                return await FetchHttpSourceAsync(source);
+                source.Health = DynamicDataSourceHealth.Degraded;
+                return source.LastCachedValue;
             }
+            return "——";
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
             source.LastError = ex.Message;
             source.LastErrorTime = DateTime.Now;
+            source.Health = string.IsNullOrEmpty(source.LastCachedValue)
+                ? DynamicDataSourceHealth.Broken
+                : DynamicDataSourceHealth.Degraded;
             AppDataPath.LogError($"DynamicDataService.FetchValueAsync ({source.Name})", ex);
 
             return !string.IsNullOrEmpty(source.LastCachedValue) ? source.LastCachedValue : "——";
         }
     }
 
-    private static async Task<string> FetchHttpSourceAsync(DynamicDataSource source)
+    internal static async Task<DynamicFetchResult> FetchHttpRecipeAsync(
+        DynamicDataSource source,
+        CancellationToken cancellationToken)
     {
-        var testResult = await TestSourceAsync(source);
+        var testResult = await TestSourceAsync(source, cancellationToken);
         if (!testResult.Success)
-        {
-            source.LastError = testResult.Error;
-            source.LastErrorTime = DateTime.Now;
-            return !string.IsNullOrEmpty(source.LastCachedValue) ? source.LastCachedValue : "——";
-        }
+            return DynamicFetchResult.Failed(testResult.Error, rawContent: testResult.RawContent);
 
-        source.LastCachedValue = testResult.Value;
-        source.LastCachedTime = DateTime.Now;
-        source.LastSuccessfulTime = DateTime.Now;
-        source.LastError = null;
-        SaveSourcesInternal(_sources);
-        return testResult.Value;
+        return DynamicFetchResult.Succeeded(testResult.Value, testResult.RawContent);
     }
 
-    public static async Task<DynamicDataTestResult> TestSourceAsync(DynamicDataSource source)
+    public static async Task<DynamicDataTestResult> TestSourceAsync(
+        DynamicDataSource source,
+        CancellationToken cancellationToken = default)
     {
         try
         {
+            DynamicExtractionRecipe recipe = LegacyDynamicDataRecipeAdapter.Resolve(source);
+            DynamicExtractionRecipeValidationResult validation = DynamicExtractionRecipeValidator.Validate(
+                recipe,
+                allowLegacyPost: source.Recipe == null);
+            if (!validation.IsValid)
+                return new DynamicDataTestResult { Error = string.Join(" ", validation.Errors) };
+            if (recipe.AcquisitionKind != DynamicDataAcquisitionKind.HttpApi)
+                return new DynamicDataTestResult { Error = "该数据源不是 HTTP API 获取方案。" };
+
             bool hasSecrets = source.SecretHeaders.Count > 0;
-            EndpointSecurityPolicy.ValidateEndpoint(source.Url, hasSecrets);
-            using var request = CreateHttpRequest(source);
+            EndpointSecurityPolicy.ValidateEndpoint(recipe.RequestUrl, hasSecrets);
+            using var request = CreateHttpRequest(source, recipe);
             using var response = HttpSenderOverride != null
                 ? await HttpSenderOverride(request)
-                : await HttpClient.SendAsync(request);
+                : await HttpClient.SendAsync(request, cancellationToken);
             response.EnsureSuccessStatusCode();
 
-            string rawContent = await response.Content.ReadAsStringAsync();
-            var extraction = ExtractValue(rawContent, source.ExtractionType, source.ExtractionRule);
+            string rawContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            var extraction = Extract(rawContent, recipe);
             if (!extraction.IsSuccess)
             {
                 return new DynamicDataTestResult { RawContent = rawContent, Error = extraction.ErrorMessage };
@@ -250,17 +295,25 @@ public static class DynamicDataService
                 Value = (source.FormatPrefix ?? "") + transformed.Value + (source.FormatSuffix ?? "")
             };
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             return new DynamicDataTestResult { Error = ex.Message };
         }
     }
 
-    private static HttpRequestMessage CreateHttpRequest(DynamicDataSource source)
+    private static HttpRequestMessage CreateHttpRequest(
+        DynamicDataSource source,
+        DynamicExtractionRecipe recipe)
     {
         var request = new HttpRequestMessage(
-            source.Method.Equals("POST", StringComparison.OrdinalIgnoreCase) ? HttpMethod.Post : HttpMethod.Get,
-            source.Url);
+            source.Recipe == null && string.Equals(recipe.Method, "POST", StringComparison.OrdinalIgnoreCase)
+                ? HttpMethod.Post
+                : HttpMethod.Get,
+            recipe.RequestUrl);
         request.Headers.UserAgent.ParseAdd($"NewDesk/{AppVersionService.Version}");
 
         foreach (var pair in source.Headers)
@@ -279,12 +332,12 @@ public static class DynamicDataService
         return request;
     }
 
-    private static async Task<string> FetchAiTextSourceAsync(DynamicDataSource source)
+    internal static async Task<DynamicFetchResult> FetchAiTextRecipeAsync(
+        DynamicDataSource source,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(source.AiPrompt))
-        {
-            return source.LastCachedValue ?? "——";
-        }
+            return DynamicFetchResult.Failed("AI 动态文本缺少提示词。");
 
         AiProviderConfig? provider = null;
         if (!string.IsNullOrEmpty(source.AiProviderId))
@@ -294,11 +347,7 @@ public static class DynamicDataService
 
         provider ??= AiProviderRegistry.GetDefaultProvider();
         if (provider == null)
-        {
-            source.LastError = "No AI Provider available";
-            source.LastErrorTime = DateTime.Now;
-            return source.LastCachedValue ?? "——";
-        }
+            return DynamicFetchResult.Failed("No AI Provider available");
 
         bool isLocal = NetworkEndpointClassifier.IsLocalEndpoint(provider.BaseUrl);
         var settings = SettingsService.LoadSettings();
@@ -306,11 +355,9 @@ public static class DynamicDataService
         if (!isLocal)
         {
             if (!source.AllowBackgroundCloudRequests || !settings.AllowBackgroundCloudRequests)
-            {
-                source.LastError = "后台云端 AI 请求未获持久授权";
-                source.LastErrorTime = DateTime.Now;
-                return source.LastCachedValue ?? "——";
-            }
+                return DynamicFetchResult.Failed(
+                    "后台云端 AI 请求未获持久授权",
+                    DynamicDataSourceHealth.NeedsLogin);
         }
 
         var req = new AiTurnRequest
@@ -325,20 +372,13 @@ public static class DynamicDataService
             EnableTools = false
         };
 
-        var resp = await AiOrchestrator.ExecuteTurnAsync(req);
+        var resp = await AiOrchestrator.ExecuteTurnAsync(req, cancellationToken: cancellationToken);
         string result = (source.FormatPrefix ?? "") + (resp.Content ?? "").Trim() + (source.FormatSuffix ?? "");
 
         if (!string.IsNullOrEmpty(resp.Content))
-        {
-            source.LastCachedValue = result;
-            source.LastCachedTime = DateTime.Now;
-            source.LastSuccessfulTime = DateTime.Now;
-            source.LastError = null;
-            SaveSourcesInternal(_sources);
-            return result;
-        }
+            return DynamicFetchResult.Succeeded(result, resp.Content);
 
-        return source.LastCachedValue ?? "——";
+        return DynamicFetchResult.Failed("AI 服务未返回内容。");
     }
 
     public static ExtractionResult Extract(string rawContent, string extractionType, string rule)
@@ -375,8 +415,17 @@ public static class DynamicDataService
         return ExtractionResult.Success(rawContent);
     }
 
-    private static ExtractionResult ExtractValue(string rawContent, string extractionType, string rule) =>
-        Extract(rawContent, extractionType, rule);
+    public static ExtractionResult Extract(string rawContent, DynamicExtractionRecipe recipe)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        return recipe.ExtractionKind switch
+        {
+            DynamicDataExtractionKind.Raw => ExtractionResult.Success(rawContent),
+            DynamicDataExtractionKind.JsonPath => Extract(rawContent, "JsonPath", recipe.JsonPath ?? string.Empty),
+            DynamicDataExtractionKind.Regex => Extract(rawContent, "Regex", recipe.RegexPattern ?? string.Empty),
+            _ => ExtractionResult.Fail($"{recipe.ExtractionKind} 不能用于 HTTP API 响应提取。")
+        };
+    }
 
     public static List<DynamicDataSource> GetDefaultPresets()
     {

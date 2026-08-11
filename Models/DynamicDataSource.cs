@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
+using NewDesk.Models.DynamicData;
 
 namespace NewDesk.Models;
 
 public enum DynamicDataSourceType
 {
-    Http,
-    AiText
+    Http = 0,
+    AiText = 1,
+    WebPage = 2
 }
 
 public enum DynamicDataTransformMode
@@ -21,6 +23,14 @@ public class DynamicDataSource
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = string.Empty;
     public DynamicDataSourceType Type { get; set; } = DynamicDataSourceType.Http;
+
+    // Versioned acquisition configuration used by NewDesk 2.4+. When null, the
+    // legacy Url/ExtractionType/ExtractionRule fields remain authoritative.
+    public DynamicExtractionRecipe? Recipe { get; set; }
+    public string? SourcePageUrl { get; set; }
+    public string? SourceDisplayName { get; set; }
+    public DateTime? LastValidatedTime { get; set; }
+    public DynamicDataSourceHealth Health { get; set; } = DynamicDataSourceHealth.Unknown;
 
     // HTTP Source Config
     public string Url { get; set; } = string.Empty;
