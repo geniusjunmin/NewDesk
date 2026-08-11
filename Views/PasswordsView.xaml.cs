@@ -21,7 +21,12 @@ public partial class PasswordsView : UserControl
     public PasswordsView()
     {
         InitializeComponent();
-        Loaded += (s, e) => CheckVaultStateAndLoad();
+        LocalizationService.LocalizeTree(this);
+        Loaded += (_, _) =>
+        {
+            CheckVaultStateAndLoad();
+            LocalizationService.LocalizeTree(this);
+        };
     }
 
     public void FocusSearch()
@@ -170,6 +175,7 @@ public partial class PasswordsView : UserControl
 
         PasswordListView.ItemsSource = null;
         PasswordListView.ItemsSource = filtered;
+        Dispatcher.BeginInvoke(() => LocalizationService.LocalizeTree(PasswordListView), DispatcherPriority.Loaded);
 
         EmptyStateBorder.Visibility = _allPasswords.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         PasswordListView.Visibility = _allPasswords.Count == 0 ? Visibility.Collapsed : Visibility.Visible;

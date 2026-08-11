@@ -183,6 +183,10 @@ public static class LocalizationService
             foreach (object item in menu.Items)
                 if (item is DependencyObject dependencyItem) LocalizeRecursive(dependencyItem, visited);
         }
+        if (current is ListView { View: GridView gridView })
+        {
+            foreach (GridViewColumn column in gridView.Columns) LocalizeRecursive(column, visited);
+        }
     }
 
     private static void LocalizeObject(DependencyObject target)
@@ -195,6 +199,9 @@ public static class LocalizationService
                 break;
             case Run:
                 TranslateProperty(target, Run.TextProperty);
+                break;
+            case GridViewColumn:
+                TranslateProperty(target, GridViewColumn.HeaderProperty);
                 break;
         }
         if (target is ContentControl) TranslateProperty(target, ContentControl.ContentProperty);

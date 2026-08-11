@@ -149,6 +149,55 @@ public sealed class LocalizationTests
         Assert.Null(failure);
     }
 
+    [Fact]
+    public void GridViewColumnHeaders_AreLocalizedOutsideTheVisualTree()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                LocalizationService.Initialize("en-US");
+                var gridView = new GridView();
+                var column = new GridViewColumn { Header = "名称 / 平台" };
+                gridView.Columns.Add(column);
+                var listView = new ListView { View = gridView };
+
+                LocalizationService.LocalizeTree(listView);
+
+                Assert.Equal("Name/Platform", column.Header);
+            }
+            catch (Exception ex) { failure = ex; }
+            finally { LocalizationService.SetLanguage("zh-CN"); }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+    }
+
+    [Fact]
+    public void ReportedPasswordHelpAndDiagnosticsLabels_AreTranslated()
+    {
+        LocalizationService.Initialize("en-US");
+        try
+        {
+            string[] labels =
+            [
+                "复制账号", "复制密码", "编辑", "删除",
+                "? 帮助与关于", "快捷键指南", "设置检查：未发现明显问题"
+            ];
+
+            Assert.All(labels, label =>
+            {
+                string translated = LocalizationService.Translate(label);
+                Assert.NotEqual(label, translated);
+                Assert.DoesNotMatch("[\\u3400-\\u9fff]", translated);
+            });
+        }
+        finally { LocalizationService.SetLanguage("zh-CN"); }
+    }
+
     private static Dictionary<string, string> Load(string culture)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Resources", "Localization", $"strings.{culture}.json");

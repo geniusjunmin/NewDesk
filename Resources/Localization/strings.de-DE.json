@@ -606,6 +606,7 @@
     "设置 NewDesk 的启动方式与快捷键":  "Legen Sie die Startmethode und Tastenkombinationen für NewDesk fest",
     "设置保存失败: {0}":  "Einstellungen konnten nicht gespeichert werden: {0}",
     "设置检查：{0} 个错误，{1} 个警告":  "Setup-Prüfung: {0} Fehler, {1} Warnungen",
+    "设置检查：未发现明显问题":  "Einstellungsprüfung: Keine offensichtlichen Probleme gefunden",
     "设置检查：尚未运行":  "Setup-Prüfung: noch nicht ausgeführt",
     "设置引用的壁纸“{0}”已不存在。":  "Das Hintergrundbild „{0}“, auf das in der Einstellung verwiesen wird, existiert nicht mehr.",
     "深色":  "Dunkel",

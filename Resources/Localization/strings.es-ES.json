@@ -606,6 +606,7 @@
     "设置 NewDesk 的启动方式与快捷键":  "Configure el método de inicio y las teclas de acceso directo para NewDesk",
     "设置保存失败: {0}":  "No se pudo guardar la configuración: {0}",
     "设置检查：{0} 个错误，{1} 个警告":  "Comprobación de configuración: {0} errores, {1} advertencias",
+    "设置检查：未发现明显问题":  "Comprobación de configuración: no se encontraron problemas evidentes",
     "设置检查：尚未运行":  "Comprobación de configuración: aún no ejecutada",
     "设置引用的壁纸“{0}”已不存在。":  "El fondo de pantalla \"{0}\" al que hace referencia la configuración ya no existe.",
     "深色":  "oscuro",

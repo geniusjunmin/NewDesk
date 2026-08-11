@@ -11,6 +11,8 @@ public partial class HelpView : UserControl
     public HelpView()
     {
         InitializeComponent();
+        LocalizationService.LocalizeTree(this);
+        Loaded += (_, _) => LocalizationService.LocalizeTree(this);
     }
 
     private void OpenDataFolderButton_Click(object sender, RoutedEventArgs e)

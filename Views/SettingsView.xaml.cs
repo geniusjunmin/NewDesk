@@ -22,7 +22,24 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         LanguageComboBox.ItemsSource = LocalizationService.SupportedLanguages;
-        Loaded += (_, _) => LoadSettingsUI();
+        Loaded += SettingsView_Loaded;
+        Unloaded += SettingsView_Unloaded;
+    }
+
+    private void SettingsView_Loaded(object sender, RoutedEventArgs e)
+    {
+        LocalizationService.LanguageChanged -= LocalizationService_LanguageChanged;
+        LocalizationService.LanguageChanged += LocalizationService_LanguageChanged;
+        LoadSettingsUI();
+    }
+
+    private void SettingsView_Unloaded(object sender, RoutedEventArgs e) =>
+        LocalizationService.LanguageChanged -= LocalizationService_LanguageChanged;
+
+    private void LocalizationService_LanguageChanged(object? sender, EventArgs e)
+    {
+        RefreshDiagnosticsSummary();
+        LocalizationService.LocalizeTree(this);
     }
 
     private void LoadSettingsUI()
