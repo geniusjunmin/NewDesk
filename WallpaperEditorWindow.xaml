@@ -244,7 +244,7 @@
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal">
                         <Button Content="⚙ 专业编辑" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,8,0" Click="AdvancedModeButton_Click"/>
-                        <Button Content="✨ AI 帮我" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,8,0" Click="AiDesignButton_Click"/>
+                        <Button Content="✨ AI 帮我" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,8,0" Click="WizardAiHelpButton_Click"/>
                         <ToggleButton x:Name="WizardPreviewButton" Content="👁 预览" Padding="10,5" Margin="0,0,8,0" Click="WizardPreviewButton_Click"/>
                         <Button x:Name="WizardPreviousButton" Content="← 返回" Style="{StaticResource SecondaryButton}" Padding="12,5" Margin="0,0,8,0" Click="WizardPreviousButton_Click"/>
                         <Button x:Name="WizardNextButton" Content="下一步" Style="{StaticResource ModernButton}" Padding="12,5" Click="WizardNextButton_Click"/>
@@ -337,6 +337,7 @@
                         </WrapPanel>
                     </Grid>
                 </Border>
+                <controls:WallpaperWizardSuggestionCard x:Name="WizardSuggestionCard" Visibility="Collapsed" Margin="0,10,0,0"/>
             </StackPanel>
         </Grid>
 

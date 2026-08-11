@@ -6,6 +6,13 @@
             <TextBlock Text="添加内容" Style="{StaticResource Header1TextStyle}"/>
             <TextBlock Text="选择要显示的信息，NewDesk 会自动分组和安排位置。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,0,16"/>
 
+            <TextBlock Text="快速模板" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
+            <UniformGrid Columns="3" Margin="0,0,0,14">
+                <Button Content="极简" Tag="Minimal" Click="TemplateButton_Click" Margin="2"/>
+                <Button Content="办公" Tag="Office" Click="TemplateButton_Click" Margin="2"/>
+                <Button Content="信息" Tag="Information" Click="TemplateButton_Click" Margin="2"/>
+            </UniformGrid>
+
             <Button Tag="GregorianDate" Click="ContentButton_Click" Margin="0,0,0,8" HorizontalContentAlignment="Left" Padding="12">
                 <StackPanel><TextBlock Text="📅  公历日期" FontWeight="SemiBold"/><TextBlock Text="例如 2026-08-11" Style="{StaticResource CaptionTextStyle}" Margin="24,3,0,0"/></StackPanel>
             </Button>

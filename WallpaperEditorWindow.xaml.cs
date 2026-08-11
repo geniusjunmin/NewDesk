@@ -17,6 +17,7 @@ using NewDesk.Dialogs;
 using NewDesk.Controls;
 using NewDesk.Models;
 using NewDesk.Models.Ai.Configuration;
+using NewDesk.Models.DynamicData;
 using NewDesk.Services;
 using NewDesk.Services.Ai;
 using NewDesk.Services.Ai.Configuration;
@@ -50,6 +51,8 @@ public partial class WallpaperEditorWindow : Window
     private readonly WallpaperAlignmentGuideService _alignmentGuideService = new();
     private readonly WallpaperDesignDiagnosticsService _diagnosticsService = new();
     private readonly WallpaperDesktopCheckpointService _desktopCheckpointService = new();
+    private readonly WallpaperWizardSuggestionService _suggestionService = new();
+    private readonly WallpaperQuickTemplateService _quickTemplateService = new();
     private WallpaperImageAnalysisResult? _wizardImageAnalysis;
     private WallpaperDiagnosticReport _diagnosticReport = new();
     private WallpaperDesktopCheckpoint? _desktopCheckpoint;
@@ -75,6 +78,7 @@ public partial class WallpaperEditorWindow : Window
         WizardBackgroundPicker.ActionRequested += WizardBackgroundPicker_ActionRequested;
         WizardBackgroundPicker.RecentWallpaperRequested += WizardBackgroundPicker_RecentWallpaperRequested;
         WizardContentPicker.ContentRequested += WizardContentPicker_ContentRequested;
+        WizardContentPicker.TemplateRequested += WizardContentPicker_TemplateRequested;
         WizardQuickStylePanel.ContinueAddingRequested += (_, _) =>
         {
             _showWizardQuickStyle = false;
@@ -96,6 +100,7 @@ public partial class WallpaperEditorWindow : Window
         WizardReviewPanel.RerunRequested += (_, _) => UpdateReviewStep();
         WizardSavePanel.SaveRequested += WizardSavePanel_SaveRequested;
         WizardSavePanel.UndoDesktopRequested += WizardSavePanel_UndoDesktopRequested;
+        WizardSuggestionCard.ActionRequested += WizardSuggestionCard_ActionRequested;
 
         Loaded += WallpaperEditorWindow_Loaded;
     }
@@ -272,6 +277,7 @@ public partial class WallpaperEditorWindow : Window
         WizardNavigation.Visibility = wizard ? Visibility.Visible : Visibility.Collapsed;
         WizardRightPanel.Visibility = wizard ? Visibility.Visible : Visibility.Collapsed;
         WizardTopToolbar.Visibility = wizard ? Visibility.Visible : Visibility.Collapsed;
+        if (!wizard) WizardSuggestionCard.Visibility = Visibility.Collapsed;
 
         if (persist)
         {
@@ -329,6 +335,13 @@ public partial class WallpaperEditorWindow : Window
             WallpaperWizardStep.Save => ("✓", "保存并应用", _editorSession.IsDirty ? "草稿尚未保存。点击上方按钮写入壁纸配置。" : "当前壁纸已经保存。"),
             _ => ("✨", "继续完善", string.Empty)
         };
+        bool showSuggestion = step <= WallpaperWizardStep.Style;
+        WizardSuggestionCard.Visibility = showSuggestion ? Visibility.Visible : Visibility.Collapsed;
+        if (showSuggestion && _currentWallpaper != null)
+            WizardSuggestionCard.SetSuggestion(_suggestionService.GetSuggestion(
+                _currentWallpaper,
+                _wizardImageAnalysis,
+                DynamicDataService.LoadSources()));
         if (step == WallpaperWizardStep.Review) UpdateReviewStep();
         else UpdateFinalPreviewVisibility();
     }
@@ -586,6 +599,9 @@ public partial class WallpaperEditorWindow : Window
                 case WallpaperBackgroundPickerAction.Analyze:
                     await AnalyzeWizardBackgroundAsync();
                     break;
+                case WallpaperBackgroundPickerAction.AiDesign:
+                    AiDesignButton_Click(WizardBackgroundPicker, new RoutedEventArgs());
+                    break;
             }
         }
         catch (Exception ex)
@@ -731,6 +747,91 @@ public partial class WallpaperEditorWindow : Window
         _showWizardQuickStyle = true;
         RenderCanvasElements();
         MarkDirty();
+    }
+
+    private void WizardContentPicker_TemplateRequested(object? sender, WallpaperTemplateRequestedEventArgs e)
+    {
+        if (_currentWallpaper == null) return;
+        PushUndoSnapshot();
+        IReadOnlyList<TextElementState> added = _quickTemplateService.Apply(
+            _currentWallpaper,
+            e.Template,
+            DynamicDataService.LoadSources(),
+            _wizardImageAnalysis);
+        if (added.Count == 0)
+        {
+            ToastManager.Show("模板已存在", "当前壁纸已经包含这个模板的主要内容。", ToastType.Info);
+            return;
+        }
+        SelectElement(added[^1]);
+        _showWizardQuickStyle = true;
+        RenderCanvasElements();
+        MarkDirty();
+        ToastManager.Show("已添加模板", "模板内容已经自动排版，可继续自由调整。", ToastType.Success);
+    }
+
+    private void WizardSuggestionCard_ActionRequested(object? sender, WallpaperSuggestionActionEventArgs e)
+    {
+        if (_currentWallpaper == null) return;
+        switch (e.Action)
+        {
+            case WallpaperWizardSuggestionAction.AddDate:
+                AddWizardContent(WallpaperWizardContentKind.GregorianDate);
+                break;
+            case WallpaperWizardSuggestionAction.AddDynamicData:
+                AddWizardContent(WallpaperWizardContentKind.DynamicData);
+                break;
+            case WallpaperWizardSuggestionAction.UseDarkText:
+                PushUndoSnapshot();
+                foreach (TextElementState element in _currentWallpaper.TextElements.Where(element => element.IsVisible))
+                    element.Color = "#111111";
+                RenderCanvasElements();
+                MarkDirty();
+                break;
+            case WallpaperWizardSuggestionAction.RepairDynamicData:
+                TextElementState? broken = _currentWallpaper.TextElements.FirstOrDefault(element =>
+                    !string.IsNullOrWhiteSpace(element.DataSourceId) &&
+                    DynamicDataService.LoadSources().Any(source => source.Id == element.DataSourceId &&
+                        source.Health is DynamicDataSourceHealth.Broken or DynamicDataSourceHealth.NeedsLogin));
+                SelectElement(broken);
+                if (broken != null) WizardElementContextPanel_ChangeDynamicRequested(this, EventArgs.Empty);
+                break;
+            case WallpaperWizardSuggestionAction.ReviewLayout:
+                NavigateWizard(WallpaperWizardStep.Style);
+                break;
+        }
+    }
+
+    private void WizardAiHelpButton_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu();
+        var optimize = new MenuItem { Header = "✨ 优化当前布局" };
+        optimize.Click += (s, args) => AiOptimizeElementButton_Click(s ?? this, args);
+        var redesign = new MenuItem { Header = "重新设计整个桌面" };
+        redesign.Click += (s, args) => AiDesignButton_Click(s ?? this, args);
+        var typography = new MenuItem { Header = "调整颜色与字体" };
+        typography.Click += (_, _) => ImproveWizardColorsAndFonts();
+        menu.Items.Add(optimize);
+        menu.Items.Add(redesign);
+        menu.Items.Add(typography);
+        menu.PlacementTarget = sender as UIElement;
+        menu.IsOpen = true;
+    }
+
+    private void ImproveWizardColorsAndFonts()
+    {
+        if (_currentWallpaper == null || _currentWallpaper.TextElements.Count == 0) return;
+        PushUndoSnapshot();
+        HashSet<string> fonts = Fonts.SystemFontFamilies.Select(font => font.Source)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (TextElementState element in _currentWallpaper.TextElements.Where(element => element.IsVisible))
+        {
+            element.Color = GetWizardAutomaticTextColor();
+            if (!fonts.Contains(element.FontFamily)) element.FontFamily = "Microsoft YaHei";
+        }
+        RenderCanvasElements();
+        MarkDirty();
+        ToastManager.Show("已调整", "已根据背景优化文字颜色，并替换不可用字体。", ToastType.Success);
     }
 
     private void WizardQuickStylePanel_PositionRequested(object? sender, WallpaperQuickPositionEventArgs e)
@@ -1345,19 +1446,17 @@ public partial class WallpaperEditorWindow : Window
     {
         if (_currentWallpaper != null)
         {
-            _undoManager.PushSnapshot(_currentWallpaper.TextElements);
+            _undoManager.PushSnapshot(_currentWallpaper);
         }
     }
 
     private void UndoButton_Click(object sender, RoutedEventArgs e)
     {
         if (_currentWallpaper == null) return;
-        var prev = _undoManager.Undo(_currentWallpaper.TextElements);
+        WallpaperState? prev = _undoManager.Undo(_currentWallpaper);
         if (prev != null)
         {
-            _currentWallpaper.TextElements = prev;
-            RestoreSelectedElementAfterHistoryChange();
-            RenderCanvasElements();
+            ApplyWallpaperHistoryState(prev);
             MarkDirty();
         }
     }
@@ -1365,26 +1464,26 @@ public partial class WallpaperEditorWindow : Window
     private void RedoButton_Click(object sender, RoutedEventArgs e)
     {
         if (_currentWallpaper == null) return;
-        var next = _undoManager.Redo(_currentWallpaper.TextElements);
+        WallpaperState? next = _undoManager.Redo(_currentWallpaper);
         if (next != null)
         {
-            _currentWallpaper.TextElements = next;
-            RestoreSelectedElementAfterHistoryChange();
-            RenderCanvasElements();
+            ApplyWallpaperHistoryState(next);
             MarkDirty();
         }
     }
 
-    private void RestoreSelectedElementAfterHistoryChange()
+    private void ApplyWallpaperHistoryState(WallpaperState restored)
     {
-        if (_currentWallpaper == null) return;
-        Guid? selectedId = _editorSession?.SelectedElementId ?? _selectedElement?.Id;
+        if (_editorSession == null) return;
+        Guid? selectedId = _selectedElement?.Id ?? _editorSession.SelectedElementId;
+        _editorSession.ReplaceWorkingWallpaper(restored, markDirty: true, clearUndo: false);
+        _currentWallpaper = _editorSession.WorkingWallpaper;
         _selectedElement = selectedId.HasValue
             ? _currentWallpaper.TextElements.FirstOrDefault(element => element.Id == selectedId.Value)
             : null;
-        if (_editorSession?.FocusElementId is Guid focusId &&
-            _currentWallpaper.TextElements.All(element => element.Id != focusId))
-            WallpaperFocusModeService.Exit(_editorSession);
+        _editorSession.SelectedElementId = _selectedElement?.Id;
+        ReloadWizardBackground();
+        UpdatePropertiesPanel();
     }
 
     private void UpdateUndoRedoButtons()
@@ -1420,14 +1519,14 @@ public partial class WallpaperEditorWindow : Window
             ? PreserveContentAndApplyDesign(_currentWallpaper, dialog.Draft)
             : dialog.Draft;
         if (_editorSession == null) return;
-        _editorSession.ReplaceWorkingWallpaper(draft);
+        if (_currentWallpaper != null) _undoManager.PushSnapshot(_currentWallpaper);
+        _editorSession.ReplaceWorkingWallpaper(draft, markDirty: true, clearUndo: false);
         _currentWallpaper = _editorSession.WorkingWallpaper;
         _selectedElement = null;
-        ApplyEditorBackground(_currentWallpaper);
-        RenderCanvasElements();
+        ReloadWizardBackground();
         UpdatePropertiesPanel();
-        _isDirty = true;
-        UpdateWindowTitle();
+        MarkDirty();
+        NavigateWizard(WallpaperWizardStep.Style);
     }
 
     private static WallpaperState PreserveContentAndApplyDesign(WallpaperState original, WallpaperState design)
@@ -1512,15 +1611,14 @@ public partial class WallpaperEditorWindow : Window
             }
 
             Guid? selectedId = _selectedElement?.Id;
-            _undoManager.PushSnapshot(_currentWallpaper.TextElements);
+            _undoManager.PushSnapshot(_currentWallpaper);
             _currentWallpaper.TextElements = result.Draft.TextElements;
             _selectedElement = selectedId == null
                 ? null
                 : _currentWallpaper.TextElements.FirstOrDefault(element => element.Id == selectedId.Value);
-            _isDirty = true;
             RenderCanvasElements();
             UpdatePropertiesPanel();
-            UpdateWindowTitle();
+            MarkDirty();
             ToastManager.Show(
                 result.UsedLocalFallback ? "已使用安全排版完成优化" : "AI 已优化全部布局",
                 result.Summary,

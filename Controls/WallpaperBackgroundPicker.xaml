@@ -7,6 +7,7 @@
             <TextBlock Text="图片会按屏幕比例裁剪，不会被拉伸变形。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,0,16"/>
 
             <Button Content="🖼  选择本地图片" Style="{StaticResource ModernButton}" Click="ImageButton_Click" Margin="0,0,0,10"/>
+            <Button Content="✨ AI 帮我设计整个桌面" Style="{StaticResource SecondaryButton}" Click="AiDesignButton_Click" Margin="0,0,0,10"/>
             <UniformGrid Columns="2" Margin="0,0,0,14">
                 <Button Content="■  纯色" Style="{StaticResource SecondaryButton}" Click="SolidButton_Click" Margin="0,0,5,0"/>
                 <Button Content="◩  渐变" Style="{StaticResource SecondaryButton}" Click="GradientButton_Click" Margin="5,0,0,0"/>

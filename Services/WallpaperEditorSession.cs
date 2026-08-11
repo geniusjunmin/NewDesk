@@ -55,14 +55,17 @@ public sealed class WallpaperEditorSession
         return OriginalWallpaper;
     }
 
-    public void ReplaceWorkingWallpaper(WallpaperState workingWallpaper, bool markDirty = true)
+    public void ReplaceWorkingWallpaper(
+        WallpaperState workingWallpaper,
+        bool markDirty = true,
+        bool clearUndo = true)
     {
         ArgumentNullException.ThrowIfNull(workingWallpaper);
         WorkingWallpaper = DeepClone(workingWallpaper);
         SelectedElementId = null;
         FocusElementId = null;
         ReviewPassed = false;
-        UndoManager.Clear();
+        if (clearUndo) UndoManager.Clear();
         if (markDirty) IsDirty = true;
     }
 
