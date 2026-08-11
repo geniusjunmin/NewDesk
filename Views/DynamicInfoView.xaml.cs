@@ -10,6 +10,7 @@ using NewDesk.Models;
 using NewDesk.Models.DynamicData;
 using NewDesk.Services;
 using NewDesk.Services.Ai;
+using NewDesk.Services.DynamicData;
 
 namespace NewDesk.Views;
 
@@ -168,6 +169,11 @@ public partial class DynamicInfoView : UserControl
     private void EditSourceButton_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: DynamicDataSource source }) return;
+        if (ShouldRepair(source))
+        {
+            RepairSource(source);
+            return;
+        }
         ToastManager.Show("编辑动态信息", $"将打开“{source.Name}”的高级设置。", ToastType.Info);
     }
 
@@ -176,8 +182,12 @@ public partial class DynamicInfoView : UserControl
         if (sender is not Button { Tag: DynamicDataSource source } button) return;
 
         var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
-        var advanced = new MenuItem { Header = "高级设置", Tag = source };
-        advanced.Click += (_, _) => EditSource(source);
+        var advanced = new MenuItem { Header = ShouldRepair(source) ? "重新选择" : "高级设置", Tag = source };
+        advanced.Click += (_, _) =>
+        {
+            if (ShouldRepair(source)) RepairSource(source);
+            else EditSource(source);
+        };
         var delete = new MenuItem { Header = "删除", Tag = source };
         delete.Click += (_, _) => DeleteSource(source);
         menu.Items.Add(advanced);
@@ -188,6 +198,29 @@ public partial class DynamicInfoView : UserControl
 
     private void EditSource(DynamicDataSource source) =>
         ToastManager.Show("高级设置", $"将打开“{source.Name}”的高级数据源编辑器。", ToastType.Info);
+
+    private void RepairSource(DynamicDataSource source)
+    {
+        string? initialUrl = source.SourcePageUrl;
+        if (string.IsNullOrWhiteSpace(initialUrl)) initialUrl = source.Recipe?.RequestUrl;
+        if (string.IsNullOrWhiteSpace(initialUrl)) initialUrl = source.Url;
+        var picker = new WebDataPickerWindow(initialUrl) { Owner = Window.GetWindow(this) };
+        if (picker.ShowDialog() != true || picker.SelectedElement == null ||
+            picker.DiscoveryResult?.RecommendedCandidate == null) return;
+
+        DynamicDataDiscoveryCandidate candidate = picker.DiscoveryResult.RecommendedCandidate;
+        DynamicDataSourceRepairService.ApplyVerifiedRepair(
+            source,
+            picker.SelectedElement,
+            candidate,
+            DateTime.Now);
+        SaveSources("动态信息获取方式已更新，桌面绑定保持不变。");
+    }
+
+    private static bool ShouldRepair(DynamicDataSource source) =>
+        source.Health is DynamicDataSourceHealth.Broken or DynamicDataSourceHealth.Degraded &&
+        (source.Recipe?.AcquisitionKind is DynamicDataAcquisitionKind.StaticHtml or DynamicDataAcquisitionKind.BrowserDom ||
+         !string.IsNullOrWhiteSpace(source.SourcePageUrl));
 
     private void DeleteSource(DynamicDataSource source)
     {
@@ -229,6 +262,7 @@ public partial class DynamicInfoView : UserControl
         public required string UpdatedText { get; init; }
         public required string StatusText { get; init; }
         public required Brush StatusBrush { get; init; }
+        public required string PrimaryActionText { get; init; }
 
         public static SourceCardViewModel Create(DynamicDataSource source)
         {
@@ -256,7 +290,12 @@ public partial class DynamicInfoView : UserControl
                     DynamicDataSourceHealth.Broken => Brushes.IndianRed,
                     DynamicDataSourceHealth.NeedsLogin => Brushes.DarkOrange,
                     _ => Brushes.SlateGray
-                }
+                },
+                PrimaryActionText = health is DynamicDataSourceHealth.Broken or DynamicDataSourceHealth.Degraded &&
+                    (source.Recipe?.AcquisitionKind is DynamicDataAcquisitionKind.StaticHtml or DynamicDataAcquisitionKind.BrowserDom ||
+                     !string.IsNullOrWhiteSpace(source.SourcePageUrl))
+                    ? "重新选择"
+                    : "编辑"
             };
         }
 

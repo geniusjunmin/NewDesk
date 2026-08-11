@@ -55,3 +55,38 @@ internal sealed class StaticHtmlDynamicDataFetcher : IDynamicDataFetcher
             lastWorkingSelectorIndex: extraction.LastWorkingSelectorIndex);
     }
 }
+
+internal sealed class BrowserDomDynamicDataFetcher : IDynamicDataFetcher
+{
+    private readonly BrowserDomExtractionService _extractionService;
+
+    public BrowserDomDynamicDataFetcher(BrowserDomExtractionService? extractionService = null)
+    {
+        _extractionService = extractionService ?? BrowserDomExtractionService.Instance;
+    }
+
+    public DynamicDataAcquisitionKind AcquisitionKind => DynamicDataAcquisitionKind.BrowserDom;
+
+    public async Task<DynamicFetchResult> FetchAsync(
+        DynamicDataSource source,
+        CancellationToken cancellationToken)
+    {
+        DynamicExtractionRecipe recipe = LegacyDynamicDataRecipeAdapter.Resolve(source);
+        BrowserDomExtractionResult extraction = await _extractionService.ExtractAsync(recipe, cancellationToken);
+        if (!extraction.Success)
+            return DynamicFetchResult.Failed(extraction.Error, extraction.Health);
+
+        DynamicValueTransformResult transformed = DynamicValueTransformService.Apply(
+            extraction.Value,
+            source.TransformMode,
+            source.TransformScript);
+        if (!transformed.IsSuccess)
+            return DynamicFetchResult.Failed(transformed.Error);
+
+        string value = (source.FormatPrefix ?? string.Empty) + transformed.Value + (source.FormatSuffix ?? string.Empty);
+        return DynamicFetchResult.Succeeded(
+            value,
+            health: DynamicDataSourceHealth.Healthy,
+            lastWorkingSelectorIndex: extraction.LastWorkingSelectorIndex);
+    }
+}

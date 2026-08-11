@@ -34,8 +34,8 @@ public static class DynamicDataDiscoveryRanker
         if (candidate.ValidationResult.IndependentlyVerified) score += 30;
         score += candidate.ValidationResult.UniqueMatch ? 20 : -20;
         if (candidate.ValidationResult.NeedsAuthentication) score -= 40;
-        if (candidate.Recipe.CssSelectors.Any(selector =>
-            selector.Contains(":nth-child", StringComparison.OrdinalIgnoreCase))) score -= 20;
+        if (candidate.Recipe.CssSelectors?.Any(selector =>
+            selector.Contains(":nth-child", StringComparison.OrdinalIgnoreCase)) == true) score -= 20;
         if (!candidate.ValidationResult.IsValid) score -= 30;
         return Math.Clamp(score, 0, 100);
     }

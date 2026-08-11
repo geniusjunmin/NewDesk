@@ -61,6 +61,7 @@ public static class DynamicDataService
     {
         new HttpApiDynamicDataFetcher(),
         new StaticHtmlDynamicDataFetcher(),
+        new BrowserDomDynamicDataFetcher(),
         new AiTextDynamicDataFetcher()
     });
 
@@ -196,31 +197,9 @@ public static class DynamicDataService
         try
         {
             DynamicFetchResult result = await FetcherRouter.FetchAsync(source, cancellationToken);
-            if (result.Success)
-            {
-                source.LastCachedValue = result.Value;
-                source.LastCachedTime = DateTime.Now;
-                if (!result.IsFromCache)
-                    source.LastSuccessfulTime = DateTime.Now;
-                source.LastError = string.IsNullOrWhiteSpace(result.Error) ? null : result.Error;
-                source.LastErrorTime = string.IsNullOrWhiteSpace(result.Error) ? null : DateTime.Now;
-                source.Health = result.Health;
-                source.LastValidatedTime = DateTime.Now;
-                if (source.Recipe != null && result.LastWorkingSelectorIndex.HasValue)
-                    source.Recipe.LastWorkingSelectorIndex = result.LastWorkingSelectorIndex;
-                SaveSourcesInternal(_sources);
-                return result.Value;
-            }
-
-            source.LastError = result.Error;
-            source.LastErrorTime = DateTime.Now;
-            source.Health = result.Health;
-            if (!string.IsNullOrEmpty(source.LastCachedValue))
-            {
-                source.Health = DynamicDataSourceHealth.Degraded;
-                return source.LastCachedValue;
-            }
-            return "——";
+            DynamicFetchResult resolved = DynamicDataFetchStateResolver.Apply(source, result, DateTime.Now);
+            SaveSourcesInternal(_sources);
+            return resolved.Success ? resolved.Value : "——";
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -234,6 +213,7 @@ public static class DynamicDataService
                 ? DynamicDataSourceHealth.Broken
                 : DynamicDataSourceHealth.Degraded;
             AppDataPath.LogError($"DynamicDataService.FetchValueAsync ({source.Name})", ex);
+            SaveSourcesInternal(_sources);
 
             return !string.IsNullOrEmpty(source.LastCachedValue) ? source.LastCachedValue : "——";
         }

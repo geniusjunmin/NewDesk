@@ -41,6 +41,9 @@ public static class DynamicExtractionRecipeValidator
         if (recipe.ExtractionKind == DynamicDataExtractionKind.CssAttribute &&
             string.IsNullOrWhiteSpace(recipe.AttributeName))
             result.Errors.Add("属性提取方案缺少属性名称。");
+        if (recipe.ExtractionKind == DynamicDataExtractionKind.CssAttribute &&
+            IsBlockedAttribute(recipe.AttributeName))
+            result.Errors.Add("该网页属性可能包含表单值或可执行内容，禁止提取。");
 
         if (recipe.ExtractionKind == DynamicDataExtractionKind.Regex &&
             string.IsNullOrWhiteSpace(recipe.RegexPattern))
@@ -52,6 +55,7 @@ public static class DynamicExtractionRecipeValidator
             result.Errors.Add("单个 CSS 选择器不能超过 2048 个字符。");
 
         ValidateWaitPolicy(recipe.BrowserDomWaitPolicy, result.Errors);
+        ValidateFingerprint(recipe.ElementFingerprint, result.Errors);
         return result;
     }
 
@@ -89,5 +93,33 @@ public static class DynamicExtractionRecipeValidator
             errors.Add("元素等待超时必须在 1 到 60 秒之间。");
         if (policy.StabilizationMilliseconds is < 0 or > 5000)
             errors.Add("元素稳定等待必须在 0 到 5000 毫秒之间。");
+    }
+
+    private static bool IsBlockedAttribute(string? attributeName) =>
+        string.IsNullOrWhiteSpace(attributeName) ||
+        attributeName.Equals("value", StringComparison.OrdinalIgnoreCase) ||
+        attributeName.Equals("srcdoc", StringComparison.OrdinalIgnoreCase) ||
+        attributeName.Equals("style", StringComparison.OrdinalIgnoreCase) ||
+        attributeName.StartsWith("on", StringComparison.OrdinalIgnoreCase);
+
+    private static void ValidateFingerprint(DomElementFingerprint? fingerprint, List<string> errors)
+    {
+        if (fingerprint == null) return;
+        if ((fingerprint.TagName?.Length ?? 0) > 64 ||
+            (fingerprint.ParentTag?.Length ?? 0) > 64 ||
+            (fingerprint.NearbyText?.Length ?? 0) > 512)
+            errors.Add("DOM 指纹字段超过安全长度限制。");
+        if ((fingerprint.StableAttributes?.Count ?? 0) > 12 ||
+            fingerprint.StableAttributes?.Any(pair => pair.Key.Length > 128 || (pair.Value?.Length ?? 0) > 512) == true)
+            errors.Add("DOM 指纹属性超过安全数量或长度限制。");
+        if (fingerprint.StableAttributes?.Keys.Any(key =>
+            key.Contains("auth", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("token", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("secret", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("session", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("csrf", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("cookie", StringComparison.OrdinalIgnoreCase) ||
+            key.Contains("pass", StringComparison.OrdinalIgnoreCase)) == true)
+            errors.Add("DOM 指纹不能包含认证或会话属性。");
     }
 }

@@ -50,5 +50,14 @@ public sealed class DynamicExtractionRecipe
     public string? RegexPattern { get; set; }
     public BrowserDomWaitPolicy BrowserDomWaitPolicy { get; set; } = new();
     public string? ExpectedValueFingerprint { get; set; }
+    public DomElementFingerprint? ElementFingerprint { get; set; }
     public int? LastWorkingSelectorIndex { get; set; }
+}
+
+public sealed class DomElementFingerprint
+{
+    public string TagName { get; set; } = string.Empty;
+    public Dictionary<string, string> StableAttributes { get; set; } = new();
+    public string NearbyText { get; set; } = string.Empty;
+    public string ParentTag { get; set; } = string.Empty;
 }

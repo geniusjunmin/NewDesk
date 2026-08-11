@@ -89,7 +89,8 @@ public sealed class WebDataDiscoveryService
                     RequestUrl = selection.PageUrl,
                     Method = "GET",
                     CssSelectors = selectors.Take(5).ToList(),
-                    ExpectedValueFingerprint = ValueFingerprintService.Create(selection.SelectedText)
+                    ExpectedValueFingerprint = ValueFingerprintService.Create(selection.SelectedText),
+                    ElementFingerprint = CreateElementFingerprint(selection)
                 };
                 StaticHtmlExtractionResult staticResult = await _staticHtmlExtractor.ExtractExpectedAsync(
                     staticRecipe,
@@ -203,7 +204,8 @@ public sealed class WebDataDiscoveryService
             RequestUrl = selection.PageUrl,
             Method = "GET",
             CssSelectors = selectors.Take(5).ToList(),
-            ExpectedValueFingerprint = ValueFingerprintService.Create(selection.SelectedText)
+            ExpectedValueFingerprint = ValueFingerprintService.Create(selection.SelectedText),
+            ElementFingerprint = CreateElementFingerprint(selection)
         };
         bool unique = selection.SelectorCandidateDetails.Any(candidate =>
             candidate.MatchCount == 1 || candidate.SelectedValueMatchCount == 1);
@@ -226,6 +228,31 @@ public sealed class WebDataDiscoveryService
             Warning = "此网站需要后台加载页面，刷新开销较高。"
         });
     }
+
+    private static DomElementFingerprint CreateElementFingerprint(WebElementSelection selection)
+    {
+        var attributes = selection.AttributeCandidates
+            .Where(pair => !IsSensitiveAttributeName(pair.Key) && pair.Value.Length <= 512)
+            .Take(12)
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+        return new DomElementFingerprint
+        {
+            TagName = selection.TagName[..Math.Min(selection.TagName.Length, 64)],
+            StableAttributes = attributes,
+            NearbyText = selection.NearbyText[..Math.Min(selection.NearbyText.Length, 512)],
+            ParentTag = (selection.ParentTag ?? string.Empty)[..Math.Min(selection.ParentTag?.Length ?? 0, 64)]
+        };
+    }
+
+    private static bool IsSensitiveAttributeName(string name) =>
+        name.Contains("auth", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("token", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("secret", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("session", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("csrf", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("cookie", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("pass", StringComparison.OrdinalIgnoreCase) ||
+        name.Contains("bearer", StringComparison.OrdinalIgnoreCase);
 
     private sealed record NetworkMatch(
         WebNetworkResponseCandidate Response,
