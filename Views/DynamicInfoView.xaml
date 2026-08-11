@@ -77,9 +77,9 @@
                                         <Button Content="刷新" Style="{StaticResource SecondaryButton}" Margin="3"
                                                 Tag="{Binding Source}" Click="RefreshSourceButton_Click"/>
                                         <Button Content="添加到桌面" Style="{StaticResource ModernButton}" Margin="3"
-                                                Tag="{Binding Source}" Click="AddToDesktopButton_Click"/>
+                                                Tag="{Binding Source}" Click="AddToDesktopReviewButton_Click"/>
                                         <Button Content="{Binding PrimaryActionText}" Style="{StaticResource SecondaryButton}" Margin="3"
-                                                Tag="{Binding Source}" Click="EditSourceButton_Click"/>
+                                                Tag="{Binding Source}" Click="EditAdvancedButton_Click"/>
                                         <Button Content="⋯" Style="{StaticResource SecondaryButton}" Margin="3"
                                                 MinWidth="42" Tag="{Binding Source}" Click="MoreSourceButton_Click"/>
                                     </WrapPanel>

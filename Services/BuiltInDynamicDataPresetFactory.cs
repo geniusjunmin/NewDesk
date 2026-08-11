@@ -5,6 +5,13 @@ namespace NewDesk.Services;
 
 public static class BuiltInDynamicDataPresetFactory
 {
+    public static bool IsWeather(DynamicDataSource source) =>
+        source.Name.Contains("天气", StringComparison.OrdinalIgnoreCase) ||
+        source.Name.Contains("天气", StringComparison.OrdinalIgnoreCase) ||
+        source.SourceDisplayName?.Contains("weather", StringComparison.OrdinalIgnoreCase) == true ||
+        source.Recipe?.RequestUrl.Contains("open-meteo.com", StringComparison.OrdinalIgnoreCase) == true ||
+        source.Recipe?.RequestUrl.Contains("wttr.in", StringComparison.OrdinalIgnoreCase) == true;
+
     public static DynamicDataSource CreateWeather(string city, string? id = null)
     {
         string normalizedCity = string.IsNullOrWhiteSpace(city) ? "London" : city.Trim();

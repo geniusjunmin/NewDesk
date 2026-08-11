@@ -56,20 +56,25 @@ public partial class DynamicInfoView : UserControl
     }
 
     private void EmptyWebSelectionButton_Click(object sender, RoutedEventArgs e) =>
-        HandleAddChoice(AddDynamicDataChoice.WebSelection);
+        OpenWebDataPickerReview();
 
     private void EmptyAiButton_Click(object sender, RoutedEventArgs e) =>
         HandleAddChoice(AddDynamicDataChoice.AiText);
 
     private void HandleAddChoice(AddDynamicDataChoice choice)
     {
+        if (choice == AddDynamicDataChoice.AdvancedApi)
+        {
+            OpenNewAdvancedSource();
+            return;
+        }
         switch (choice)
         {
             case AddDynamicDataChoice.Weather:
                 AddWeatherSource();
                 break;
             case AddDynamicDataChoice.WebSelection:
-                OpenWebDataPicker();
+                OpenWebDataPickerReview();
                 break;
             case AddDynamicDataChoice.AiText:
                 AddAiTextSource();
@@ -186,7 +191,7 @@ public partial class DynamicInfoView : UserControl
         advanced.Click += (_, _) =>
         {
             if (ShouldRepair(source)) RepairSource(source);
-            else EditSource(source);
+            else OpenAdvancedEditor(source);
         };
         var delete = new MenuItem { Header = "删除", Tag = source };
         delete.Click += (_, _) => DeleteSource(source);
@@ -250,6 +255,88 @@ public partial class DynamicInfoView : UserControl
         RefreshCards();
         ToastManager.Show("已保存", successMessage, ToastType.Success);
         return true;
+    }
+
+    private void OpenWebDataPickerReview()
+    {
+        var picker = new WebDataPickerWindow { Owner = Window.GetWindow(this) };
+        if (picker.ShowDialog() != true || picker.SelectedElement == null ||
+            picker.DiscoveryResult?.RecommendedCandidate == null) return;
+
+        var review = new DynamicDataReviewDialog(picker.SelectedElement, picker.DiscoveryResult)
+        {
+            Owner = Window.GetWindow(this)
+        };
+        if (review.ShowDialog() != true || review.ResultSource == null) return;
+
+        DynamicDataSource source = review.ResultSource;
+        _sources.Add(source);
+        if (!SaveSources("动态信息已保存。"))
+        {
+            _sources.Remove(source);
+            return;
+        }
+        if (review.AddToDesktop) AddSourceToDesktop(source);
+    }
+
+    private void AddToDesktopReviewButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: DynamicDataSource source }) AddSourceToDesktop(source);
+    }
+
+    private void EditAdvancedButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: DynamicDataSource source }) return;
+        if (ShouldRepair(source)) RepairSource(source);
+        else OpenAdvancedEditor(source);
+    }
+
+    private void OpenNewAdvancedSource()
+    {
+        var editor = new AdvancedDataSourceEditorWindow { Owner = Window.GetWindow(this) };
+        if (editor.ShowDialog() != true || editor.ResultSource == null) return;
+        _sources.Add(editor.ResultSource);
+        if (!SaveSources("高级动态信息已保存。")) _sources.Remove(editor.ResultSource);
+    }
+
+    private void OpenAdvancedEditor(DynamicDataSource source)
+    {
+        var editor = new AdvancedDataSourceEditorWindow(source) { Owner = Window.GetWindow(this) };
+        if (editor.ShowDialog() != true || editor.ResultSource == null) return;
+        int index = _sources.IndexOf(source);
+        if (index < 0) return;
+        _sources[index] = editor.ResultSource;
+        if (!SaveSources("动态信息设置已更新。")) _sources[index] = source;
+    }
+
+    private void AddSourceToDesktop(DynamicDataSource source)
+    {
+        List<WallpaperState> wallpapers = WallpaperService.LoadWallpapers();
+        var settings = SettingsService.LoadSettings();
+        WallpaperDynamicDataIntegrationResult integration = WallpaperDynamicDataIntegrationService.Add(
+            wallpapers,
+            settings.CurrentWallpaperName,
+            source);
+        if (!integration.IsSuccess || integration.Wallpaper == null)
+        {
+            ToastManager.Show("无法添加到桌面", integration.Error, ToastType.Error);
+            return;
+        }
+
+        OperationResult saveResult = WallpaperService.SaveWallpapers(wallpapers);
+        if (!saveResult.IsSuccess)
+        {
+            integration.Wallpaper.TextElements.Remove(integration.Element!);
+            ToastManager.Show("无法保存壁纸", saveResult.Message, ToastType.Error);
+            return;
+        }
+
+        ToastManager.Show("已添加到桌面", $"“{source.Name}”已绑定到当前壁纸。", ToastType.Success);
+        var editor = new WallpaperEditorWindow(integration.Wallpaper)
+        {
+            Owner = Window.GetWindow(this)
+        };
+        editor.ShowDialog();
     }
 
     public sealed class SourceCardViewModel

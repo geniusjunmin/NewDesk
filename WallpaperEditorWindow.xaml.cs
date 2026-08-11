@@ -69,6 +69,22 @@ public partial class WallpaperEditorWindow : Window
             LoadWallpapersList();
             LoadRotationSettings();
 
+            // A caller may pass a wallpaper instance loaded before this window.
+            // Rebind it to the editor's persisted collection so subsequent Save
+            // and Apply operations commit the exact object shown in the preview.
+            if (_currentWallpaper != null)
+            {
+                WallpaperState requested = _currentWallpaper;
+                _currentWallpaper = _wallpapers.FirstOrDefault(item =>
+                    string.Equals(item.Name, requested.Name, StringComparison.Ordinal));
+                if (_currentWallpaper == null)
+                {
+                    _currentWallpaper = requested;
+                    _wallpapers.Add(requested);
+                    FilterWallpaperList();
+                }
+            }
+
             if (_currentWallpaper == null && _wallpapers.Count > 0)
             {
                 SelectWallpaper(_wallpapers[0]);

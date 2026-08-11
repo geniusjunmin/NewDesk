@@ -8,6 +8,7 @@ using NewDesk.Dialogs;
 using NewDesk.Models;
 using NewDesk.Models.Ai;
 using NewDesk.Models.Ai.Configuration;
+using NewDesk.Models.DynamicData;
 using NewDesk.Services.Ai;
 using NewDesk.Services.Ai.Tools;
 using NewDesk.Services.Security;
@@ -193,6 +194,36 @@ public static class AutomatedTestRunner
                 var wizard = new SetupWizardWindow(settings);
                 var addDynamicData = new AddDynamicDataDialog();
                 var webDataPicker = new WebDataPickerWindow("https://example.test");
+                var advancedDataSource = new AdvancedDataSourceEditorWindow();
+                var review = new DynamicDataReviewDialog(
+                    new WebElementSelection
+                    {
+                        PageUrl = "https://example.test",
+                        PageTitle = "Test page",
+                        SelectedText = "18°C",
+                        NearbyText = "Temperature"
+                    },
+                    new DynamicDataDiscoveryResult
+                    {
+                        Candidates =
+                        [
+                            new DynamicDataDiscoveryCandidate
+                            {
+                                Id = "static-test",
+                                AcquisitionKind = DynamicDataAcquisitionKind.StaticHtml,
+                                DisplayValue = "18°C",
+                                StabilityRating = DynamicDataStabilityRating.High,
+                                Recipe = new DynamicExtractionRecipe
+                                {
+                                    AcquisitionKind = DynamicDataAcquisitionKind.StaticHtml,
+                                    ExtractionKind = DynamicDataExtractionKind.CssText,
+                                    RequestUrl = "https://example.test",
+                                    CssSelectors = ["#temperature"]
+                                },
+                                ValidationResult = new DynamicDataCandidateValidation { IsValid = true }
+                            }
+                        ]
+                    });
 
                 var testElem = new TextElementState { Text = "Test API", DynamicType = "Api" };
                 var apiWizard = new ApiDataWizardWindow(testElem);

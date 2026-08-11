@@ -1,6 +1,7 @@
 # Build results & IDE output
 bin/
 obj/
+.codex-build/
 .vs/
 *.user
 *.userosscache
