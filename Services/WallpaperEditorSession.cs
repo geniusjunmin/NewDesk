@@ -12,6 +12,7 @@ public sealed class WallpaperEditorSession
     public bool IsDirty { get; private set; }
     public WallpaperEditorMode Mode { get; private set; }
     public Guid? FocusElementId { get; set; }
+    public bool ReviewPassed { get; private set; }
     public WallpaperUndoManager UndoManager { get; } = new();
 
     public WallpaperEditorSession(
@@ -29,14 +30,20 @@ public sealed class WallpaperEditorSession
 
     public void GoToStep(WallpaperWizardStep step) => WizardStep = step;
 
-    public void MarkDirty() => IsDirty = true;
+    public void MarkDirty()
+    {
+        IsDirty = true;
+        ReviewPassed = false;
+    }
+
+    public void SetReviewResult(bool hasErrors) => ReviewPassed = !hasErrors;
 
     public bool IsStepComplete(WallpaperWizardStep step) => step switch
     {
         WallpaperWizardStep.Background => HasBackground(WorkingWallpaper),
         WallpaperWizardStep.Content => WorkingWallpaper.TextElements.Any(element => element.IsVisible),
         WallpaperWizardStep.Style => true,
-        WallpaperWizardStep.Review => false,
+        WallpaperWizardStep.Review => ReviewPassed,
         WallpaperWizardStep.Save => !IsDirty,
         _ => false
     };
@@ -54,6 +61,7 @@ public sealed class WallpaperEditorSession
         WorkingWallpaper = DeepClone(workingWallpaper);
         SelectedElementId = null;
         FocusElementId = null;
+        ReviewPassed = false;
         UndoManager.Clear();
         if (markDirty) IsDirty = true;
     }

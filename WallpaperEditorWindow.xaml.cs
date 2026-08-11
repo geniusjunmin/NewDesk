@@ -48,7 +48,9 @@ public partial class WallpaperEditorWindow : Window
     private int _previewRenderContextVersion;
     private readonly WallpaperWizardContentService _wizardContentService = new();
     private readonly WallpaperAlignmentGuideService _alignmentGuideService = new();
+    private readonly WallpaperDesignDiagnosticsService _diagnosticsService = new();
     private WallpaperImageAnalysisResult? _wizardImageAnalysis;
+    private WallpaperDiagnosticReport _diagnosticReport = new();
     private bool _showWizardQuickStyle;
     private double _draggedElementWidth;
     private double _draggedElementHeight;
@@ -86,6 +88,9 @@ public partial class WallpaperEditorWindow : Window
         WizardElementContextPanel.ChangeDynamicRequested += WizardElementContextPanel_ChangeDynamicRequested;
         WizardElementContextPanel.DeleteRequested += (sender, _) =>
             DeleteElementButton_Click(sender ?? WizardElementContextPanel, new RoutedEventArgs());
+        WizardReviewPanel.IssueActionRequested += WizardReviewPanel_IssueActionRequested;
+        WizardReviewPanel.AutoFixAllRequested += (_, _) => AutoFixDiagnostics(_diagnosticReport.Issues.Where(issue => issue.CanAutoFix));
+        WizardReviewPanel.RerunRequested += (_, _) => UpdateReviewStep();
 
         Loaded += WallpaperEditorWindow_Loaded;
     }
@@ -293,7 +298,8 @@ public partial class WallpaperEditorWindow : Window
                 source,
                 _editorSession.FocusElementId != null);
         }
-        WizardLaterStepPanel.Visibility = step >= WallpaperWizardStep.Review ? Visibility.Visible : Visibility.Collapsed;
+        WizardReviewPanel.Visibility = step == WallpaperWizardStep.Review ? Visibility.Visible : Visibility.Collapsed;
+        WizardLaterStepPanel.Visibility = step == WallpaperWizardStep.Save ? Visibility.Visible : Visibility.Collapsed;
         WizardStepTitle.Text = step switch
         {
             WallpaperWizardStep.Background => "1. 选择背景",
@@ -314,6 +320,115 @@ public partial class WallpaperEditorWindow : Window
             WallpaperWizardStep.Save => ("✓", "保存并应用", _editorSession.IsDirty ? "草稿尚未保存。点击上方按钮写入壁纸配置。" : "当前壁纸已经保存。"),
             _ => ("✨", "继续完善", string.Empty)
         };
+        if (step == WallpaperWizardStep.Review) UpdateReviewStep();
+        else UpdateFinalPreviewVisibility();
+    }
+
+    private void UpdateReviewStep()
+    {
+        if (_currentWallpaper == null || _editorSession == null) return;
+        string backgroundPath = WallpaperService.ResolveAssetPath(
+            _currentWallpaper.BackgroundImagePath,
+            _currentWallpaper.BackgroundAssetId);
+        _diagnosticReport = _diagnosticsService.Analyze(
+            _currentWallpaper,
+            DynamicDataService.LoadSources(),
+            backgroundPath);
+        _editorSession.SetReviewResult(_diagnosticReport.HasErrors);
+        WizardReviewPanel.SetReport(_diagnosticReport);
+        WizardNavigation.UpdateState(_editorSession);
+        UpdateFinalPreviewVisibility();
+    }
+
+    private void UpdateFinalPreviewVisibility()
+    {
+        bool showFinal = _isPreviewMode || _editorSession?.WizardStep == WallpaperWizardStep.Review;
+        FinalPreviewImage.Visibility = showFinal ? Visibility.Visible : Visibility.Collapsed;
+        MainCanvas.Visibility = showFinal ? Visibility.Collapsed : Visibility.Visible;
+        if (showFinal) RenderFinalPreview();
+    }
+
+    private void RenderFinalPreview()
+    {
+        if (_currentWallpaper == null) return;
+        try
+        {
+            double sourceWidth = Math.Max(1, _currentWallpaper.DesignWidth);
+            double sourceHeight = Math.Max(1, _currentWallpaper.DesignHeight);
+            const double maxDimension = 2560;
+            double scale = Math.Min(1, maxDimension / Math.Max(sourceWidth, sourceHeight));
+            int width = Math.Max(1, (int)Math.Round(sourceWidth * scale));
+            int height = Math.Max(1, (int)Math.Round(sourceHeight * scale));
+            FinalPreviewImage.Source = WallpaperFinalPreviewService.Render(
+                _currentWallpaper, width, height, BackgroundImage.Source, _previewRenderContext);
+        }
+        catch (Exception ex)
+        {
+            AppDataPath.LogError("WallpaperEditorWindow.RenderFinalPreview", ex);
+            FinalPreviewImage.Source = null;
+        }
+    }
+
+    private void WizardReviewPanel_IssueActionRequested(object? sender, WallpaperDiagnosticActionEventArgs e)
+    {
+        if (e.Issue == null) return;
+        if (e.Issue.CanAutoFix)
+        {
+            AutoFixDiagnostics([e.Issue]);
+            return;
+        }
+
+        if (e.Issue.Kind == WallpaperDiagnosticKind.MissingBackground)
+        {
+            NavigateWizard(WallpaperWizardStep.Background);
+            return;
+        }
+        if (e.Issue.Kind == WallpaperDiagnosticKind.BrokenDataSource && e.Issue.ElementId.HasValue && _currentWallpaper != null)
+        {
+            SelectElement(_currentWallpaper.TextElements.FirstOrDefault(element => element.Id == e.Issue.ElementId.Value));
+            WizardElementContextPanel_ChangeDynamicRequested(this, EventArgs.Empty);
+            UpdateReviewStep();
+        }
+    }
+
+    private void AutoFixDiagnostics(IEnumerable<WallpaperDiagnosticIssue> issues)
+    {
+        if (_currentWallpaper == null) return;
+        List<WallpaperDiagnosticIssue> fixable = issues.Where(issue => issue.CanAutoFix).ToList();
+        if (fixable.Count == 0) return;
+        PushUndoSnapshot();
+        foreach (WallpaperDiagnosticIssue issue in fixable)
+        {
+            TextElementState? element = issue.ElementId.HasValue
+                ? _currentWallpaper.TextElements.FirstOrDefault(item => item.Id == issue.ElementId.Value)
+                : null;
+            if (element == null) continue;
+            switch (issue.Kind)
+            {
+                case WallpaperDiagnosticKind.OutOfBounds:
+                case WallpaperDiagnosticKind.NearEdge:
+                    (double width, double height) = GetElementSize(element);
+                    const double margin = 32;
+                    element.X = Math.Clamp(element.X, margin, Math.Max(margin, _currentWallpaper.DesignWidth - margin - width));
+                    element.Y = Math.Clamp(element.Y, margin, Math.Max(margin, _currentWallpaper.DesignHeight - margin - height));
+                    break;
+                case WallpaperDiagnosticKind.MissingFont:
+                    element.FontFamily = "Microsoft YaHei";
+                    break;
+                case WallpaperDiagnosticKind.LowContrast:
+                    element.Color = GetWizardAutomaticTextColor();
+                    break;
+                case WallpaperDiagnosticKind.Overlap:
+                    int index = _currentWallpaper.TextElements.IndexOf(element);
+                    _currentWallpaper.TextElements.Remove(element);
+                    new WallpaperElementPlacementService().Place(_currentWallpaper, element, _wizardImageAnalysis);
+                    _currentWallpaper.TextElements.Insert(Math.Clamp(index, 0, _currentWallpaper.TextElements.Count), element);
+                    break;
+            }
+        }
+        RenderCanvasElements();
+        MarkDirty();
+        UpdateReviewStep();
     }
 
     private void WizardModeButton_Click(object sender, RoutedEventArgs e) =>
@@ -327,6 +442,7 @@ public partial class WallpaperEditorWindow : Window
         _isPreviewMode = WizardPreviewButton.IsChecked == true;
         PreviewButton.IsChecked = _isPreviewMode;
         UpdateSelectionBorder();
+        UpdateFinalPreviewVisibility();
     }
 
     private void WizardNavigation_StepRequested(object? sender, WallpaperWizardStepRequestedEventArgs e)
@@ -746,6 +862,8 @@ public partial class WallpaperEditorWindow : Window
             if (version != _previewRenderContextVersion || !ReferenceEquals(_currentWallpaper, state)) return;
             _previewRenderContext = context;
             RenderCanvasElements();
+            if (_isPreviewMode || _editorSession?.WizardStep == WallpaperWizardStep.Review)
+                RenderFinalPreview();
         }
         catch (Exception ex)
         {
@@ -1831,6 +1949,7 @@ public partial class WallpaperEditorWindow : Window
         WizardPreviewButton.IsChecked = _isPreviewMode;
         if (_isPreviewMode) HideAlignmentGuides();
         UpdateSelectionBorder();
+        UpdateFinalPreviewVisibility();
     }
 
     private void CanvasContainer_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
