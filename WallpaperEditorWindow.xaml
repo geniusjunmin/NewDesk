@@ -285,9 +285,11 @@
             <!-- Wallpaper Canvas Preview Area -->
             <Border Grid.Row="1" Background="{DynamicResource InputBackground}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="12" ClipToBounds="True" Margin="0,0,0,12">
                 <Grid x:Name="CanvasContainerGrid" ClipToBounds="True" MouseLeftButtonDown="CanvasContainer_MouseLeftButtonDown">
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                    <ScrollViewer x:Name="CanvasScrollViewer"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                                  PanningMode="Both" PanningDeceleration="0.001">
+                                  PanningMode="Both" PanningDeceleration="0.001"
+                                  SizeChanged="CanvasScrollViewer_SizeChanged">
                         <Border x:Name="CanvasBorder" Background="{DynamicResource SurfaceBackground}" CornerRadius="8" HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True">
                             <Grid>
                                 <!-- Wallpaper Background Image -->
@@ -344,11 +346,11 @@
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Content="−" Style="{StaticResource SecondaryButton}" Width="34" Height="34" Padding="0" Click="ZoomOutButton_Click"/>
-                            <Slider x:Name="ZoomSlider" Width="80" Minimum="25" Maximum="300" Value="100" VerticalAlignment="Center" Margin="8,0" ValueChanged="ZoomSlider_ValueChanged"/>
+                            <Slider x:Name="ZoomSlider" Width="80" Minimum="5" Maximum="300" Value="100" VerticalAlignment="Center" Margin="8,0" ValueChanged="ZoomSlider_ValueChanged"/>
                             <Button Content="+" Style="{StaticResource SecondaryButton}" Width="34" Height="34" Padding="0" Click="ZoomInButton_Click"/>
 
                             <TextBlock x:Name="ZoomText" Text="100%" Style="{StaticResource CaptionTextStyle}" FontWeight="Bold" Width="44" TextAlignment="Center" VerticalAlignment="Center" Margin="4,0"/>
-                            <Button x:Name="ZoomFitButton" Content="适应" ToolTip="适应窗口" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="12" MinHeight="34" Click="ZoomFitButton_Click"/>
+                            <Button x:Name="ZoomFitButton" Content="✓ 适应窗口" ToolTip="自动跟随编辑区域大小" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="12" MinHeight="34" Click="ZoomFitButton_Click"/>
                         </StackPanel>
                     </Grid>
                 </Border>

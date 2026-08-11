@@ -11,6 +11,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using ColorPickerWPF;
 using Microsoft.Win32;
 using NewDesk.Dialogs;
@@ -58,6 +59,9 @@ public partial class WallpaperEditorWindow : Window
     private bool _updatingWallpaperSelectors;
     private bool _updatingDynamicRefreshControls;
     private bool _isWizardRightPanelCollapsed;
+    private bool _autoFitCanvas = true;
+    private bool _updatingZoomFromAutoFit;
+    private bool _fitRequestPending;
     private double _draggedElementWidth;
     private double _draggedElementHeight;
     private List<WallpaperElementLayoutBox> _dragAlignmentBoxes = [];
@@ -263,6 +267,7 @@ public partial class WallpaperEditorWindow : Window
         _isDirty = false;
         _previewRenderContext = WallpaperTextRenderer.CreateCachedRenderContext(DynamicDataService.LoadSources());
         UpdateWindowTitle();
+        _autoFitCanvas = true;
         FitToScreen();
         RenderCanvasElements();
         UpdatePropertiesPanel();
@@ -308,6 +313,7 @@ public partial class WallpaperEditorWindow : Window
 
         if (wizard) UpdateWizardUi();
         else UpdateAdvancedDynamicRefreshControls();
+        RequestAutoFit();
     }
 
     private void RefreshWizardWallpaperSelector(WallpaperState selected)
@@ -701,7 +707,7 @@ public partial class WallpaperEditorWindow : Window
         WizardRightPanel.Visibility = wizard && !collapsed ? Visibility.Visible : Visibility.Collapsed;
         if (collapsed) WizardLayerDrawer.Visibility = Visibility.Collapsed;
         WizardRightPanelToggleButton.Content = collapsed ? "展开设置" : "收起设置";
-        Dispatcher.BeginInvoke(new Action(FitToScreen));
+        RequestAutoFit();
     }
 
     private void RefreshWizardLayerDrawer()
@@ -935,7 +941,7 @@ public partial class WallpaperEditorWindow : Window
             HasImageBackground(_currentWallpaper));
         CanvasBorder.Width = MainCanvas.Width = _currentWallpaper.DesignWidth;
         CanvasBorder.Height = MainCanvas.Height = _currentWallpaper.DesignHeight;
-        FitToScreen();
+        RequestAutoFit();
         RenderCanvasElements();
     }
 
@@ -2296,6 +2302,11 @@ public partial class WallpaperEditorWindow : Window
     private void ZoomSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (ZoomText == null || CanvasBorder == null) return;
+        if (!_updatingZoomFromAutoFit && !_isInitializing)
+        {
+            _autoFitCanvas = false;
+            UpdateZoomFitButtonState();
+        }
         _zoomFactor = ZoomSlider.Value / 100.0;
         ZoomText.Text = $"{Math.Round(ZoomSlider.Value)}%";
 
@@ -2305,27 +2316,71 @@ public partial class WallpaperEditorWindow : Window
 
     private void ZoomOutButton_Click(object sender, RoutedEventArgs e)
     {
-        ZoomSlider.Value = Math.Max(25, ZoomSlider.Value - 15);
+        _autoFitCanvas = false;
+        UpdateZoomFitButtonState();
+        ZoomSlider.Value = Math.Max(ZoomSlider.Minimum, ZoomSlider.Value - 15);
     }
 
     private void ZoomInButton_Click(object sender, RoutedEventArgs e)
     {
-        ZoomSlider.Value = Math.Min(300, ZoomSlider.Value + 15);
+        _autoFitCanvas = false;
+        UpdateZoomFitButtonState();
+        ZoomSlider.Value = Math.Min(ZoomSlider.Maximum, ZoomSlider.Value + 15);
     }
 
     private void ZoomFitButton_Click(object sender, RoutedEventArgs e)
     {
+        _autoFitCanvas = true;
         FitToScreen();
     }
 
     private void FitToScreen()
     {
-        if (_currentWallpaper == null || CanvasContainerGrid == null) return;
-        double availableW = CanvasContainerGrid.ActualWidth > 0 ? CanvasContainerGrid.ActualWidth - 40 : 800;
-        double availableH = CanvasContainerGrid.ActualHeight > 0 ? CanvasContainerGrid.ActualHeight - 40 : 500;
+        if (_currentWallpaper == null || CanvasScrollViewer == null) return;
+        double viewportWidth = CanvasScrollViewer.ViewportWidth;
+        double viewportHeight = CanvasScrollViewer.ViewportHeight;
+        if (!double.IsFinite(viewportWidth) || viewportWidth <= 0)
+            viewportWidth = CanvasScrollViewer.ActualWidth > 0 ? CanvasScrollViewer.ActualWidth : 800;
+        if (!double.IsFinite(viewportHeight) || viewportHeight <= 0)
+            viewportHeight = CanvasScrollViewer.ActualHeight > 0 ? CanvasScrollViewer.ActualHeight : 500;
 
-        double fitScale = Math.Min(availableW / _currentWallpaper.DesignWidth, availableH / _currentWallpaper.DesignHeight);
-        ZoomSlider.Value = Math.Clamp(fitScale * 100.0, 25, 300);
+        double fitScale = WallpaperCanvasFitCalculator.CalculateScale(
+            _currentWallpaper.DesignWidth,
+            _currentWallpaper.DesignHeight,
+            viewportWidth,
+            viewportHeight);
+        _updatingZoomFromAutoFit = true;
+        try
+        {
+            ZoomSlider.Value = Math.Clamp(fitScale * 100.0, ZoomSlider.Minimum, ZoomSlider.Maximum);
+        }
+        finally
+        {
+            _updatingZoomFromAutoFit = false;
+        }
+        UpdateZoomFitButtonState();
+    }
+
+    private void CanvasScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e) => RequestAutoFit();
+
+    private void RequestAutoFit()
+    {
+        if (!_autoFitCanvas || _fitRequestPending) return;
+        _fitRequestPending = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(() =>
+        {
+            _fitRequestPending = false;
+            if (_autoFitCanvas) FitToScreen();
+        }));
+    }
+
+    private void UpdateZoomFitButtonState()
+    {
+        if (ZoomFitButton == null) return;
+        ZoomFitButton.Content = _autoFitCanvas ? "✓ 适应窗口" : "适应窗口";
+        ZoomFitButton.ToolTip = _autoFitCanvas
+            ? "正在自动跟随编辑区域大小"
+            : "自动跟随编辑区域大小";
     }
 
     private void AlignLeftCanvas_Click(object sender, RoutedEventArgs e) => QuickAlignLeft_Click(sender, e);
@@ -2534,11 +2589,14 @@ public partial class WallpaperEditorWindow : Window
             }
             else if (e.Key == Key.D0)
             {
+                _autoFitCanvas = true;
                 FitToScreen();
                 e.Handled = true;
             }
             else if (e.Key == Key.D1)
             {
+                _autoFitCanvas = false;
+                UpdateZoomFitButtonState();
                 ZoomSlider.Value = 100;
                 e.Handled = true;
             }
