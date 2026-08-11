@@ -91,6 +91,9 @@ public class AppSettings
     public bool AllowCloudFallback { get; set; } = false;
     public bool AllowBackgroundCloudRequests { get; set; } = false;
 
+    public WallpaperEditorMode PreferredWallpaperEditorMode { get; set; } = WallpaperEditorMode.Wizard;
+    public bool HasSeenWallpaperAdvancedModeHint { get; set; } = false;
+
     public string LastRunVersion { get; set; } = Services.AppVersionService.Current;
 
     public AppSettings()

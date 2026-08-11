@@ -29,7 +29,8 @@ public partial class WallpaperEditorWindow : Window
     private WallpaperState? _currentWallpaper;
     private TextElementState? _selectedElement;
 
-    private readonly WallpaperUndoManager _undoManager = new();
+    private WallpaperUndoManager _undoManager = new();
+    private WallpaperEditorSession? _editorSession;
     private bool _isInitializing = true;
     private bool _isDirty = false;
     private bool _isPreviewMode = false;
@@ -55,7 +56,7 @@ public partial class WallpaperEditorWindow : Window
         InitializeComponent();
         _currentWallpaper = wallpaperState;
 
-        _undoManager.StateChanged += (s, e) => UpdateUndoRedoButtons();
+        _undoManager.StateChanged += UndoManager_StateChanged;
 
         Loaded += WallpaperEditorWindow_Loaded;
     }
@@ -163,12 +164,14 @@ public partial class WallpaperEditorWindow : Window
             PromptSaveUnsavedChanges();
         }
 
-        _currentWallpaper = state;
+        var settings = SettingsService.LoadSettings();
+        _editorSession = new WallpaperEditorSession(state, settings.PreferredWallpaperEditorMode);
+        SetUndoManager(_editorSession.UndoManager);
+        _currentWallpaper = _editorSession.WorkingWallpaper;
         WallpaperListBox.SelectedItem = state;
-        _undoManager.Clear();
 
         // Phase 21: Resolve asset path with fallback
-        string resolvedPath = WallpaperService.ResolveAssetPath(state.BackgroundImagePath, state.BackgroundAssetId);
+        string resolvedPath = WallpaperService.ResolveAssetPath(_currentWallpaper.BackgroundImagePath, _currentWallpaper.BackgroundAssetId);
 
         if (!string.IsNullOrEmpty(resolvedPath) && File.Exists(resolvedPath))
         {
@@ -181,10 +184,10 @@ public partial class WallpaperEditorWindow : Window
                 bmp.EndInit();
                 BackgroundImage.Source = bmp;
 
-                if (state.DesignWidth <= 0 || state.DesignHeight <= 0)
+                if (_currentWallpaper.DesignWidth <= 0 || _currentWallpaper.DesignHeight <= 0)
                 {
-                    state.DesignWidth = bmp.PixelWidth > 0 ? bmp.PixelWidth : 1920;
-                    state.DesignHeight = bmp.PixelHeight > 0 ? bmp.PixelHeight : 1080;
+                    _currentWallpaper.DesignWidth = bmp.PixelWidth > 0 ? bmp.PixelWidth : 1920;
+                    _currentWallpaper.DesignHeight = bmp.PixelHeight > 0 ? bmp.PixelHeight : 1080;
                 }
             }
             catch
@@ -196,7 +199,7 @@ public partial class WallpaperEditorWindow : Window
         {
             BackgroundImage.Source = null;
         }
-        ApplyEditorBackground(state);
+        ApplyEditorBackground(_currentWallpaper);
 
         CanvasBorder.Width = _currentWallpaper.DesignWidth;
         CanvasBorder.Height = _currentWallpaper.DesignHeight;
@@ -211,8 +214,18 @@ public partial class WallpaperEditorWindow : Window
         RenderCanvasElements();
         UpdatePropertiesPanel();
         UpdateEmptyState();
-        _ = RefreshPreviewRenderContextAsync(state);
+        _ = RefreshPreviewRenderContextAsync(_currentWallpaper);
     }
+
+    private void SetUndoManager(WallpaperUndoManager manager)
+    {
+        _undoManager.StateChanged -= UndoManager_StateChanged;
+        _undoManager = manager;
+        _undoManager.StateChanged += UndoManager_StateChanged;
+        UpdateUndoRedoButtons();
+    }
+
+    private void UndoManager_StateChanged(object? sender, EventArgs e) => UpdateUndoRedoButtons();
 
     private async Task RefreshPreviewRenderContextAsync(WallpaperState state)
     {
@@ -631,6 +644,7 @@ public partial class WallpaperEditorWindow : Window
     private void MarkDirty()
     {
         _isDirty = true;
+        _editorSession?.MarkDirty();
         UpdateWindowTitle();
     }
 
@@ -652,17 +666,13 @@ public partial class WallpaperEditorWindow : Window
         var draft = _currentWallpaper != null && AllowAiContentCheckBox.IsChecked != true
             ? PreserveContentAndApplyDesign(_currentWallpaper, dialog.Draft)
             : dialog.Draft;
-        if (_currentWallpaper != null)
-        {
-            int index = _wallpapers.IndexOf(_currentWallpaper);
-            if (index >= 0) _wallpapers[index] = draft;
-            else _wallpapers.Add(draft);
-        }
-        else
-        {
-            _wallpapers.Add(draft);
-        }
-        SelectWallpaper(draft);
+        if (_editorSession == null) return;
+        _editorSession.ReplaceWorkingWallpaper(draft);
+        _currentWallpaper = _editorSession.WorkingWallpaper;
+        _selectedElement = null;
+        ApplyEditorBackground(_currentWallpaper);
+        RenderCanvasElements();
+        UpdatePropertiesPanel();
         _isDirty = true;
         UpdateWindowTitle();
     }
@@ -806,8 +816,12 @@ public partial class WallpaperEditorWindow : Window
     private bool SaveCurrentWallpaper()
     {
         var materializedAssets = new List<(WallpaperState Wallpaper, string? OldPath, string? OldAssetId, string NewAssetId)>();
+        WallpaperState? originalSnapshot = _editorSession == null
+            ? null
+            : WallpaperEditorSession.DeepClone(_editorSession.OriginalWallpaper);
         try
         {
+            _editorSession?.Commit();
             foreach (WallpaperState wallpaper in _wallpapers.Where(wallpaper =>
                          !string.IsNullOrWhiteSpace(wallpaper.BackgroundImagePath) &&
                          string.IsNullOrWhiteSpace(wallpaper.BackgroundAssetId)))
@@ -823,6 +837,18 @@ public partial class WallpaperEditorWindow : Window
             var res = WallpaperService.SaveWallpapers(_wallpapers);
             if (res.IsSuccess)
             {
+                Guid? selectedId = _selectedElement?.Id;
+                if (_editorSession != null)
+                {
+                    _editorSession.ReplaceWorkingWallpaper(_editorSession.OriginalWallpaper, markDirty: false);
+                    _currentWallpaper = _editorSession.WorkingWallpaper;
+                    _selectedElement = selectedId.HasValue
+                        ? _currentWallpaper.TextElements.FirstOrDefault(element => element.Id == selectedId.Value)
+                        : null;
+                    ApplyEditorBackground(_currentWallpaper);
+                    RenderCanvasElements();
+                    UpdatePropertiesPanel();
+                }
                 _isDirty = false;
                 UpdateWindowTitle();
                 ToastManager.Show("保存成功", "壁纸配置已保存！", ToastType.Success);
@@ -832,6 +858,12 @@ public partial class WallpaperEditorWindow : Window
         }
         catch (Exception ex)
         {
+            if (_editorSession != null && originalSnapshot != null)
+            {
+                WallpaperEditorSession.CopyState(originalSnapshot, _editorSession.OriginalWallpaper);
+                _editorSession.MarkDirty();
+                _isDirty = true;
+            }
             foreach (var materialized in materializedAssets)
             {
                 materialized.Wallpaper.BackgroundImagePath = materialized.OldPath;
