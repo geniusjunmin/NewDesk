@@ -263,6 +263,8 @@
 
                                 <!-- Text Overlay Layer Canvas -->
                                 <Canvas x:Name="MainCanvas" ClipToBounds="True">
+                                    <Line x:Name="VerticalGuideLine" Stroke="#60A5FA" StrokeThickness="1" StrokeDashArray="4,3" Visibility="Collapsed" IsHitTestVisible="False"/>
+                                    <Line x:Name="HorizontalGuideLine" Stroke="#60A5FA" StrokeThickness="1" StrokeDashArray="4,3" Visibility="Collapsed" IsHitTestVisible="False"/>
                                     <!-- Selection Bounding Box Adorner -->
                                     <Border x:Name="SelectionBorder" BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False">
                                         <Grid Margin="-4">
@@ -555,6 +557,7 @@
                 <controls:WallpaperBackgroundPicker x:Name="WizardBackgroundPicker"/>
                 <controls:WallpaperContentPicker x:Name="WizardContentPicker" Visibility="Collapsed"/>
                 <controls:WallpaperQuickStylePanel x:Name="WizardQuickStylePanel" Visibility="Collapsed"/>
+                <controls:WallpaperElementContextPanel x:Name="WizardElementContextPanel" Visibility="Collapsed"/>
                 <StackPanel x:Name="WizardLaterStepPanel" Visibility="Collapsed" Margin="20" VerticalAlignment="Center">
                     <TextBlock x:Name="WizardLaterStepIcon" Text="✨" FontSize="36" HorizontalAlignment="Center"/>
                     <TextBlock x:Name="WizardLaterStepTitle" Text="继续完善" Style="{StaticResource Header1TextStyle}" HorizontalAlignment="Center" Margin="0,12,0,6"/>

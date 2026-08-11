@@ -1,0 +1,115 @@
+<UserControl x:Class="NewDesk.Controls.WallpaperElementContextPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="16">
+                <Border x:Name="FocusBanner" Background="#312E81" CornerRadius="8" Padding="10" Margin="0,0,0,12" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel><TextBlock Text="正在专注编辑" Foreground="White" FontWeight="SemiBold"/><TextBlock x:Name="FocusElementText" Foreground="#C7D2FE" FontSize="11"/></StackPanel>
+                        <Button Grid.Column="1" Content="完成" Style="{StaticResource SecondaryButton}" Click="DoneFocusButton_Click"/>
+                    </Grid>
+                </Border>
+
+                <StackPanel x:Name="EmptyPanel" VerticalAlignment="Center" Margin="0,100,0,0">
+                    <TextBlock Text="✨" FontSize="36" HorizontalAlignment="Center"/>
+                    <TextBlock Text="选择一个内容" Style="{StaticResource Header1TextStyle}" HorizontalAlignment="Center" Margin="0,12,0,6"/>
+                    <TextBlock Text="点击画布上的日期、动态信息或文字，在这里调整它的样式。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel x:Name="EditorPanel" Visibility="Collapsed">
+                    <TextBlock x:Name="PanelTitleText" Text="调整内容" Style="{StaticResource Header1TextStyle}"/>
+                    <TextBlock Text="双击画布元素可进入专注编辑。" Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,14"/>
+
+                    <Border x:Name="DynamicStatusCard" Style="{StaticResource CardStyle}" Padding="10" Margin="0,0,0,12" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock x:Name="DynamicNameText" Text="动态信息" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="DynamicValueText" Text="等待刷新" Style="{StaticResource CaptionTextStyle}" Margin="0,3,0,0"/>
+                            <TextBlock x:Name="DynamicHealthText" Text="● 等待检查" Style="{StaticResource CaptionTextStyle}" Margin="0,3,0,8"/>
+                            <Button Content="更换动态信息" Style="{StaticResource SecondaryButton}" Click="ChangeDynamicButton_Click"/>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="字体" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="FontFamilyCombo" SelectionChanged="FontFamilyCombo_SelectionChanged" Margin="0,0,0,12"/>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="字号" Style="{StaticResource Header2TextStyle}"/>
+                        <TextBlock x:Name="FontSizeValueText" Grid.Column="1" Text="36" Style="{StaticResource CaptionTextStyle}"/>
+                        <Slider x:Name="FontSizeSlider" Grid.Row="1" Grid.ColumnSpan="2" Minimum="12" Maximum="160" ValueChanged="FontSizeSlider_ValueChanged" Margin="0,6,0,0"/>
+                    </Grid>
+
+                    <TextBlock Text="推荐颜色" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
+                    <UniformGrid Columns="5" Margin="0,0,0,12">
+                        <Button Content="自动" Tag="Auto" Click="ColorButton_Click" Margin="2"/>
+                        <Button Content="白" Tag="#FFFFFF" Click="ColorButton_Click" Margin="2"/>
+                        <Button Content="黑" Tag="#111111" Click="ColorButton_Click" Margin="2"/>
+                        <Button Content="蓝" Tag="#2563EB" Click="ColorButton_Click" Margin="2"/>
+                        <Button Content="更多" Tag="Custom" Click="ColorButton_Click" Margin="2"/>
+                    </UniformGrid>
+
+                    <TextBlock Text="常用格式" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
+                    <UniformGrid Columns="4" Margin="0,0,0,12">
+                        <ToggleButton x:Name="BoldToggle" Content="粗体" Tag="Bold" Click="FormatToggle_Click" Margin="2"/>
+                        <Button Content="左对齐" Tag="Left" Click="AlignmentButton_Click" Margin="2"/>
+                        <Button Content="居中" Tag="Center" Click="AlignmentButton_Click" Margin="2"/>
+                        <Button Content="右对齐" Tag="Right" Click="AlignmentButton_Click" Margin="2"/>
+                    </UniformGrid>
+
+                    <TextBlock Text="位置" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
+                    <UniformGrid Columns="3" Margin="0,0,0,12">
+                        <Button Content="左上" Tag="TopLeft" Click="PositionButton_Click" Margin="2"/>
+                        <Button Content="上中" Tag="TopCenter" Click="PositionButton_Click" Margin="2"/>
+                        <Button Content="右上" Tag="TopRight" Click="PositionButton_Click" Margin="2"/>
+                        <Button Content="左中" Tag="CenterLeft" Click="PositionButton_Click" Margin="2"/>
+                        <Button Content="居中" Tag="Center" Click="PositionButton_Click" Margin="2"/>
+                        <Button Content="右中" Tag="CenterRight" Click="PositionButton_Click" Margin="2"/>
+                        <Button Content="左下" Tag="BottomLeft" Click="PositionButton_Click" Margin="2"/>
+                        <Button Content="下中" Tag="BottomCenter" Click="PositionButton_Click" Margin="2"/>
+                        <Button Content="右下" Tag="BottomRight" Click="PositionButton_Click" Margin="2"/>
+                    </UniformGrid>
+
+                    <Button Content="✨ AI 优化当前布局" Style="{StaticResource ModernButton}" Click="AiOptimizeButton_Click" Margin="0,0,0,12"/>
+
+                    <Expander Header="更多效果" IsExpanded="False" Margin="0,0,0,10">
+                        <StackPanel Margin="0,10,0,0">
+                            <UniformGrid Columns="2" Margin="0,0,0,8">
+                                <ToggleButton x:Name="ItalicToggle" Content="斜体" Tag="Italic" Click="FormatToggle_Click" Margin="2"/>
+                                <ToggleButton x:Name="UnderlineToggle" Content="下划线" Tag="Underline" Click="FormatToggle_Click" Margin="2"/>
+                            </UniformGrid>
+                            <TextBlock Text="效果预设" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4"/>
+                            <UniformGrid Columns="2" Margin="0,0,0,8">
+                                <Button Content="无效果" Tag="None" Click="EffectPresetButton_Click" Margin="2"/>
+                                <Button Content="清晰" Tag="Clear" Click="EffectPresetButton_Click" Margin="2"/>
+                                <Button Content="柔和阴影" Tag="SoftShadow" Click="EffectPresetButton_Click" Margin="2"/>
+                                <Button Content="信息卡片" Tag="InfoCard" Click="EffectPresetButton_Click" Margin="2"/>
+                            </UniformGrid>
+                            <CheckBox x:Name="ShadowToggle" Content="阴影" Tag="Shadow" Click="EffectToggle_Click" Margin="2"/>
+                            <CheckBox x:Name="StrokeToggle" Content="描边" Tag="Stroke" Click="EffectToggle_Click" Margin="2"/>
+                            <CheckBox x:Name="BackgroundToggle" Content="文字背景" Tag="Background" Click="EffectToggle_Click" Margin="2"/>
+                        </StackPanel>
+                    </Expander>
+
+                    <Expander Header="高级位置与图层" IsExpanded="False" Margin="0,0,0,10">
+                        <StackPanel Margin="0,10,0,0">
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="X" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox x:Name="PositionXText" Grid.Column="1" LostFocus="PositionText_LostFocus" Margin="0,0,8,0"/>
+                                <TextBlock Grid.Column="2" Text="Y" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBox x:Name="PositionYText" Grid.Column="3" LostFocus="PositionText_LostFocus"/>
+                            </Grid>
+                            <TextBlock Text="图层顺序" Style="{StaticResource CaptionTextStyle}"/>
+                            <TextBox x:Name="ZIndexText" LostFocus="ZIndexText_LostFocus" Margin="0,4,0,8"/>
+                            <CheckBox x:Name="LockToggle" Content="锁定位置" Tag="Lock" Click="StateToggle_Click" Margin="2"/>
+                            <CheckBox x:Name="VisibleToggle" Content="显示此元素" Tag="Visible" Click="StateToggle_Click" Margin="2"/>
+                        </StackPanel>
+                    </Expander>
+
+                    <Button Content="删除此元素" Foreground="{DynamicResource TextSecondary}" Background="Transparent" BorderThickness="0" Click="DeleteButton_Click" HorizontalAlignment="Left"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

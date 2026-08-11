@@ -47,8 +47,12 @@ public partial class WallpaperEditorWindow : Window
     private WallpaperRenderContext _previewRenderContext = new();
     private int _previewRenderContextVersion;
     private readonly WallpaperWizardContentService _wizardContentService = new();
+    private readonly WallpaperAlignmentGuideService _alignmentGuideService = new();
     private WallpaperImageAnalysisResult? _wizardImageAnalysis;
     private bool _showWizardQuickStyle;
+    private double _draggedElementWidth;
+    private double _draggedElementHeight;
+    private List<WallpaperElementLayoutBox> _dragAlignmentBoxes = [];
     internal int RenderCanvasCallCount { get; private set; }
 
     public WallpaperEditorWindow() : this(null)
@@ -75,6 +79,13 @@ public partial class WallpaperEditorWindow : Window
         WizardQuickStylePanel.PositionRequested += WizardQuickStylePanel_PositionRequested;
         WizardQuickStylePanel.SizeRequested += WizardQuickStylePanel_SizeRequested;
         WizardQuickStylePanel.ColorRequested += WizardQuickStylePanel_ColorRequested;
+        WizardElementContextPanel.StyleRequested += WizardElementContextPanel_StyleRequested;
+        WizardElementContextPanel.DoneFocusRequested += (_, _) => ExitFocusMode();
+        WizardElementContextPanel.AiOptimizeRequested += (sender, _) =>
+            AiOptimizeElementButton_Click(sender ?? WizardElementContextPanel, new RoutedEventArgs());
+        WizardElementContextPanel.ChangeDynamicRequested += WizardElementContextPanel_ChangeDynamicRequested;
+        WizardElementContextPanel.DeleteRequested += (sender, _) =>
+            DeleteElementButton_Click(sender ?? WizardElementContextPanel, new RoutedEventArgs());
 
         Loaded += WallpaperEditorWindow_Loaded;
     }
@@ -135,6 +146,7 @@ public partial class WallpaperEditorWindow : Window
             FontFamilyComboBox.Items.Add(font.Source);
         }
         FontFamilyComboBox.SelectedItem = "Microsoft YaHei";
+        WizardElementContextPanel.SetFontFamilies(FontFamilyComboBox.Items.Cast<string>());
     }
 
     private void LoadWallpapersList()
@@ -271,7 +283,17 @@ public partial class WallpaperEditorWindow : Window
         WizardContentPicker.Visibility = step == WallpaperWizardStep.Content && !showQuickStyle ? Visibility.Visible : Visibility.Collapsed;
         WizardQuickStylePanel.Visibility = showQuickStyle ? Visibility.Visible : Visibility.Collapsed;
         if (showQuickStyle) WizardQuickStylePanel.SetElement(_selectedElement!);
-        WizardLaterStepPanel.Visibility = step >= WallpaperWizardStep.Style ? Visibility.Visible : Visibility.Collapsed;
+        WizardElementContextPanel.Visibility = step == WallpaperWizardStep.Style ? Visibility.Visible : Visibility.Collapsed;
+        if (step == WallpaperWizardStep.Style)
+        {
+            DynamicDataSource? source = _selectedElement == null ? null : DynamicDataService.LoadSources()
+                .FirstOrDefault(item => item.Id == _selectedElement.DataSourceId);
+            WizardElementContextPanel.SetElement(
+                _selectedElement,
+                source,
+                _editorSession.FocusElementId != null);
+        }
+        WizardLaterStepPanel.Visibility = step >= WallpaperWizardStep.Review ? Visibility.Visible : Visibility.Collapsed;
         WizardStepTitle.Text = step switch
         {
             WallpaperWizardStep.Background => "1. 选择背景",
@@ -557,9 +579,152 @@ public partial class WallpaperEditorWindow : Window
         {
             Color color = ParseColor(_currentWallpaper.BackgroundColor1, Color.FromRgb(15, 23, 42));
             double luminance = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255d;
-            return luminance >= 0.55 ? "#111111" : "#FFFFFF";
+            return WallpaperAutomaticTextColorService.FromLuminance(luminance);
         }
         return "#FFFFFF";
+    }
+
+    private void EnterFocusMode(TextElementState element)
+    {
+        if (_editorSession == null) return;
+        WallpaperFocusModeService.Enter(_editorSession, element);
+        _selectedElement = element;
+        _editorSession.GoToStep(WallpaperWizardStep.Style);
+        _showWizardQuickStyle = false;
+        RenderCanvasElements();
+        UpdateWizardUi();
+    }
+
+    private void ExitFocusMode()
+    {
+        if (_editorSession?.FocusElementId == null) return;
+        WallpaperFocusModeService.Exit(_editorSession);
+        RenderCanvasElements();
+        UpdateWizardUi();
+    }
+
+    private void WizardElementContextPanel_StyleRequested(object? sender, WallpaperElementStyleRequestEventArgs e)
+    {
+        if (_selectedElement == null || _currentWallpaper == null) return;
+        if (_selectedElement.IsLocked && e.Action is WallpaperElementStyleAction.Position or WallpaperElementStyleAction.Coordinates)
+            return;
+
+        PushUndoSnapshot();
+        switch (e.Action)
+        {
+            case WallpaperElementStyleAction.FontFamily:
+                _selectedElement.FontFamily = e.Value as string ?? _selectedElement.FontFamily;
+                break;
+            case WallpaperElementStyleAction.FontSize:
+                _selectedElement.FontSize = Math.Clamp(Convert.ToDouble(e.Value), 8, 300);
+                break;
+            case WallpaperElementStyleAction.Color:
+                if (e.Value as string == "Custom")
+                {
+                    if (!ColorPickerWindow.ShowDialog(out Color chosen)) return;
+                    _selectedElement.Color = $"#{chosen.A:X2}{chosen.R:X2}{chosen.G:X2}{chosen.B:X2}";
+                }
+                else _selectedElement.Color = e.Value as string == "Auto" ? GetWizardAutomaticTextColor() : e.Value as string ?? _selectedElement.Color;
+                break;
+            case WallpaperElementStyleAction.Bold:
+                _selectedElement.Bold = e.Value is true;
+                break;
+            case WallpaperElementStyleAction.Italic:
+                _selectedElement.Italic = e.Value is true;
+                break;
+            case WallpaperElementStyleAction.Underline:
+                _selectedElement.Underline = e.Value is true;
+                break;
+            case WallpaperElementStyleAction.Alignment:
+                _selectedElement.Alignment = e.Value as string ?? _selectedElement.Alignment;
+                break;
+            case WallpaperElementStyleAction.Position when e.Value is WallpaperPositionPreset preset:
+                ApplyPositionPreset(_selectedElement, preset);
+                break;
+            case WallpaperElementStyleAction.EffectPreset when e.Value is WallpaperEffectPreset effect:
+                ApplyEffectPreset(_selectedElement, effect);
+                break;
+            case WallpaperElementStyleAction.Shadow:
+                _selectedElement.ShadowEnabled = e.Value is true;
+                break;
+            case WallpaperElementStyleAction.Stroke:
+                _selectedElement.StrokeEnabled = e.Value is true;
+                break;
+            case WallpaperElementStyleAction.Background:
+                _selectedElement.BackgroundEnabled = e.Value is true;
+                break;
+            case WallpaperElementStyleAction.Coordinates when e.Value is ValueTuple<double, double> coordinates:
+                WallpaperEditorElementFactory.TrySetPosition(_selectedElement, coordinates.Item1, coordinates.Item2);
+                break;
+            case WallpaperElementStyleAction.ZIndex:
+                _selectedElement.ZIndex = Math.Max(0, Convert.ToInt32(e.Value));
+                break;
+            case WallpaperElementStyleAction.Lock:
+                _selectedElement.IsLocked = e.Value is true;
+                break;
+            case WallpaperElementStyleAction.Visible:
+                _selectedElement.IsVisible = e.Value is true;
+                break;
+        }
+        RenderCanvasElements();
+        UpdatePropertiesPanel();
+        MarkDirty();
+    }
+
+    private void ApplyPositionPreset(TextElementState element, WallpaperPositionPreset preset)
+    {
+        if (_currentWallpaper == null) return;
+        const double margin = 64;
+        (double width, double height) = GetElementSize(element);
+        double left = margin;
+        double centerX = Math.Max(margin, (_currentWallpaper.DesignWidth - width) / 2);
+        double right = Math.Max(margin, _currentWallpaper.DesignWidth - margin - width);
+        double top = margin;
+        double centerY = Math.Max(margin, (_currentWallpaper.DesignHeight - height) / 2);
+        double bottom = Math.Max(margin, _currentWallpaper.DesignHeight - margin - height);
+        (element.X, element.Y) = preset switch
+        {
+            WallpaperPositionPreset.TopLeft => (left, top),
+            WallpaperPositionPreset.TopCenter => (centerX, top),
+            WallpaperPositionPreset.TopRight => (right, top),
+            WallpaperPositionPreset.CenterLeft => (left, centerY),
+            WallpaperPositionPreset.Center => (centerX, centerY),
+            WallpaperPositionPreset.CenterRight => (right, centerY),
+            WallpaperPositionPreset.BottomLeft => (left, bottom),
+            WallpaperPositionPreset.BottomCenter => (centerX, bottom),
+            _ => (right, bottom)
+        };
+    }
+
+    private static void ApplyEffectPreset(TextElementState element, WallpaperEffectPreset preset)
+    {
+        element.ShadowEnabled = preset is WallpaperEffectPreset.Clear or WallpaperEffectPreset.SoftShadow or WallpaperEffectPreset.InfoCard;
+        element.StrokeEnabled = false;
+        element.BackgroundEnabled = preset == WallpaperEffectPreset.InfoCard;
+        element.ShadowOpacity = preset == WallpaperEffectPreset.SoftShadow ? 0.45 : 0.65;
+        element.ShadowBlur = preset == WallpaperEffectPreset.SoftShadow ? 10 : 4;
+        element.ShadowOffsetX = preset == WallpaperEffectPreset.None ? 0 : 2;
+        element.ShadowOffsetY = preset == WallpaperEffectPreset.None ? 0 : 2;
+        if (preset == WallpaperEffectPreset.InfoCard)
+        {
+            element.BackgroundColor = "#000000";
+            element.BackgroundOpacity = 0.35;
+            element.BackgroundPadding = 10;
+        }
+    }
+
+    private void WizardElementContextPanel_ChangeDynamicRequested(object? sender, EventArgs e)
+    {
+        if (_selectedElement == null) return;
+        var dialog = new DynamicDataSourcePickerDialog { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.SelectedDataSource == null) return;
+        PushUndoSnapshot();
+        _selectedElement.DynamicType = "DataSource";
+        _selectedElement.DataSourceId = dialog.SelectedDataSource.Id;
+        _selectedElement.Text = "{API数据}";
+        RenderCanvasElements();
+        MarkDirty();
+        _ = RefreshPreviewRenderContextAsync(_currentWallpaper!);
     }
 
     private void SetUndoManager(WallpaperUndoManager manager)
@@ -600,7 +765,11 @@ public partial class WallpaperEditorWindow : Window
         RenderCanvasCallCount++;
 
         MainCanvas.Children.Clear();
+        MainCanvas.Children.Add(VerticalGuideLine);
+        MainCanvas.Children.Add(HorizontalGuideLine);
         MainCanvas.Children.Add(SelectionBorder);
+        Canvas.SetZIndex(VerticalGuideLine, 9998);
+        Canvas.SetZIndex(HorizontalGuideLine, 9998);
 
         // Phase 23: Omit invisible elements
         foreach (var element in _currentWallpaper.TextElements.Where(e => e.IsVisible).OrderBy(e => e.ZIndex))
@@ -609,11 +778,20 @@ public partial class WallpaperEditorWindow : Window
             Canvas.SetLeft(textBlock, element.X);
             Canvas.SetTop(textBlock, element.Y);
             Canvas.SetZIndex(textBlock, element.ZIndex);
+            textBlock.Opacity = WallpaperFocusModeService.GetOpacity(_editorSession, element);
+            textBlock.IsHitTestVisible = WallpaperFocusModeService.CanInteract(_editorSession, element);
 
             textBlock.MouseLeftButtonDown += (s, e) =>
             {
                 e.Handled = true;
+                if (!WallpaperFocusModeService.CanInteract(_editorSession, element)) return;
                 SelectElement(element);
+
+                if (e.ClickCount >= 2 && _editorSession?.Mode == WallpaperEditorMode.Wizard)
+                {
+                    EnterFocusMode(element);
+                    return;
+                }
 
                 // Phase 23: Reject drag if element is locked
                 if (!element.IsLocked)
@@ -639,13 +817,15 @@ public partial class WallpaperEditorWindow : Window
     private void SelectElement(TextElementState? element)
     {
         _selectedElement = element;
+        if (_editorSession != null) _editorSession.SelectedElementId = element?.Id;
         UpdateSelectionBorder();
         UpdatePropertiesPanel();
-        if (_editorSession?.Mode == WallpaperEditorMode.Wizard &&
-            _editorSession.WizardStep == WallpaperWizardStep.Content && element != null)
+        if (_editorSession?.Mode == WallpaperEditorMode.Wizard)
         {
-            _showWizardQuickStyle = true;
-            UpdateWizardUi();
+            if (_editorSession.WizardStep == WallpaperWizardStep.Content && element != null)
+                _showWizardQuickStyle = true;
+            if (_editorSession.WizardStep is WallpaperWizardStep.Content or WallpaperWizardStep.Style)
+                UpdateWizardUi();
         }
     }
 
@@ -693,6 +873,14 @@ public partial class WallpaperEditorWindow : Window
         _dragStartPoint = e.GetPosition(MainCanvas);
         _dragStartElementX = _selectedElement.X;
         _dragStartElementY = _selectedElement.Y;
+        (_draggedElementWidth, _draggedElementHeight) = GetElementSize(_selectedElement);
+        _dragAlignmentBoxes = _currentWallpaper?.TextElements
+            .Where(element => element.IsVisible && element.Id != _selectedElement.Id)
+            .Select(element =>
+            {
+                (double width, double height) = GetElementSize(element);
+                return new WallpaperElementLayoutBox(element.Id, element.X, element.Y, width, height);
+            }).ToList() ?? [];
 
         PushUndoSnapshot();
         Mouse.Capture(MainCanvas);
@@ -709,8 +897,18 @@ public partial class WallpaperEditorWindow : Window
             double deltaX = current.X - _dragStartPoint.X;
             double deltaY = current.Y - _dragStartPoint.Y;
 
-            double newX = Math.Max(0, _dragStartElementX + deltaX);
-            double newY = Math.Max(0, _dragStartElementY + deltaY);
+            double requestedX = Math.Max(0, _dragStartElementX + deltaX);
+            double requestedY = Math.Max(0, _dragStartElementY + deltaY);
+            WallpaperAlignmentResult aligned = _alignmentGuideService.Snap(
+                requestedX,
+                requestedY,
+                _draggedElementWidth,
+                _draggedElementHeight,
+                _currentWallpaper?.DesignWidth ?? MainCanvas.Width,
+                _currentWallpaper?.DesignHeight ?? MainCanvas.Height,
+                _dragAlignmentBoxes);
+            double newX = aligned.X;
+            double newY = aligned.Y;
 
             if (!WallpaperEditorElementFactory.TrySetPosition(_selectedElement, newX, newY)) return;
 
@@ -718,6 +916,7 @@ public partial class WallpaperEditorWindow : Window
             Canvas.SetTop(_draggedVisualElement, newY);
             Canvas.SetLeft(SelectionBorder, newX - 4);
             Canvas.SetTop(SelectionBorder, newY - 4);
+            UpdateAlignmentGuides(aligned);
 
             _updatingPositionFromDrag = true;
             try
@@ -741,8 +940,41 @@ public partial class WallpaperEditorWindow : Window
             Mouse.Capture(null);
             MainCanvas.MouseMove -= MainCanvas_MouseMove;
             MainCanvas.MouseLeftButtonUp -= MainCanvas_MouseLeftButtonUp;
+            HideAlignmentGuides();
             MarkDirty();
         }
+    }
+
+    private void UpdateAlignmentGuides(WallpaperAlignmentResult result)
+    {
+        if (_currentWallpaper == null || _isPreviewMode)
+        {
+            HideAlignmentGuides();
+            return;
+        }
+        if (result.VerticalGuide.HasValue)
+        {
+            VerticalGuideLine.X1 = VerticalGuideLine.X2 = result.VerticalGuide.Value;
+            VerticalGuideLine.Y1 = 0;
+            VerticalGuideLine.Y2 = _currentWallpaper.DesignHeight;
+            VerticalGuideLine.Visibility = Visibility.Visible;
+        }
+        else VerticalGuideLine.Visibility = Visibility.Collapsed;
+
+        if (result.HorizontalGuide.HasValue)
+        {
+            HorizontalGuideLine.X1 = 0;
+            HorizontalGuideLine.X2 = _currentWallpaper.DesignWidth;
+            HorizontalGuideLine.Y1 = HorizontalGuideLine.Y2 = result.HorizontalGuide.Value;
+            HorizontalGuideLine.Visibility = Visibility.Visible;
+        }
+        else HorizontalGuideLine.Visibility = Visibility.Collapsed;
+    }
+
+    private void HideAlignmentGuides()
+    {
+        VerticalGuideLine.Visibility = Visibility.Collapsed;
+        HorizontalGuideLine.Visibility = Visibility.Collapsed;
     }
 
     private void UpdatePropertiesPanel()
@@ -917,6 +1149,7 @@ public partial class WallpaperEditorWindow : Window
         if (prev != null)
         {
             _currentWallpaper.TextElements = prev;
+            RestoreSelectedElementAfterHistoryChange();
             RenderCanvasElements();
             MarkDirty();
         }
@@ -929,9 +1162,22 @@ public partial class WallpaperEditorWindow : Window
         if (next != null)
         {
             _currentWallpaper.TextElements = next;
+            RestoreSelectedElementAfterHistoryChange();
             RenderCanvasElements();
             MarkDirty();
         }
+    }
+
+    private void RestoreSelectedElementAfterHistoryChange()
+    {
+        if (_currentWallpaper == null) return;
+        Guid? selectedId = _editorSession?.SelectedElementId ?? _selectedElement?.Id;
+        _selectedElement = selectedId.HasValue
+            ? _currentWallpaper.TextElements.FirstOrDefault(element => element.Id == selectedId.Value)
+            : null;
+        if (_editorSession?.FocusElementId is Guid focusId &&
+            _currentWallpaper.TextElements.All(element => element.Id != focusId))
+            WallpaperFocusModeService.Exit(_editorSession);
     }
 
     private void UpdateUndoRedoButtons()
@@ -945,6 +1191,7 @@ public partial class WallpaperEditorWindow : Window
         _isDirty = true;
         _editorSession?.MarkDirty();
         UpdateWindowTitle();
+        if (_editorSession?.Mode == WallpaperEditorMode.Wizard) UpdateWizardUi();
     }
 
     private void UpdateWindowTitle()
@@ -1275,8 +1522,15 @@ public partial class WallpaperEditorWindow : Window
     {
         if (_currentWallpaper != null && _selectedElement != null)
         {
+            if (_selectedElement.IsLocked)
+            {
+                ToastManager.Show("元素已锁定", "请先解锁，再删除这个元素。", ToastType.Info);
+                return;
+            }
             PushUndoSnapshot();
+            bool wasFocused = _editorSession?.FocusElementId == _selectedElement.Id;
             _currentWallpaper.TextElements.Remove(_selectedElement);
+            if (wasFocused && _editorSession != null) WallpaperFocusModeService.Exit(_editorSession);
             SelectElement(null);
             RenderCanvasElements();
             MarkDirty();
@@ -1574,11 +1828,14 @@ public partial class WallpaperEditorWindow : Window
     private void PreviewButton_Click(object sender, RoutedEventArgs e)
     {
         _isPreviewMode = PreviewButton.IsChecked == true;
+        WizardPreviewButton.IsChecked = _isPreviewMode;
+        if (_isPreviewMode) HideAlignmentGuides();
         UpdateSelectionBorder();
     }
 
     private void CanvasContainer_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (_editorSession?.FocusElementId != null) return;
         if (e.Source == CanvasContainerGrid || e.Source == MainCanvas || e.Source == BackgroundImage)
         {
             SelectElement(null);
@@ -1687,6 +1944,13 @@ public partial class WallpaperEditorWindow : Window
 
     private void Window_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape)
+        {
+            if (_editorSession?.FocusElementId != null) ExitFocusMode();
+            else SelectElement(null);
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers == ModifierKeys.Control)
         {
             if (e.Key == Key.Z)
@@ -1728,6 +1992,8 @@ public partial class WallpaperEditorWindow : Window
         else if (_selectedElement != null && !_selectedElement.IsLocked)
         {
             double step = Keyboard.Modifiers == ModifierKeys.Shift ? 10 : 1;
+            bool movementKey = e.Key is Key.Left or Key.Right or Key.Up or Key.Down;
+            if (movementKey) PushUndoSnapshot();
             if (e.Key == Key.Left) { _selectedElement.X = Math.Max(0, _selectedElement.X - step); e.Handled = true; }
             else if (e.Key == Key.Right) { _selectedElement.X += step; e.Handled = true; }
             else if (e.Key == Key.Up) { _selectedElement.Y = Math.Max(0, _selectedElement.Y - step); e.Handled = true; }
