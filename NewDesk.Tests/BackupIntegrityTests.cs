@@ -22,20 +22,6 @@ public sealed class BackupIntegrityTests : IDisposable
     }
 
     [Fact]
-    public void PortableBackup_ExcludesAiConversationDat()
-    {
-        AppDataPath.Initialize();
-        File.WriteAllBytes(AppDataPath.AiConversationsFile, [1, 2, 3]);
-        string zip = TempZip();
-        BackupService.CreateBackup(zip);
-
-        using var archive = ZipFile.OpenRead(zip);
-        Assert.DoesNotContain(archive.Entries, entry => entry.FullName.Contains("ai_conversations", StringComparison.OrdinalIgnoreCase));
-        var manifest = ReadManifest(archive);
-        Assert.Contains("ai_conversations.dat", manifest.ExcludedData);
-    }
-
-    [Fact]
     public void PortableBackup_ExcludesSecrets()
     {
         AppDataPath.Initialize();

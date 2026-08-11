@@ -145,24 +145,6 @@ public partial class WallpapersView : UserControl
         ShowAddWallpaperDialog();
     }
 
-    private void AiDesignWallpaperButton_Click(object sender, RoutedEventArgs e)
-    {
-        var current = _wallpapers.FirstOrDefault(wallpaper =>
-            string.Equals(wallpaper.Name, _settings.CurrentWallpaperName, StringComparison.Ordinal));
-        var dialog = new AiWallpaperDesignerDialog(current) { Owner = Window.GetWindow(this) };
-        if (dialog.ShowDialog() != true) return;
-        if (dialog.SavedAndApplied)
-        {
-            LoadData();
-            return;
-        }
-        if (dialog.Draft != null)
-        {
-            var editor = new WallpaperEditorWindow(dialog.Draft) { Owner = Window.GetWindow(this) };
-            if (editor.ShowDialog() == true) LoadData();
-        }
-    }
-
     private async void ApplyWallpaper_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button btn && btn.Tag is WallpaperState state)

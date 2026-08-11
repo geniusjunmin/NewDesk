@@ -9,7 +9,6 @@ using NewDesk.Dialogs;
 using NewDesk.Models;
 using NewDesk.Models.DynamicData;
 using NewDesk.Services;
-using NewDesk.Services.Ai;
 using NewDesk.Services.DynamicData;
 
 namespace NewDesk.Views;
@@ -58,9 +57,6 @@ public partial class DynamicInfoView : UserControl
     private void EmptyWebSelectionButton_Click(object sender, RoutedEventArgs e) =>
         OpenWebDataPickerReview();
 
-    private void EmptyAiButton_Click(object sender, RoutedEventArgs e) =>
-        HandleAddChoice(AddDynamicDataChoice.AiText);
-
     private void HandleAddChoice(AddDynamicDataChoice choice)
     {
         if (choice == AddDynamicDataChoice.AdvancedApi)
@@ -75,9 +71,6 @@ public partial class DynamicInfoView : UserControl
                 break;
             case AddDynamicDataChoice.WebSelection:
                 OpenWebDataPickerReview();
-                break;
-            case AddDynamicDataChoice.AiText:
-                AddAiTextSource();
                 break;
             case AddDynamicDataChoice.AdvancedApi:
                 ToastManager.Show("高级 API", "高级数据源编辑器将在这里打开。", ToastType.Info);
@@ -108,34 +101,6 @@ public partial class DynamicInfoView : UserControl
         DynamicDataSource source = BuiltInDynamicDataPresetFactory.CreateWeather(input.InputText);
         _sources.Add(source);
         if (!SaveSources("天气动态信息已添加。"))
-            _sources.Remove(source);
-    }
-
-    private void AddAiTextSource()
-    {
-        var input = new InputDialog("AI 生成信息", "描述希望 AI 定期生成的内容：", "给我一句简短的今日专注提示")
-        {
-            Owner = Window.GetWindow(this)
-        };
-        if (input.ShowDialog() != true) return;
-
-        var provider = AiProviderRegistry.GetDefaultProvider();
-        var source = new DynamicDataSource
-        {
-            Name = "AI 信息",
-            Type = DynamicDataSourceType.AiText,
-            Recipe = new DynamicExtractionRecipe
-            {
-                AcquisitionKind = DynamicDataAcquisitionKind.AiText,
-                ExtractionKind = DynamicDataExtractionKind.Raw
-            },
-            AiProviderId = provider?.ProviderId,
-            AiPrompt = input.InputText.Trim(),
-            RefreshIntervalMinutes = 15,
-            CacheTtlMinutes = 15
-        };
-        _sources.Add(source);
-        if (!SaveSources("AI 动态信息已添加。后台 Cloud 请求仍需在高级设置中明确授权。"))
             _sources.Remove(source);
     }
 
@@ -400,8 +365,6 @@ public partial class DynamicInfoView : UserControl
 
         private static string ResolveIcon(DynamicDataSource source)
         {
-            if (source.Type == DynamicDataSourceType.AiText ||
-                source.Recipe?.AcquisitionKind == DynamicDataAcquisitionKind.AiText) return "✨";
             if (source.Name.Contains("天气", StringComparison.OrdinalIgnoreCase)) return "🌤";
             if (source.Recipe?.AcquisitionKind is DynamicDataAcquisitionKind.StaticHtml or DynamicDataAcquisitionKind.BrowserDom)
                 return "🌐";
@@ -414,7 +377,7 @@ public partial class DynamicInfoView : UserControl
             if (string.IsNullOrWhiteSpace(url)) url = source.SourcePageUrl;
             if (string.IsNullOrWhiteSpace(url)) url = source.Url;
             if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)) return uri.Host;
-            return source.Type == DynamicDataSourceType.AiText ? "AI" : "本地配置";
+            return "本地配置";
         }
 
         private static string FormatRelativeTime(DateTime? time)

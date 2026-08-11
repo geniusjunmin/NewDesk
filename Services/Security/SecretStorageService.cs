@@ -12,7 +12,18 @@ public static class SecretStorageService
     private static readonly object FileLock = new();
     private static bool _isCorruptedState;
 
-    private static string SecretsFilePath => Path.Combine(AppDataPath.DataFolder, "Secrets", "ai_secrets.dat");
+    private static string SecretsFilePath
+    {
+        get
+        {
+            string directory = Path.Combine(AppDataPath.DataFolder, "Secrets");
+            string current = Path.Combine(directory, "dynamic_data_secrets.dat");
+            if (File.Exists(current) || !Directory.Exists(directory)) return current;
+            // Reuse a single encrypted secrets database created by an older release.
+            // Its contents remain protected by Windows DPAPI and are never exported.
+            return Directory.EnumerateFiles(directory, "*_secrets.dat").FirstOrDefault() ?? current;
+        }
+    }
 
     public static void SaveSecret(string key, string secretValue)
     {
@@ -91,7 +102,7 @@ public static class SecretStorageService
 
             try
             {
-                string corruptBackupPath = Path.Combine(Path.GetDirectoryName(path)!, $"ai_secrets.corrupt.{DateTime.Now:yyyyMMdd_HHmmss}.dat");
+                string corruptBackupPath = Path.Combine(Path.GetDirectoryName(path)!, $"secrets.corrupt.{DateTime.Now:yyyyMMdd_HHmmss}.dat");
                 File.Copy(path, corruptBackupPath, true);
                 AppDataPath.LogInfo($"Copied corrupted secrets file to: {corruptBackupPath}");
             }

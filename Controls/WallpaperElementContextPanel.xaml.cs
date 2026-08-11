@@ -48,7 +48,6 @@ public partial class WallpaperElementContextPanel : UserControl
     private bool _updating;
     public event EventHandler<WallpaperElementStyleRequestEventArgs>? StyleRequested;
     public event EventHandler? DoneFocusRequested;
-    public event EventHandler? AiOptimizeRequested;
     public event EventHandler? ChangeDynamicRequested;
     public event EventHandler? DeleteRequested;
 
@@ -162,7 +161,6 @@ public partial class WallpaperElementContextPanel : UserControl
     }
 
     private void DoneFocusButton_Click(object sender, RoutedEventArgs e) => DoneFocusRequested?.Invoke(this, EventArgs.Empty);
-    private void AiOptimizeButton_Click(object sender, RoutedEventArgs e) => AiOptimizeRequested?.Invoke(this, EventArgs.Empty);
     private void ChangeDynamicButton_Click(object sender, RoutedEventArgs e) => ChangeDynamicRequested?.Invoke(this, EventArgs.Empty);
     private void DeleteButton_Click(object sender, RoutedEventArgs e) => DeleteRequested?.Invoke(this, EventArgs.Empty);
 }

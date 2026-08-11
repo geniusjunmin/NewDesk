@@ -8,10 +8,8 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using NewDesk.Models;
-using NewDesk.Models.Ai;
 using NewDesk.Models.DynamicData;
 using NewDesk.Models.Security;
-using NewDesk.Services.Ai;
 using NewDesk.Services.DynamicData;
 using NewDesk.Services.Security;
 
@@ -61,8 +59,7 @@ public static class DynamicDataService
     {
         new HttpApiDynamicDataFetcher(),
         new StaticHtmlDynamicDataFetcher(),
-        new BrowserDomDynamicDataFetcher(),
-        new AiTextDynamicDataFetcher()
+        new BrowserDomDynamicDataFetcher()
     });
 
     private static readonly HashSet<string> SensitiveHeaders = new(StringComparer.OrdinalIgnoreCase)
@@ -79,6 +76,15 @@ public static class DynamicDataService
             {
                 string json = File.ReadAllText(path);
                 _sources = JsonSerializer.Deserialize<List<DynamicDataSource>>(json) ?? GetDefaultPresets();
+                // Generated-text sources from older releases are intentionally ignored.
+                // Numeric checks preserve compatibility without retaining the removed
+                // enum members or network implementation.
+                if (_sources.RemoveAll(source =>
+                        (int)source.Type == 1 ||
+                        source.Recipe != null && (int)source.Recipe.AcquisitionKind == 3) > 0)
+                {
+                    SaveSources(_sources);
+                }
             }
             else
             {
@@ -311,55 +317,6 @@ public static class DynamicDataService
         }
 
         return request;
-    }
-
-    internal static async Task<DynamicFetchResult> FetchAiTextRecipeAsync(
-        DynamicDataSource source,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(source.AiPrompt))
-            return DynamicFetchResult.Failed("AI 动态文本缺少提示词。");
-
-        AiProviderConfig? provider = null;
-        if (!string.IsNullOrEmpty(source.AiProviderId))
-        {
-            provider = AiProviderRegistry.GetAllProviders().FirstOrDefault(p => p.ProviderId == source.AiProviderId);
-        }
-
-        provider ??= AiProviderRegistry.GetDefaultProvider();
-        if (provider == null)
-            return DynamicFetchResult.Failed("No AI Provider available");
-
-        bool isLocal = NetworkEndpointClassifier.IsLocalEndpoint(provider.BaseUrl);
-        var settings = SettingsService.LoadSettings();
-
-        if (!isLocal)
-        {
-            if (!source.AllowBackgroundCloudRequests || !settings.AllowBackgroundCloudRequests)
-                return DynamicFetchResult.Failed(
-                    "后台云端 AI 请求未获持久授权",
-                    DynamicDataSourceHealth.NeedsLogin);
-        }
-
-        var req = new AiTurnRequest
-        {
-            UserPrompt = source.AiPrompt,
-            TaskProfile = AiTaskProfile.WallpaperGeneration,
-            PreferredProvider = provider,
-            ModelOverride = source.AiModelId,
-            CloudRequestMode = CloudRequestMode.PreAuthorizedBackground,
-            DataCategories = AiDataCategory.DynamicData,
-            DataSensitivity = DataSensitivity.Personal,
-            EnableTools = false
-        };
-
-        var resp = await AiOrchestrator.ExecuteTurnAsync(req, cancellationToken: cancellationToken);
-        string result = (source.FormatPrefix ?? "") + (resp.Content ?? "").Trim() + (source.FormatSuffix ?? "");
-
-        if (!string.IsNullOrEmpty(resp.Content))
-            return DynamicFetchResult.Succeeded(result, resp.Content);
-
-        return DynamicFetchResult.Failed("AI 服务未返回内容。");
     }
 
     public static ExtractionResult Extract(string rawContent, string extractionType, string rule)

@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using NewDesk.Models;
 using NewDesk.Models.DynamicData;
 using NewDesk.Services;
-using NewDesk.Services.Ai;
 using NewDesk.Services.DynamicData;
 
 namespace NewDesk.Dialogs;
@@ -12,7 +11,6 @@ public partial class DynamicDataReviewDialog : Window
 {
     private readonly WebElementSelection _selection;
     private readonly List<DynamicDataDiscoveryCandidate> _candidates;
-    private readonly bool _isAmbiguous;
     private bool _initialized;
 
     public DynamicDataSource? ResultSource { get; private set; }
@@ -21,7 +19,6 @@ public partial class DynamicDataReviewDialog : Window
     public DynamicDataReviewDialog(WebElementSelection selection, DynamicDataDiscoveryResult discovery)
     {
         _selection = selection;
-        _isAmbiguous = discovery.IsAmbiguous;
         _candidates = discovery.Candidates.Where(candidate => candidate.ValidationResult.IsValid).ToList();
         InitializeComponent();
         NameTextBox.Text = DynamicDataSourceFactory.SuggestName(selection);
@@ -29,7 +26,6 @@ public partial class DynamicDataReviewDialog : Window
         int recommendedIndex = Math.Max(0, _candidates.IndexOf(discovery.RecommendedCandidate!));
         CandidateComboBox.SelectedIndex = _candidates.Count == 0 ? -1 : recommendedIndex;
         _initialized = true;
-        AiAssistButton.Visibility = _isAmbiguous ? Visibility.Visible : Visibility.Collapsed;
         UpdateCandidate();
         UpdatePreview();
     }
@@ -47,64 +43,6 @@ public partial class DynamicDataReviewDialog : Window
     private void FormatControl_Changed(object sender, EventArgs e)
     {
         if (_initialized) UpdatePreview();
-    }
-
-    private void AiFormatRequestTextBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (!_initialized) return;
-        AiAssistButton.Visibility = _isAmbiguous || !string.IsNullOrWhiteSpace(AiFormatRequestTextBox.Text)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-    }
-
-    private async void AiAssistButton_Click(object sender, RoutedEventArgs e)
-    {
-        AiAssistButton.IsEnabled = false;
-        AiAssistStatusText.Text = "AI 正在根据已验证的候选方式生成建议…";
-        try
-        {
-            var service = new DynamicDataAiAssistService();
-            DynamicDataAiAssistResult result = await service.RecommendAsync(
-                _selection,
-                _candidates,
-                AiFormatRequestTextBox.Text,
-                cloudConsentCallback: preview => CloudConsentService.ShowInteractiveConsentAsync(this, preview));
-            if (!result.IsSuccess || result.Candidate == null || result.Format == null)
-            {
-                AiAssistStatusText.Text = result.Error;
-                return;
-            }
-
-            CandidateItem? item = CandidateComboBox.Items.Cast<CandidateItem>()
-                .FirstOrDefault(candidate => ReferenceEquals(candidate.Candidate, result.Candidate));
-            if (item != null) CandidateComboBox.SelectedItem = item;
-            SelectFormat(result.Format.Kind);
-            DecimalsComboBox.SelectedIndex = Math.Clamp(result.Format.DecimalPlaces, 0, 4);
-            PrefixTextBox.Text = result.Format.Prefix;
-            SuffixTextBox.Text = result.Format.Suffix;
-            AiAssistStatusText.Text = string.IsNullOrWhiteSpace(result.Reason)
-                ? "AI 建议已通过本地安全校验并应用到预览。"
-                : result.Reason;
-            UpdatePreview();
-        }
-        catch (Exception ex)
-        {
-            AiAssistStatusText.Text = $"AI 建议失败：{ex.Message}";
-        }
-        finally
-        {
-            AiAssistButton.IsEnabled = true;
-        }
-    }
-
-    private void SelectFormat(DynamicValuePresentationKind kind)
-    {
-        foreach (ComboBoxItem item in FormatComboBox.Items)
-        {
-            if (!string.Equals(item.Tag?.ToString(), kind.ToString(), StringComparison.OrdinalIgnoreCase)) continue;
-            FormatComboBox.SelectedItem = item;
-            break;
-        }
     }
 
     private void UpdateCandidate()
@@ -200,7 +138,7 @@ public partial class DynamicDataReviewDialog : Window
         DynamicDataAcquisitionKind.HttpApi => "稳定后台数据接口",
         DynamicDataAcquisitionKind.StaticHtml => "网页静态文本",
         DynamicDataAcquisitionKind.BrowserDom => "浏览器读取",
-        _ => "AI 文本"
+        _ => "未知方式"
     };
 
     private sealed class CandidateItem

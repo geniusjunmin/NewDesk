@@ -66,45 +66,4 @@ public sealed class WallpaperWizardTests
         Assert.True(WallpaperWizardVisibilityPolicy.ShowRotation(WallpaperWizardStep.Save));
     }
 
-    [Fact]
-    public void AiDesignOnExistingWallpaper_PreservesUserContentAndDataSource()
-    {
-        var original = new WallpaperState
-        {
-            TextElements =
-            [
-                new TextElementState
-                {
-                    Text = "今日金价：{今日金价}", DynamicType = "DataSource", DataSourceId = "gold", X = 10
-                }
-            ]
-        };
-        var design = new WallpaperState
-        {
-            BackgroundMode = WallpaperBackgroundMode.LinearGradient,
-            TextElements = [new TextElementState { Text = "AI changed this", DynamicType = "DataSource", X = 800 }]
-        };
-
-        WallpaperState result = WallpaperEditorWindow.PreserveContentAndApplyDesign(original, design);
-
-        TextElementState element = Assert.Single(result.TextElements);
-        Assert.Equal("今日金价：{今日金价}", element.Text);
-        Assert.Equal("gold", element.DataSourceId);
-        Assert.Equal(800, element.X);
-        Assert.Equal(WallpaperBackgroundMode.LinearGradient, result.BackgroundMode);
-    }
-
-    [Fact]
-    public void AiDesignOnBlankWallpaper_KeepsGeneratedElements()
-    {
-        var original = new WallpaperState();
-        var design = new WallpaperState
-        {
-            TextElements = [new TextElementState { Text = "{公历日期}", DynamicType = "GregorianDate" }]
-        };
-
-        WallpaperState result = WallpaperEditorWindow.PreserveContentAndApplyDesign(original, design);
-
-        Assert.Equal("GregorianDate", Assert.Single(result.TextElements).DynamicType);
-    }
 }

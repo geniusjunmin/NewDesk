@@ -7,7 +7,7 @@
             <Grid Margin="0,0,0,24">
                 <StackPanel>
                     <TextBlock Text="⚡ 动态信息" Style="{StaticResource Header1TextStyle}"/>
-                    <TextBlock Text="从网页、API 或 AI 获取实时信息，并显示在 NewDesk 桌面。"
+                    <TextBlock Text="从网页或 API 获取实时信息，并显示在 NewDesk 桌面。"
                                Style="{StaticResource SubHeaderTextStyle}" Margin="0,6,180,0"
                                TextWrapping="Wrap"/>
                 </StackPanel>
@@ -28,8 +28,6 @@
                     <WrapPanel HorizontalAlignment="Center">
                         <Button Content="🌐 从网页选取" Style="{StaticResource ModernButton}"
                                 Margin="4" Padding="18,10" Click="EmptyWebSelectionButton_Click"/>
-                        <Button Content="✨ 使用 AI 创建" Style="{StaticResource SecondaryButton}"
-                                Margin="4" Padding="18,10" Click="EmptyAiButton_Click"/>
                     </WrapPanel>
                 </StackPanel>
             </Border>

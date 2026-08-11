@@ -33,13 +33,8 @@ public sealed class DynamicDataRecipeTests
     }
 
     [Fact]
-    public void LegacyAdapter_MapsAiTextAndWebPageKinds()
+    public void LegacyAdapter_MapsWebPageKind()
     {
-        var ai = LegacyDynamicDataRecipeAdapter.Resolve(new DynamicDataSource
-        {
-            Type = DynamicDataSourceType.AiText,
-            ExtractionType = "Raw"
-        });
         var web = LegacyDynamicDataRecipeAdapter.Resolve(new DynamicDataSource
         {
             Type = DynamicDataSourceType.WebPage,
@@ -47,7 +42,6 @@ public sealed class DynamicDataRecipeTests
             ExtractionType = "Raw"
         });
 
-        Assert.Equal(DynamicDataAcquisitionKind.AiText, ai.AcquisitionKind);
         Assert.Equal(DynamicDataAcquisitionKind.StaticHtml, web.AcquisitionKind);
     }
 
@@ -114,8 +108,8 @@ public sealed class DynamicDataRecipeTests
     public async Task Router_UsesResolvedRecipeKindWithoutPersistingMigration()
     {
         var httpFetcher = new RecordingFetcher(DynamicDataAcquisitionKind.HttpApi, "18°C");
-        var aiFetcher = new RecordingFetcher(DynamicDataAcquisitionKind.AiText, "专注");
-        var router = new DynamicDataFetcherRouter([httpFetcher, aiFetcher]);
+        var browserFetcher = new RecordingFetcher(DynamicDataAcquisitionKind.BrowserDom, "网页值");
+        var router = new DynamicDataFetcherRouter([httpFetcher, browserFetcher]);
         var source = new DynamicDataSource
         {
             Type = DynamicDataSourceType.Http,
@@ -128,7 +122,7 @@ public sealed class DynamicDataRecipeTests
         Assert.True(result.Success);
         Assert.Equal("18°C", result.Value);
         Assert.Equal(1, httpFetcher.CallCount);
-        Assert.Equal(0, aiFetcher.CallCount);
+        Assert.Equal(0, browserFetcher.CallCount);
         Assert.Null(source.Recipe);
     }
 

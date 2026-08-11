@@ -10,18 +10,17 @@ namespace NewDesk.Tests;
 public sealed class DynamicInfoPresentationTests
 {
     [Fact]
-    public void AddDialog_ExposesFourIntentBasedChoices()
+    public void AddDialog_ExposesThreeIntentBasedChoices()
     {
         AddDynamicDataChoice[] expected =
         [
             AddDynamicDataChoice.Weather,
             AddDynamicDataChoice.WebSelection,
-            AddDynamicDataChoice.AiText,
             AddDynamicDataChoice.AdvancedApi
         ];
 
         Assert.All(expected, choice => Assert.True(Enum.IsDefined(choice)));
-        Assert.Equal(5, Enum.GetValues<AddDynamicDataChoice>().Length);
+        Assert.Equal(4, Enum.GetValues<AddDynamicDataChoice>().Length);
     }
 
     [Fact]

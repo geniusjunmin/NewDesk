@@ -23,7 +23,7 @@
                             <ComboBoxItem Content="每 1 小时" Tag="60"/>
                             <ComboBoxItem Content="每 2 小时" Tag="120"/>
                         </ComboBox>
-                        <TextBlock Text="NewDesk 会重新获取数据并生成壁纸；部分网站或 AI 数据会遵守自身的最低刷新频率。"
+                        <TextBlock Text="NewDesk 会重新获取数据并生成壁纸；部分网站数据会遵守自身的最低刷新频率。"
                                    Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </StackPanel>

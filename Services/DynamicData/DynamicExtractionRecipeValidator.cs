@@ -27,8 +27,7 @@ public static class DynamicExtractionRecipeValidator
         if (recipe.Version != 1)
             result.Errors.Add($"不支持的动态数据获取方案版本：{recipe.Version}。");
 
-        if (recipe.AcquisitionKind != DynamicDataAcquisitionKind.AiText)
-            ValidateRequest(recipe, result.Errors, allowLegacyPost);
+        ValidateRequest(recipe, result.Errors, allowLegacyPost);
 
         if (recipe.ExtractionKind == DynamicDataExtractionKind.JsonPath &&
             string.IsNullOrWhiteSpace(recipe.JsonPath))

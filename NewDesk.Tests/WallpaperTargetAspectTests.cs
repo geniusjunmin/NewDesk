@@ -1,10 +1,8 @@
 using System.IO;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using NewDesk.Models;
-using NewDesk.Models.Ai.Configuration;
 using NewDesk.Services;
 using Xunit;
 
@@ -83,82 +81,6 @@ public sealed class WallpaperTargetAspectTests : IDisposable
 
         Assert.Contains(result.Warnings, warning => warning.Contains("高细节区域"));
         Assert.Contains(result.Warnings, warning => warning.Contains("安全分"));
-    }
-
-    [Fact]
-    public void LowContrastText_AutoCorrectsOrWarns()
-    {
-        WallpaperImageAnalysisResult analysis = AnalysisWithAllCells(brightness: 0.95);
-        var plan = new WallpaperDesignPlan
-        {
-            Name = "Contrast",
-            DesignWidth = 600,
-            DesignHeight = 400,
-            Elements =
-            [
-                new WallpaperElementPlan
-                {
-                    ElementType = "Text",
-                    Text = "White on white",
-                    Color = "#FFFFFF",
-                    Anchor = WallpaperAnchor.TopLeft
-                }
-            ]
-        };
-
-        WallpaperLayoutResult result = WallpaperLayoutEngine.CreateDraft(plan, imageAnalysis: analysis);
-
-        Assert.True(result.IsValid);
-        TextElementState element = Assert.Single(result.Draft.TextElements);
-        Assert.True(
-            string.Equals(element.Color, "#111111", StringComparison.OrdinalIgnoreCase) ||
-            result.Warnings.Any(warning => warning.Contains("对比度不足")));
-    }
-
-    [Fact]
-    public void DataSourceLayout_UsesRepresentativeValue()
-    {
-        var plan = new WallpaperDesignPlan
-        {
-            Name = "Data",
-            DesignWidth = 1200,
-            DesignHeight = 600,
-            Elements =
-            [
-                new WallpaperElementPlan
-                {
-                    ElementType = "DataSource",
-                    DataSourceRef = "source",
-                    Text = string.Empty,
-                    FontSize = 36
-                }
-            ]
-        };
-
-        WallpaperLayoutResult generic = WallpaperLayoutEngine.CreateDraft(plan, dataSourceIds: ["source"]);
-        WallpaperLayoutResult representative = WallpaperLayoutEngine.CreateDraft(
-            plan,
-            dataSourceIds: ["source"],
-            representativeValues: new Dictionary<string, string>
-            {
-                ["source"] = "Bitcoin: $123,456.78 USD"
-            });
-
-        Assert.True(Assert.Single(representative.ElementRects).Width > Assert.Single(generic.ElementRects).Width);
-    }
-
-    [Fact]
-    public void DisplaySnapshot_ContainsOnlySanitizedGeometry()
-    {
-        SanitizedDisplaySnapshot snapshot = SanitizedDisplaySnapshotService.Capture();
-        string json = JsonSerializer.Serialize(snapshot);
-
-        Assert.True(snapshot.MonitorCount >= 1);
-        Assert.True(snapshot.PrimaryWidth > 0);
-        Assert.True(snapshot.PrimaryHeight > 0);
-        Assert.DoesNotContain("Device", json, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Serial", json, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("MachineName", json, StringComparison.OrdinalIgnoreCase);
     }
 
     private string CreateStripedLandscapeImage()

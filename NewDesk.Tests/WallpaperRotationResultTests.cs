@@ -1,8 +1,6 @@
 using System.IO;
-using System.Text.Json;
 using NewDesk.Models;
 using NewDesk.Services;
-using NewDesk.Services.Ai.Tools;
 using Xunit;
 
 namespace NewDesk.Tests;
@@ -72,19 +70,6 @@ public sealed class WallpaperRotationResultTests : IDisposable
         Assert.True(result.IsSuccess, result.Message);
         Assert.Equal("C", result.Value!.Name);
         Assert.Equal("C", savedName);
-    }
-
-    [Fact]
-    public async Task WallpaperSwitchTool_DoesNotReturnFakeSuccess()
-    {
-        WallpaperService.StopRotation();
-
-        var result = await new WallpaperSwitchTool().ExecuteAsync("{}");
-
-        Assert.True(result.IsError);
-        Assert.Contains("false", result.OutputJson, StringComparison.OrdinalIgnoreCase);
-        using JsonDocument output = JsonDocument.Parse(result.OutputJson);
-        Assert.Contains("没有可切换", output.RootElement.GetProperty("error").GetString());
     }
 
     private static void ConfigureRotation(string currentName, IEnumerable<WallpaperState> wallpapers)

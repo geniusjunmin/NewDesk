@@ -9,8 +9,7 @@ public enum WallpaperBackgroundPickerAction
     Image,
     Solid,
     Gradient,
-    Analyze,
-    AiDesign
+    Analyze
 }
 
 public sealed class WallpaperBackgroundActionEventArgs(WallpaperBackgroundPickerAction action) : EventArgs
@@ -64,7 +63,6 @@ public partial class WallpaperBackgroundPicker : UserControl
     private void SolidButton_Click(object sender, RoutedEventArgs e) => Request(WallpaperBackgroundPickerAction.Solid);
     private void GradientButton_Click(object sender, RoutedEventArgs e) => Request(WallpaperBackgroundPickerAction.Gradient);
     private void AnalyzeButton_Click(object sender, RoutedEventArgs e) => Request(WallpaperBackgroundPickerAction.Analyze);
-    private void AiDesignButton_Click(object sender, RoutedEventArgs e) => Request(WallpaperBackgroundPickerAction.AiDesign);
 
     private void FitModeRadio_Checked(object sender, RoutedEventArgs e)
     {

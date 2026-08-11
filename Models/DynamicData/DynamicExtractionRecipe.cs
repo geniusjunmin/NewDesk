@@ -5,10 +5,9 @@ namespace NewDesk.Models.DynamicData;
 
 public enum DynamicDataAcquisitionKind
 {
-    HttpApi,
-    StaticHtml,
-    BrowserDom,
-    AiText
+    HttpApi = 0,
+    StaticHtml = 1,
+    BrowserDom = 2
 }
 
 public enum DynamicDataExtractionKind

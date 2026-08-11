@@ -28,7 +28,6 @@ public partial class MainWindow : Window
     private readonly Lazy<DynamicInfoView> _dynamicInfoView = new(() => new DynamicInfoView());
     private readonly Lazy<SettingsView> _settingsView = new(() => new SettingsView());
     private readonly Lazy<HelpView> _helpView = new(() => new HelpView());
-    private readonly Lazy<AiAssistantView> _aiAssistantView = new(() => new AiAssistantView());
 
     public MainWindow()
     {
@@ -132,9 +131,7 @@ public partial class MainWindow : Window
         var actions = new Dictionary<string, Action>
         {
             ["Main Window"] = ShowWindow,
-            ["AI Quick Search"] = ShowAiQuickWindow,
             ["Command Palette"] = ShowCommandPalette,
-            ["Clipboard AI"] = ShowClipboardAi
         };
 
         var result = HotkeyConfigurationTransaction.TryApply(
@@ -194,7 +191,6 @@ public partial class MainWindow : Window
             "Reminders" => _remindersView.Value,
             "Wallpaper" => _wallpapersView.Value,
             "DynamicInfo" => _dynamicInfoView.Value,
-            "AiAssistant" => _aiAssistantView.Value,
             "Settings" => _settingsView.Value,
             "Help" => _helpView.Value,
             _ => _homeView.Value
@@ -209,7 +205,6 @@ public partial class MainWindow : Window
             else if (target == "Reminders" && NavRemindersRadio != null) NavRemindersRadio.IsChecked = true;
             else if (target == "Wallpaper" && NavWallpaperRadio != null) NavWallpaperRadio.IsChecked = true;
             else if (target == "DynamicInfo" && NavDynamicInfoRadio != null) NavDynamicInfoRadio.IsChecked = true;
-            else if (target == "AiAssistant" && NavAiAssistantRadio != null) NavAiAssistantRadio.IsChecked = true;
             else if (target == "Settings" && NavSettingsRadio != null) NavSettingsRadio.IsChecked = true;
             else if (target == "Help" && NavHelpRadio != null) NavHelpRadio.IsChecked = true;
         }
@@ -382,25 +377,10 @@ public partial class MainWindow : Window
         Activate();
     }
 
-    public void ShowAiQuickWindow()
-    {
-        var win = new AiQuickWindow();
-        win.PositionTopCenter();
-        win.Show();
-        win.Activate();
-    }
-
     public void ShowCommandPalette()
     {
         var win = new CommandPaletteWindow(this);
         win.ShowDialog();
-    }
-
-    public void ShowClipboardAi()
-    {
-        var win = new ClipboardAiWindow();
-        win.Show();
-        win.Activate();
     }
 
     private void ShowWindow_Click(object sender, RoutedEventArgs e)

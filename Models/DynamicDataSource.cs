@@ -7,7 +7,6 @@ namespace NewDesk.Models;
 public enum DynamicDataSourceType
 {
     Http = 0,
-    AiText = 1,
     WebPage = 2
 }
 
@@ -47,12 +46,6 @@ public class DynamicDataSource
     public string FormatSuffix { get; set; } = string.Empty;
     public DynamicDataTransformMode TransformMode { get; set; } = DynamicDataTransformMode.None;
     public string TransformScript { get; set; } = string.Empty;
-
-    // AI Text Source Config
-    public string? AiProviderId { get; set; }
-    public string? AiModelId { get; set; }
-    public string? AiPrompt { get; set; }
-    public bool AllowBackgroundCloudRequests { get; set; } = false;
 
     // Refresh & Cache Config
     public int RefreshIntervalMinutes { get; set; } = 0; // 0 = Manual

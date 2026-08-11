@@ -68,7 +68,7 @@ public sealed class WebDataDiscoveryService
                     Message = verification.Success ? "已通过无浏览器凭据的独立请求验证。" : verification.Error
                 },
                 Warning = networkMatch.IsAmbiguous
-                    ? "发现多个可能来源，需要用户确认或 AI 辅助判断。"
+                    ? "发现多个可能来源，需要用户确认。"
                     : verification.ValueChanged
                     ? "数据在验证期间发生变化，JSONPath 仍有效。"
                     : verification.Error

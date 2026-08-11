@@ -12,9 +12,6 @@ public static class DynamicDataRefreshPolicy
         int minimum = advancedMode ? 1 : 5;
         if (source.Recipe?.AcquisitionKind == DynamicDataAcquisitionKind.BrowserDom)
             minimum = Math.Max(minimum, 15);
-        if (source.Recipe?.AcquisitionKind == DynamicDataAcquisitionKind.AiText ||
-            source.Type == DynamicDataSourceType.AiText)
-            minimum = Math.Max(minimum, 15);
         if (BuiltInDynamicDataPresetFactory.IsWeather(source))
             minimum = Math.Max(minimum, 30);
 

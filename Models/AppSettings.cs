@@ -36,13 +36,6 @@ public enum ThemeMode
     Dark
 }
 
-public enum AiNetworkMode
-{
-    LocalOnly,
-    AskBeforeCloud,
-    AllowCloud
-}
-
 public class AppSettings
 {
     // Legacy / Existing fields
@@ -56,9 +49,7 @@ public class AppSettings
 
     // Configurable Hotkeys
     public HotkeyBinding MainWindowHotkey { get; set; } = new((uint)(Services.HotkeyModifiers.Ctrl | Services.HotkeyModifiers.Alt), Key.D);
-    public HotkeyBinding AiQuickHotkey { get; set; } = new((uint)(Services.HotkeyModifiers.Ctrl | Services.HotkeyModifiers.Shift), Key.Space);
     public HotkeyBinding CommandPaletteHotkey { get; set; } = new((uint)Services.HotkeyModifiers.Ctrl, Key.K);
-    public HotkeyBinding ClipboardAiHotkey { get; set; } = new((uint)(Services.HotkeyModifiers.Ctrl | Services.HotkeyModifiers.Shift), Key.A);
 
     // New configuration fields with backward compatible defaults
     public bool HasCompletedSetupWizard { get; set; } = false;
@@ -77,19 +68,6 @@ public class AppSettings
 
     public bool AutoClearClipboard { get; set; } = true;
     public int AutoClearClipboardSeconds { get; set; } = 30;
-
-    // AI Privacy Defaults
-    public bool EnableAiAssistant { get; set; } = true;
-    public AiNetworkMode AiNetworkMode { get; set; } = AiNetworkMode.AskBeforeCloud;
-    public bool AllowAiReminderContext { get; set; } = false;
-    public bool AllowAiWallpaperContext { get; set; } = false;
-    public bool AllowAiDynamicDataContext { get; set; } = false;
-    public bool AllowAiPasswordMetadata { get; set; } = false;
-    public bool AllowAiLogAnalysis { get; set; } = false;
-    public bool AllowAiClipboard { get; set; } = false;
-    public bool AllowAiSystemInfo { get; set; } = false;
-    public bool AllowCloudFallback { get; set; } = false;
-    public bool AllowBackgroundCloudRequests { get; set; } = false;
 
     public WallpaperEditorMode PreferredWallpaperEditorMode { get; set; } = WallpaperEditorMode.Wizard;
     public bool HasSeenWallpaperAdvancedModeHint { get; set; } = false;

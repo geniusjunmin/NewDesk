@@ -10,9 +10,7 @@ public class HotkeyTests
     private static readonly IReadOnlyDictionary<string, Action> Actions = new Dictionary<string, Action>
     {
         ["Main Window"] = () => { },
-        ["AI Quick Search"] = () => { },
-        ["Command Palette"] = () => { },
-        ["Clipboard AI"] = () => { }
+        ["Command Palette"] = () => { }
     };
 
     [Fact]
@@ -61,7 +59,7 @@ public class HotkeyTests
     public void DuplicateInternalBinding_Rejected()
     {
         var current = new AppSettings();
-        var candidate = CloneWithMainKey(current, current.AiQuickHotkey.Key, current.AiQuickHotkey.Modifiers);
+        var candidate = CloneWithMainKey(current, current.CommandPaletteHotkey.Key, current.CommandPaletteHotkey.Modifiers);
         var backend = new FakeBackend();
 
         var result = HotkeyConfigurationTransaction.TryApply(current, candidate, backend, Actions, _ => { });
@@ -90,9 +88,7 @@ public class HotkeyTests
         return new AppSettings
         {
             MainWindowHotkey = new HotkeyBinding(modifiers ?? source.MainWindowHotkey.Modifiers, key),
-            AiQuickHotkey = new HotkeyBinding(source.AiQuickHotkey.Modifiers, source.AiQuickHotkey.Key),
-            CommandPaletteHotkey = new HotkeyBinding(source.CommandPaletteHotkey.Modifiers, source.CommandPaletteHotkey.Key),
-            ClipboardAiHotkey = new HotkeyBinding(source.ClipboardAiHotkey.Modifiers, source.ClipboardAiHotkey.Key)
+            CommandPaletteHotkey = new HotkeyBinding(source.CommandPaletteHotkey.Modifiers, source.CommandPaletteHotkey.Key)
         };
     }
 

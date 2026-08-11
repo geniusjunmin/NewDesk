@@ -38,19 +38,6 @@
                 <ComboBox x:Name="CandidateComboBox" Margin="0,5,0,14"
                           DisplayMemberPath="Label" SelectionChanged="CandidateComboBox_SelectionChanged"/>
 
-                <Expander Header="用 AI 帮我选择或描述显示方式（可选）" Margin="0,0,0,14">
-                    <StackPanel Margin="0,8,0,0">
-                        <TextBox x:Name="AiFormatRequestTextBox" MaxLength="500"
-                                 TextChanged="AiFormatRequestTextBox_TextChanged"
-                                 ToolTip="例如：只保留数字，前面加 BTC: "/>
-                        <Button x:Name="AiAssistButton" Content="让 AI 给出受限建议"
-                                Style="{StaticResource SecondaryButton}" Width="170" HorizontalAlignment="Left"
-                                Margin="0,8,0,0" Visibility="Collapsed" Click="AiAssistButton_Click"/>
-                        <TextBlock x:Name="AiAssistStatusText" Style="{StaticResource CaptionTextStyle}"
-                                   Margin="0,7,0,0" TextWrapping="Wrap"/>
-                    </StackPanel>
-                </Expander>
-
                 <TextBlock Text="显示格式" Style="{StaticResource CaptionTextStyle}"/>
                 <ComboBox x:Name="FormatComboBox" Margin="0,5,0,10" SelectionChanged="FormatControl_Changed">
                     <ComboBoxItem Content="保持原样" Tag="Raw" IsSelected="True"/>

@@ -14,9 +14,6 @@ public static class WallpaperDynamicRefreshPolicy
 
     public static int RecommendForSource(DynamicDataSource source)
     {
-        if (source.Type == DynamicDataSourceType.AiText && !source.AllowBackgroundCloudRequests)
-            return 0;
-
         int requested = source.RefreshIntervalMinutes > 0
             ? source.RefreshIntervalMinutes
             : DefaultRefreshIntervalMinutes;
@@ -45,9 +42,7 @@ public static class WallpaperDynamicRefreshPolicy
         bool changed = false;
         foreach (DynamicDataSource source in sources.Where(source => boundIds.Contains(source.Id)))
         {
-            int normalized = source.Type == DynamicDataSourceType.AiText && !source.AllowBackgroundCloudRequests
-                ? 0
-                : DynamicDataRefreshPolicy.Normalize(source, requestedMinutes);
+            int normalized = DynamicDataRefreshPolicy.Normalize(source, requestedMinutes);
             if (normalized <= 0) continue;
 
             int refresh = source.RefreshIntervalMinutes > 0

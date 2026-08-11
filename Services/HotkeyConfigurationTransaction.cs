@@ -109,8 +109,6 @@ public static class HotkeyConfigurationTransaction
     private static IReadOnlyList<(string Name, HotkeyBinding Binding)> GetBindings(AppSettings settings) =>
     [
         ("Main Window", settings.MainWindowHotkey),
-        ("AI Quick Search", settings.AiQuickHotkey),
-        ("Command Palette", settings.CommandPaletteHotkey),
-        ("Clipboard AI", settings.ClipboardAiHotkey)
+        ("Command Palette", settings.CommandPaletteHotkey)
     ];
 }

@@ -43,10 +43,6 @@ public partial class AdvancedDataSourceEditorWindow : Window
         SuffixTextBox.Text = source.FormatSuffix;
         RefreshTextBox.Text = source.RefreshIntervalMinutes.ToString();
         CacheTextBox.Text = source.CacheTtlMinutes.ToString();
-        AiProviderTextBox.Text = source.AiProviderId ?? string.Empty;
-        AiModelTextBox.Text = source.AiModelId ?? string.Empty;
-        AiPromptTextBox.Text = source.AiPrompt ?? string.Empty;
-        AllowBackgroundCloudCheckBox.IsChecked = source.AllowBackgroundCloudRequests;
         UpdateAcquisitionPanels(recipe.AcquisitionKind);
     }
 
@@ -58,9 +54,7 @@ public partial class AdvancedDataSourceEditorWindow : Window
 
     private void UpdateAcquisitionPanels(DynamicDataAcquisitionKind kind)
     {
-        bool ai = kind == DynamicDataAcquisitionKind.AiText;
-        RequestPanel.Visibility = ai ? Visibility.Collapsed : Visibility.Visible;
-        AiPanel.Visibility = ai ? Visibility.Visible : Visibility.Collapsed;
+        RequestPanel.Visibility = Visibility.Visible;
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
@@ -88,11 +82,9 @@ public partial class AdvancedDataSourceEditorWindow : Window
             DynamicExtractionRecipeValidationResult validation = DynamicExtractionRecipeValidator.Validate(recipe);
             if (!validation.IsValid) throw new FormatException(string.Join(" ", validation.Errors));
 
-            draft.Type = acquisition == DynamicDataAcquisitionKind.AiText
-                ? DynamicDataSourceType.AiText
-                : acquisition is DynamicDataAcquisitionKind.StaticHtml or DynamicDataAcquisitionKind.BrowserDom
-                    ? DynamicDataSourceType.WebPage
-                    : DynamicDataSourceType.Http;
+            draft.Type = acquisition is DynamicDataAcquisitionKind.StaticHtml or DynamicDataAcquisitionKind.BrowserDom
+                ? DynamicDataSourceType.WebPage
+                : DynamicDataSourceType.Http;
             draft.Recipe = recipe;
             draft.Url = recipe.RequestUrl;
             draft.Method = "GET";
@@ -113,13 +105,6 @@ public partial class AdvancedDataSourceEditorWindow : Window
             draft.RefreshIntervalMinutes = DynamicDataRefreshPolicy.Normalize(draft, refresh, advancedMode: true);
             if (!int.TryParse(CacheTextBox.Text, out int cache) || cache < 0) throw new FormatException("缓存分钟必须是非负整数。");
             draft.CacheTtlMinutes = cache;
-            draft.AiProviderId = EmptyToNull(AiProviderTextBox.Text);
-            draft.AiModelId = EmptyToNull(AiModelTextBox.Text);
-            draft.AiPrompt = EmptyToNull(AiPromptTextBox.Text);
-            draft.AllowBackgroundCloudRequests = AllowBackgroundCloudCheckBox.IsChecked == true;
-            if (acquisition == DynamicDataAcquisitionKind.AiText && string.IsNullOrWhiteSpace(draft.AiPrompt))
-                throw new FormatException("AI 文本数据源必须填写提示词。");
-
             ResultSource = draft;
             DialogResult = true;
             Close();
@@ -152,8 +137,6 @@ public partial class AdvancedDataSourceEditorWindow : Window
         ExtractionType = source.ExtractionType, ExtractionRule = source.ExtractionRule,
         FormatPrefix = source.FormatPrefix, FormatSuffix = source.FormatSuffix,
         TransformMode = source.TransformMode, TransformScript = source.TransformScript,
-        AiProviderId = source.AiProviderId, AiModelId = source.AiModelId, AiPrompt = source.AiPrompt,
-        AllowBackgroundCloudRequests = source.AllowBackgroundCloudRequests,
         RefreshIntervalMinutes = source.RefreshIntervalMinutes, CacheTtlMinutes = source.CacheTtlMinutes,
         LastCachedValue = source.LastCachedValue, LastCachedTime = source.LastCachedTime,
         LastSuccessfulTime = source.LastSuccessfulTime, LastError = source.LastError, LastErrorTime = source.LastErrorTime
@@ -181,5 +164,4 @@ public partial class AdvancedDataSourceEditorWindow : Window
         }
         return result;
     }
-    private static string? EmptyToNull(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }

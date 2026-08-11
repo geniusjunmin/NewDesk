@@ -56,7 +56,7 @@ public sealed class WallpaperWizardSuggestionTests
     }
 
     [Fact]
-    public void UndoWorksAfterAiLayout()
+    public void UndoWorksAfterAutomaticLayout()
     {
         var original = new WallpaperState
         {

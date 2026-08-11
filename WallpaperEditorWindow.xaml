@@ -245,11 +245,6 @@
 
                     <!-- Right History & Save Actions -->
                     <WrapPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" VerticalAlignment="Center" Margin="0,8,0,0">
-                        <Button x:Name="AiDesignButton" Content="✨ AI 设计" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" Click="AiDesignButton_Click"/>
-                        <Button x:Name="AiOptimizeElementButton" Content="✨ AI 一键优化全部布局" ToolTip="优化当前桌面全部元素的字号、位置、间距和视觉效果"
-                                Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" Click="AiOptimizeElementButton_Click"/>
-                        <CheckBox x:Name="AllowAiContentCheckBox" Content="AI 设计可修改内容" ToolTip="不勾选时，AI 设计和一键优化都只修改布局与视觉属性"
-                                  VerticalAlignment="Center" Margin="0,0,10,0"/>
                         <Button x:Name="UndoButton" Content="↶ 撤销" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" Click="UndoButton_Click"/>
                         <Button x:Name="RedoButton" Content="↷ 重做" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,12,0" Click="RedoButton_Click"/>
 
@@ -281,7 +276,6 @@
                     </WrapPanel>
                     <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
                         <Button x:Name="WizardPreviousButton" Content="← 返回" Style="{StaticResource SecondaryButton}" Padding="12,5" Margin="0,0,8,0" Click="WizardPreviousButton_Click"/>
-                        <Button Content="✨ AI 帮我" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,8,0" Click="WizardAiHelpButton_Click"/>
                         <ToggleButton x:Name="WizardPreviewButton" Content="👁 预览" Padding="10,5" Margin="0,0,8,0" Click="WizardPreviewButton_Click"/>
                         <Button x:Name="WizardNextButton" Content="下一步" Style="{StaticResource ModernButton}" Padding="12,5" Click="WizardNextButton_Click"/>
                     </StackPanel>

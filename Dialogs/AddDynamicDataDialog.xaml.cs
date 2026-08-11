@@ -8,7 +8,6 @@ public enum AddDynamicDataChoice
     None,
     Weather,
     WebSelection,
-    AiText,
     AdvancedApi
 }
 

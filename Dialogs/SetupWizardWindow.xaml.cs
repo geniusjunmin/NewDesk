@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using NewDesk.Models;
 using NewDesk.Services;
-using NewDesk.Models.Ai.Configuration;
 
 namespace NewDesk.Dialogs;
 
@@ -85,34 +84,6 @@ public partial class SetupWizardWindow : Window
         {
             _currentStep--;
             UpdateStepUI();
-        }
-    }
-
-    private async void AiSetupButton_Click(object sender, RoutedEventArgs e)
-    {
-        AiSetupButton.IsEnabled = false;
-        try
-        {
-            var provider = await AiSetupBootstrapCoordinator.EnsureProviderAsync(
-                this,
-                openManualEditorWhenNotDetected: false);
-            if (provider == null)
-            {
-                MessageBox.Show(
-                    this,
-                    "没有检测到 AI 服务，你可以继续使用普通设置向导。",
-                    "AI 设置可跳过",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-                return;
-            }
-
-            var dialog = new AiSmartSetupDialog(AiSetupMode.SmartApply) { Owner = this };
-            dialog.ShowDialog();
-        }
-        finally
-        {
-            AiSetupButton.IsEnabled = true;
         }
     }
 

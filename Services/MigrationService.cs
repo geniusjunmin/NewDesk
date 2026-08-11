@@ -12,7 +12,6 @@ public class MigrationState
     public int Wallpapers { get; set; } = 1;
     public int DynamicData { get; set; } = 1;
     public int Passwords { get; set; } = 1;
-    public int AI { get; set; } = 1;
 }
 
 public class MigrationRunResult
@@ -32,8 +31,7 @@ public static class MigrationService
         { "Reminders", 3 },
         { "Wallpapers", 1 },
         { "DynamicData", 1 },
-        { "Passwords", 1 },
-        { "AI", 1 }
+        { "Passwords", 1 }
     };
 
     private static string StateFilePath => Path.Combine(AppDataPath.DataFolder, "migration_state.json");
@@ -97,7 +95,6 @@ public static class MigrationService
         "Wallpapers" => state.Wallpapers,
         "DynamicData" => state.DynamicData,
         "Passwords" => state.Passwords,
-        "AI" => state.AI,
         _ => 1
     };
 
@@ -110,7 +107,6 @@ public static class MigrationService
             case "Wallpapers": state.Wallpapers = version; break;
             case "DynamicData": state.DynamicData = version; break;
             case "Passwords": state.Passwords = version; break;
-            case "AI": state.AI = version; break;
         }
     }
 

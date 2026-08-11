@@ -14,14 +14,6 @@ internal sealed class HttpApiDynamicDataFetcher : IDynamicDataFetcher
         DynamicDataService.FetchHttpRecipeAsync(source, cancellationToken);
 }
 
-internal sealed class AiTextDynamicDataFetcher : IDynamicDataFetcher
-{
-    public DynamicDataAcquisitionKind AcquisitionKind => DynamicDataAcquisitionKind.AiText;
-
-    public Task<DynamicFetchResult> FetchAsync(DynamicDataSource source, CancellationToken cancellationToken) =>
-        DynamicDataService.FetchAiTextRecipeAsync(source, cancellationToken);
-}
-
 internal sealed class StaticHtmlDynamicDataFetcher : IDynamicDataFetcher
 {
     private readonly StaticHtmlExtractionService _extractionService;

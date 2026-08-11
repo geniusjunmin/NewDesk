@@ -22,7 +22,7 @@ public class BackupManifest
     public string AppVersion { get; set; } = AppVersionService.Version;
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public List<BackupFileEntry> Files { get; set; } = new();
-    public List<string> ExcludedData { get; set; } = ["Secrets/*", "ai_conversations.dat"];
+    public List<string> ExcludedData { get; set; } = ["Secrets/*"];
     public MigrationState SchemaVersions { get; set; } = new();
 }
 
@@ -36,7 +36,6 @@ public static class BackupService
         "reminders.json",
         "wallpapers.json",
         "dynamic_sources.json",
-        "ai_providers.json",
         "migration_state.json"
     };
 
@@ -66,8 +65,7 @@ public static class BackupService
                 AppDataPath.PasswordsFile,
                 AppDataPath.RemindersFile,
                 AppDataPath.WallpapersFile,
-                AppDataPath.DynamicDataFile,
-                AppDataPath.AiProvidersFile
+                AppDataPath.DynamicDataFile
             };
 
             foreach (var filePath in filesToBackup)
@@ -226,7 +224,6 @@ public static class BackupService
                 RestoreDataFileIfExists(dataDir, "reminders.json", AppDataPath.RemindersFile);
                 RestoreDataFileIfExists(dataDir, "wallpapers.json", AppDataPath.WallpapersFile);
                 RestoreDataFileIfExists(dataDir, "dynamic_sources.json", AppDataPath.DynamicDataFile);
-                RestoreDataFileIfExists(dataDir, "ai_providers.json", AppDataPath.AiProvidersFile);
             }
 
             string assetsDir = Path.Combine(stagingDir, "assets");

@@ -19,9 +19,7 @@ public static class DynamicDataSourceRepairService
         source.Recipe = candidate.Recipe;
         source.Type = candidate.AcquisitionKind is DynamicDataAcquisitionKind.StaticHtml or DynamicDataAcquisitionKind.BrowserDom
             ? DynamicDataSourceType.WebPage
-            : candidate.AcquisitionKind == DynamicDataAcquisitionKind.AiText
-                ? DynamicDataSourceType.AiText
-                : DynamicDataSourceType.Http;
+            : DynamicDataSourceType.Http;
         source.SourcePageUrl = selection.PageUrl;
         source.SourceDisplayName = selection.PageTitle;
         source.LastValidatedTime = validatedTime;

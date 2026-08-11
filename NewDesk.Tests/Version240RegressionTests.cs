@@ -1,8 +1,6 @@
 using System.Reflection;
 using NewDesk.Models;
-using NewDesk.Models.Ai.Configuration;
 using NewDesk.Services;
-using NewDesk.Services.Ai.Configuration;
 using Xunit;
 
 namespace NewDesk.Tests;
@@ -18,40 +16,6 @@ public sealed class Version240RegressionTests
 
         Assert.Equal("2.4.0", AppVersionService.Current);
         Assert.Equal("2.4.0", assemblyVersion);
-    }
-
-    [Fact]
-    public void AiWallpaper_CannotInventVisualDynamicDataSource()
-    {
-        var plan = new AiConfigurationPlan
-        {
-            Version = 1,
-            Title = "test",
-            Wallpaper = new WallpaperDesignPlan
-            {
-                Elements =
-                [
-                    new WallpaperElementPlan
-                    {
-                        ElementType = "DataSource",
-                        DataSourceRef = "invented-id",
-                        Color = "#FFFFFF",
-                        FontSize = 36
-                    }
-                ]
-            }
-        };
-
-        AiConfigurationValidationResult result = new AiConfigurationPlanValidator().Validate(
-            plan,
-            new AiConfigurationSnapshot
-            {
-                DynamicDataSources = [new AiDynamicDataMetadata { Id = "existing-id" }]
-            },
-            AiSetupMode.SuggestOnly);
-
-        Assert.False(result.IsValid);
-        Assert.Contains(result.Errors, error => error.Contains("invented-id", StringComparison.Ordinal));
     }
 
     [Fact]

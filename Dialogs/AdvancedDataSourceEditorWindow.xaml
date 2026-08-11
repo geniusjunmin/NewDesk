@@ -19,7 +19,7 @@
                     <StackPanel><TextBlock Text="获取类型" Style="{StaticResource CaptionTextStyle}"/>
                         <ComboBox x:Name="AcquisitionComboBox" Margin="0,5,0,0" SelectionChanged="AcquisitionComboBox_SelectionChanged">
                             <ComboBoxItem Content="HTTP API" Tag="HttpApi"/><ComboBoxItem Content="静态 HTML" Tag="StaticHtml"/>
-                            <ComboBoxItem Content="浏览器 DOM" Tag="BrowserDom"/><ComboBoxItem Content="AI 文本" Tag="AiText"/>
+                            <ComboBoxItem Content="浏览器 DOM" Tag="BrowserDom"/>
                         </ComboBox>
                     </StackPanel>
                     <StackPanel Grid.Column="2"><TextBlock Text="请求方法" Style="{StaticResource CaptionTextStyle}"/>
@@ -49,16 +49,6 @@
                     <TextBox x:Name="RuleTextBox" Height="82" Margin="0,5,0,12" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
                     <TextBlock Text="CSS 属性名（仅 CSS 属性模式）" Style="{StaticResource CaptionTextStyle}"/>
                     <TextBox x:Name="AttributeTextBox" Margin="0,5,0,12"/>
-                </StackPanel>
-
-                <StackPanel x:Name="AiPanel" Visibility="Collapsed">
-                    <Grid Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <StackPanel><TextBlock Text="AI Provider ID" Style="{StaticResource CaptionTextStyle}"/><TextBox x:Name="AiProviderTextBox" Margin="0,5,0,0"/></StackPanel>
-                        <StackPanel Grid.Column="2"><TextBlock Text="AI Model ID" Style="{StaticResource CaptionTextStyle}"/><TextBox x:Name="AiModelTextBox" Margin="0,5,0,0"/></StackPanel>
-                    </Grid>
-                    <TextBlock Text="AI 提示词" Style="{StaticResource CaptionTextStyle}"/><TextBox x:Name="AiPromptTextBox" Height="82" Margin="0,5,0,8" AcceptsReturn="True"/>
-                    <CheckBox x:Name="AllowBackgroundCloudCheckBox" Content="明确允许此数据源在后台访问 Cloud AI" Margin="0,0,0,12"/>
                 </StackPanel>
 
                 <Grid Margin="0,0,0,12">

@@ -25,7 +25,6 @@
                 <TextBlock Text="管理壁纸图库，添加自定义桌面元素，并开启动态轮播" Style="{StaticResource SubHeaderTextStyle}" Margin="0,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button x:Name="AiDesignWallpaperButton" Content="✨ AI 创建桌面" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="AiDesignWallpaperButton_Click"/>
                 <Button x:Name="AddWallpaperButton" Content="+ 添加壁纸" Style="{StaticResource ModernButton}" Width="130" Click="AddWallpaperButton_Click"/>
             </StackPanel>
         </Grid>

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using NewDesk.Models;
@@ -22,7 +24,7 @@ public static class WallpaperLayoutValidator
         var result = new WallpaperLayoutValidationResult();
         IReadOnlyList<Rect> rects = measuredRects ?? state.TextElements.Select(element =>
         {
-            Size size = WallpaperLayoutEngine.MeasureElement(element);
+            Size size = MeasureElement(element);
             return new Rect(element.X, element.Y, size.Width, size.Height);
         }).ToList();
         var bounds = new Rect(0, 0, state.DesignWidth, state.DesignHeight);
@@ -45,6 +47,38 @@ public static class WallpaperLayoutValidator
             }
         }
         return result;
+    }
+
+    internal static Size MeasureElement(TextElementState element, string? representativeValue = null)
+    {
+        string text = element.DynamicType switch
+        {
+            "GregorianDate" => "2026-08-08",
+            "LunarDate" => "农历 六月廿六",
+            "DayOfWeek" => "星期六",
+            "DataSource" or "Api" when !string.IsNullOrWhiteSpace(representativeValue) => representativeValue,
+            _ => string.IsNullOrWhiteSpace(element.Text) ? "示例文本" : element.Text
+        };
+        string font = InstalledFontService.ResolveFont(element.FontFamily);
+        element.FontFamily = font;
+        if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
+        {
+            var visual = WallpaperElementVisualFactory.CreateTextBlock(element, text);
+            visual.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return new Size(Math.Max(1, visual.DesiredSize.Width), Math.Max(1, visual.DesiredSize.Height));
+        }
+
+        var formatted = new FormattedText(
+            text,
+            CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight,
+            new Typeface(new FontFamily(font), element.Italic ? FontStyles.Italic : FontStyles.Normal,
+                element.Bold ? FontWeights.Bold : FontWeights.Normal, FontStretches.Normal),
+            element.FontSize,
+            Brushes.White,
+            96);
+        double padding = element.BackgroundEnabled ? Math.Max(0, element.BackgroundPadding) * 2 : 0;
+        return new Size(formatted.Width + padding, formatted.Height + padding);
     }
 
     internal static bool AutoCorrectContrast(

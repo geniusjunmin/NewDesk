@@ -20,7 +20,6 @@ public static class LegacyDynamicDataRecipeAdapter
         {
             AcquisitionKind = source.Type switch
             {
-                DynamicDataSourceType.AiText => DynamicDataAcquisitionKind.AiText,
                 DynamicDataSourceType.WebPage => DynamicDataAcquisitionKind.StaticHtml,
                 _ => DynamicDataAcquisitionKind.HttpApi
             },
