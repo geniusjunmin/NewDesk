@@ -17,8 +17,11 @@ public partial class WebDataPickerWindow : Window
     private readonly CancellationTokenSource _lifetime = new();
     private string? _currentTopLevelUrl;
     private bool _initialized;
+    private WebNetworkDiscoveryService? _networkDiscovery;
+    private readonly WebDataDiscoveryService _dataDiscovery = new();
 
     public WebElementSelection? SelectedElement { get; private set; }
+    public DynamicDataDiscoveryResult? DiscoveryResult { get; private set; }
 
     public WebDataPickerWindow(string? initialUrl = null)
     {
@@ -49,6 +52,8 @@ public partial class WebDataPickerWindow : Window
             ConfigureBrowser(Browser.CoreWebView2);
             string script = WebSelectionScriptProvider.LoadFixedScript();
             await Browser.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(script);
+            _networkDiscovery = new WebNetworkDiscoveryService(Browser.CoreWebView2);
+            await _networkDiscovery.StartAsync(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
             _initialized = true;
@@ -125,7 +130,7 @@ public partial class WebDataPickerWindow : Window
         e.Handled = true;
     }
 
-    private void Core_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    private async void Core_WebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         string json = e.WebMessageAsJson;
         WebSelectionParseResult result = WebSelectionMessageParser.Parse(json, e.Source, _currentTopLevelUrl);
@@ -144,8 +149,39 @@ public partial class WebDataPickerWindow : Window
             : result.Selection.PageTitle;
         NearbyText.Text = result.Selection.NearbyText;
         SelectionDetailsPanel.Visibility = Visibility.Visible;
-        ContinueButton.IsEnabled = true;
-        StatusText.Text = "已安全接收选取结果。确认无误后点击“继续”。";
+        ContinueButton.IsEnabled = false;
+        StatusText.Text = "已安全接收选取结果。NewDesk 正在寻找最佳获取方式…";
+
+        try
+        {
+            DiscoveryResult = await _dataDiscovery.DiscoverAsync(
+                result.Selection,
+                _networkDiscovery?.Snapshot() ?? [],
+                _lifetime.Token);
+            if (DiscoveryResult.RecommendedCandidate == null)
+            {
+                StatusText.Text = DiscoveryResult.Message;
+                return;
+            }
+
+            DynamicDataDiscoveryCandidate recommended = DiscoveryResult.RecommendedCandidate;
+            string method = recommended.AcquisitionKind switch
+            {
+                DynamicDataAcquisitionKind.HttpApi => "后台 JSON 数据",
+                DynamicDataAcquisitionKind.StaticHtml => "网页文本",
+                _ => "浏览器读取"
+            };
+            string ambiguity = DiscoveryResult.IsAmbiguous ? " 发现多个可能来源，可在下一步查看。" : string.Empty;
+            StatusText.Text = $"{DiscoveryResult.Message} 获取方式：{method}；稳定性：{(int)recommended.StabilityRating}/5。{ambiguity}";
+            ContinueButton.IsEnabled = true;
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"自动分析失败：{ex.Message}";
+        }
     }
 
     private void NavigateFromAddressBar()
@@ -200,6 +236,7 @@ public partial class WebDataPickerWindow : Window
     private void WebDataPickerWindow_Closed(object? sender, EventArgs e)
     {
         _lifetime.Cancel();
+        _networkDiscovery?.Dispose();
         if (_initialized)
         {
             CoreWebView2 core = Browser.CoreWebView2;

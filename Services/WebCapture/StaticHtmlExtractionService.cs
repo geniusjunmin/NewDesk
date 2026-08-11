@@ -35,7 +35,19 @@ public sealed partial class StaticHtmlExtractionService
 
     public async Task<StaticHtmlExtractionResult> ExtractAsync(
         DynamicExtractionRecipe recipe,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        await ExtractFromUrlAsync(recipe, expectedValue: null, cancellationToken);
+
+    public async Task<StaticHtmlExtractionResult> ExtractExpectedAsync(
+        DynamicExtractionRecipe recipe,
+        string expectedValue,
+        CancellationToken cancellationToken = default) =>
+        await ExtractFromUrlAsync(recipe, expectedValue, cancellationToken);
+
+    private async Task<StaticHtmlExtractionResult> ExtractFromUrlAsync(
+        DynamicExtractionRecipe recipe,
+        string? expectedValue,
+        CancellationToken cancellationToken)
     {
         if (recipe.AcquisitionKind != DynamicDataAcquisitionKind.StaticHtml)
             return Failure("该方案不是静态 HTML 获取方式。");
@@ -54,7 +66,7 @@ public sealed partial class StaticHtmlExtractionService
                 return Failure("网页内容超过静态提取的安全大小限制。");
 
             string html = await ReadBoundedHtmlAsync(response.Content, cancellationToken);
-            return await ExtractFromHtmlAsync(html, recipe, expectedValue: null, cancellationToken);
+            return await ExtractFromHtmlAsync(html, recipe, expectedValue, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

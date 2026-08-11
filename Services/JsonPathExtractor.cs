@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
-using System.Text.RegularExpressions;
+using System.Collections.Generic;
+using System.Text;
 
 namespace NewDesk.Services;
 
@@ -16,27 +17,12 @@ public static class JsonPathExtractor
             using var doc = JsonDocument.Parse(json);
             var current = doc.RootElement;
 
-            string cleanPath = path.Trim();
-            if (cleanPath.StartsWith("$.")) cleanPath = cleanPath[2..];
-            else if (cleanPath.StartsWith("$")) cleanPath = cleanPath[1..];
-
-            string[] segments = cleanPath.Split('.', StringSplitOptions.RemoveEmptyEntries);
-
-            foreach (var seg in segments)
+            if (!TryTokenize(path.Trim(), out List<PathToken> tokens)) return false;
+            foreach (PathToken token in tokens)
             {
-                string propertyName = seg;
-                int arrayIndex = -1;
-
-                var match = Regex.Match(seg, @"^(.+)\[(\d+)\]$");
-                if (match.Success)
+                if (token.PropertyName != null)
                 {
-                    propertyName = match.Groups[1].Value;
-                    arrayIndex = int.Parse(match.Groups[2].Value);
-                }
-
-                if (!string.IsNullOrEmpty(propertyName))
-                {
-                    if (current.ValueKind == JsonValueKind.Object && current.TryGetProperty(propertyName, out var nextProp))
+                    if (current.ValueKind == JsonValueKind.Object && current.TryGetProperty(token.PropertyName, out var nextProp))
                     {
                         current = nextProp;
                     }
@@ -46,8 +32,9 @@ public static class JsonPathExtractor
                     }
                 }
 
-                if (arrayIndex >= 0)
+                else if (token.ArrayIndex.HasValue)
                 {
+                    int arrayIndex = token.ArrayIndex.Value;
                     if (current.ValueKind == JsonValueKind.Array && arrayIndex < current.GetArrayLength())
                     {
                         current = current[arrayIndex];
@@ -75,4 +62,60 @@ public static class JsonPathExtractor
             return false;
         }
     }
+
+    private static bool TryTokenize(string path, out List<PathToken> tokens)
+    {
+        tokens = [];
+        if (path.Length == 0 || path[0] != '$') return false;
+        int index = 1;
+        while (index < path.Length)
+        {
+            if (path[index] == '.')
+            {
+                index++;
+                int start = index;
+                while (index < path.Length && path[index] is not ('.' or '[')) index++;
+                if (index == start) return false;
+                tokens.Add(new PathToken(path[start..index], null));
+                continue;
+            }
+
+            if (path[index] != '[') return false;
+            index++;
+            if (index >= path.Length) return false;
+            if (path[index] is '\'' or '"')
+            {
+                char quote = path[index++];
+                var builder = new StringBuilder();
+                bool closed = false;
+                while (index < path.Length)
+                {
+                    char character = path[index++];
+                    if (character == '\\' && index < path.Length)
+                    {
+                        builder.Append(path[index++]);
+                        continue;
+                    }
+                    if (character == quote)
+                    {
+                        closed = true;
+                        break;
+                    }
+                    builder.Append(character);
+                }
+                if (!closed || index >= path.Length || path[index++] != ']') return false;
+                tokens.Add(new PathToken(builder.ToString(), null));
+                continue;
+            }
+
+            int numberStart = index;
+            while (index < path.Length && char.IsDigit(path[index])) index++;
+            if (numberStart == index || index >= path.Length || path[index++] != ']' ||
+                !int.TryParse(path[numberStart..(index - 1)], out int arrayIndex)) return false;
+            tokens.Add(new PathToken(null, arrayIndex));
+        }
+        return true;
+    }
+
+    private readonly record struct PathToken(string? PropertyName, int? ArrayIndex);
 }
