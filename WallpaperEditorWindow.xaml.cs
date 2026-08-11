@@ -459,8 +459,14 @@ public partial class WallpaperEditorWindow : Window
     {
         if (_currentWallpaper == null) return;
         List<WallpaperDiagnosticIssue> fixable = issues.Where(issue => issue.CanAutoFix).ToList();
-        if (fixable.Count == 0) return;
-        PushUndoSnapshot();
+        if (fixable.Count == 0)
+        {
+            ToastManager.Show("没有可自动修正的问题", "锁定元素或失效的动态数据需要手动处理。", ToastType.Info);
+            return;
+        }
+
+        WallpaperState beforeFix = WallpaperEditorSession.DeepClone(_currentWallpaper);
+        int appliedCount = 0;
         foreach (WallpaperDiagnosticIssue issue in fixable)
         {
             TextElementState? element = issue.ElementId.HasValue
@@ -473,28 +479,86 @@ public partial class WallpaperEditorWindow : Window
             {
                 case WallpaperDiagnosticKind.OutOfBounds:
                 case WallpaperDiagnosticKind.NearEdge:
-                    (double width, double height) = GetElementSize(element);
-                    const double margin = 32;
-                    element.X = Math.Clamp(element.X, margin, Math.Max(margin, _currentWallpaper.DesignWidth - margin - width));
-                    element.Y = Math.Clamp(element.Y, margin, Math.Max(margin, _currentWallpaper.DesignHeight - margin - height));
+                    if (FitDiagnosticElementInsideCanvas(_currentWallpaper, element, GetElementSize)) appliedCount++;
                     break;
                 case WallpaperDiagnosticKind.MissingFont:
-                    element.FontFamily = "Microsoft YaHei";
+                    if (!string.Equals(element.FontFamily, "Microsoft YaHei", StringComparison.OrdinalIgnoreCase))
+                    {
+                        element.FontFamily = "Microsoft YaHei";
+                        appliedCount++;
+                    }
                     break;
                 case WallpaperDiagnosticKind.LowContrast:
-                    element.Color = GetWizardAutomaticTextColor();
+                    string automaticColor = GetWizardAutomaticTextColor();
+                    if (!string.Equals(element.Color, automaticColor, StringComparison.OrdinalIgnoreCase))
+                    {
+                        element.Color = automaticColor;
+                        appliedCount++;
+                    }
                     break;
                 case WallpaperDiagnosticKind.Overlap:
+                    double oldX = element.X;
+                    double oldY = element.Y;
                     int index = _currentWallpaper.TextElements.IndexOf(element);
                     _currentWallpaper.TextElements.Remove(element);
                     new WallpaperElementPlacementService().Place(_currentWallpaper, element, _wizardImageAnalysis);
                     _currentWallpaper.TextElements.Insert(Math.Clamp(index, 0, _currentWallpaper.TextElements.Count), element);
+                    bool fitted = FitDiagnosticElementInsideCanvas(_currentWallpaper, element, GetElementSize);
+                    if (fitted || Math.Abs(oldX - element.X) > 0.1 || Math.Abs(oldY - element.Y) > 0.1) appliedCount++;
                     break;
             }
         }
+
+        if (appliedCount == 0)
+        {
+            UpdateReviewStep();
+            ToastManager.Show("无法自动修正", "这些问题需要手动调整，或先在图层中解锁相关元素。", ToastType.Warning);
+            return;
+        }
+
+        _undoManager.PushSnapshot(beforeFix);
         RenderCanvasElements();
         MarkDirty();
         UpdateReviewStep();
+        ToastManager.Show("自动修正完成", $"已处理 {appliedCount} 个问题，可使用撤销恢复。", ToastType.Success);
+    }
+
+    internal static bool FitDiagnosticElementInsideCanvas(
+        WallpaperState wallpaper,
+        TextElementState element,
+        Func<TextElementState, (double Width, double Height)> measure)
+    {
+        double oldX = element.X;
+        double oldY = element.Y;
+        double oldFontSize = element.FontSize;
+        double canvasWidth = Math.Max(1, wallpaper.DesignWidth);
+        double canvasHeight = Math.Max(1, wallpaper.DesignHeight);
+        double marginX = Math.Min(32, canvasWidth * 0.1);
+        double marginY = Math.Min(32, canvasHeight * 0.1);
+        double availableWidth = Math.Max(1, canvasWidth - marginX * 2);
+        double availableHeight = Math.Max(1, canvasHeight - marginY * 2);
+
+        (double width, double height) = measure(element);
+        for (int attempt = 0; attempt < 12 &&
+             (width > availableWidth || height > availableHeight) && element.FontSize > 8; attempt++)
+        {
+            double scale = Math.Min(availableWidth / Math.Max(1, width), availableHeight / Math.Max(1, height));
+            double nextSize = Math.Max(8, Math.Floor(element.FontSize * Math.Clamp(scale, 0.1, 0.95)));
+            if (nextSize >= element.FontSize) nextSize = Math.Max(8, element.FontSize - 1);
+            element.FontSize = nextSize;
+            (width, height) = measure(element);
+        }
+
+        element.X = width <= availableWidth
+            ? Math.Clamp(element.X, marginX, Math.Max(marginX, canvasWidth - marginX - width))
+            : Math.Max(0, (canvasWidth - width) / 2);
+        element.Y = height <= availableHeight
+            ? Math.Clamp(element.Y, marginY, Math.Max(marginY, canvasHeight - marginY - height))
+            : Math.Max(0, (canvasHeight - height) / 2);
+
+        return Math.Abs(oldX - element.X) > 0.1 ||
+               Math.Abs(oldY - element.Y) > 0.1 ||
+               Math.Abs(oldFontSize - element.FontSize) > 0.1;
     }
 
     private async void WizardSavePanel_SaveRequested(object? sender, WallpaperSaveRequestedEventArgs e)
@@ -1071,7 +1135,7 @@ public partial class WallpaperEditorWindow : Window
     {
         WallpaperSafeTextZone? zone = _wizardImageAnalysis?.SafeTextZones.FirstOrDefault();
         if (zone != null) return zone.RecommendedTextColor;
-        if (_currentWallpaper?.BackgroundMode == WallpaperBackgroundMode.Solid)
+        if (_currentWallpaper?.BackgroundMode is WallpaperBackgroundMode.Solid or WallpaperBackgroundMode.LinearGradient)
         {
             Color color = ParseColor(_currentWallpaper.BackgroundColor1, Color.FromRgb(15, 23, 42));
             double luminance = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255d;

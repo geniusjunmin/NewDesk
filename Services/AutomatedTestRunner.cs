@@ -227,6 +227,17 @@ public static class AutomatedTestRunner
 
                 var testElem = new TextElementState { Text = "Test API", DynamicType = "Api" };
                 var apiWizard = new ApiDataWizardWindow(testElem);
+                var dynamicSourcePicker = new DynamicDataSourcePickerDialog();
+                var dynamicSourceList = (System.Windows.Controls.ListBox)dynamicSourcePicker.FindName("DataSourcesListBox");
+                var dynamicSourceRow = (System.Windows.FrameworkElement)dynamicSourceList.ItemTemplate.LoadContent();
+                dynamicSourceRow.DataContext = DynamicDataSourcePickerItem.Create(new DynamicDataSource
+                {
+                    Id = "runtime-picker-test",
+                    Name = "今日金价",
+                    LastCachedValue = "948.42",
+                    Health = DynamicDataSourceHealth.Healthy
+                });
+                dynamicSourceRow.Measure(new System.Windows.Size(400, 100));
                 var smartSetup = new AiSmartSetupDialog(AiSetupMode.SuggestOnly);
                 var wallpaperDesigner = new AiWallpaperDesignerDialog();
                 var localProvider = new AiProviderConfig

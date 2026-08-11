@@ -107,6 +107,25 @@ public sealed class WallpaperDiagnosticsTests
     }
 
     [Fact]
+    public void AutoFixShrinksAndMovesOversizedElementIntoSafeArea()
+    {
+        var wallpaper = new WallpaperState { DesignWidth = 500, DesignHeight = 300 };
+        var element = new TextElementState { Text = "Oversized", X = 480, Y = 280, FontSize = 80 };
+        wallpaper.TextElements.Add(element);
+
+        bool changed = WallpaperEditorWindow.FitDiagnosticElementInsideCanvas(
+            wallpaper,
+            element,
+            item => (item.FontSize * 10, item.FontSize * 2));
+
+        Assert.True(changed);
+        Assert.True(element.FontSize < 80);
+        (double width, double height) = (element.FontSize * 10, element.FontSize * 2);
+        Assert.True(element.X >= 0 && element.X + width <= wallpaper.DesignWidth);
+        Assert.True(element.Y >= 0 && element.Y + height <= wallpaper.DesignHeight);
+    }
+
+    [Fact]
     public void ReviewCompletionReflectsErrorLevelDiagnostics()
     {
         var session = new WallpaperEditorSession(new WallpaperState());

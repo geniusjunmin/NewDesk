@@ -23,8 +23,8 @@
                                 <TextBlock Text="{Binding Name}" Style="{StaticResource Header2TextStyle}"/>
                                 <TextBlock Text="{Binding SourceDisplayName}" Style="{StaticResource CaptionTextStyle}" Foreground="{DynamicResource TextSecondary}"/>
                                 <TextBlock Style="{StaticResource CaptionTextStyle}" Margin="0,3,0,0">
-                                    <Run Text="预览："/><Run Text="{Binding LastCachedValue, TargetNullValue=等待首次刷新}"/>
-                                    <Run Text="  ·  状态："/><Run Text="{Binding HealthText}"/>
+                                    <Run Text="预览："/><Run Text="{Binding LastCachedValue, Mode=OneWay, TargetNullValue=等待首次刷新}"/>
+                                    <Run Text="  ·  状态："/><Run Text="{Binding HealthText, Mode=OneWay}"/>
                                 </TextBlock>
                             </StackPanel>
                         </Border>
