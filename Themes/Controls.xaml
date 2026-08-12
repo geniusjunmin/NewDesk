@@ -622,8 +622,12 @@
                         </Grid.RowDefinitions>
                         <Border Background="{DynamicResource SurfaceBackground}"
                                 BorderBrush="{DynamicResource BorderBrushColor}"
-                                BorderThickness="1" CornerRadius="10,10,0,0" Padding="8,6">
-                            <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="1"/>
+                                BorderThickness="1" CornerRadius="10,10,0,0" Padding="8,6,4,2">
+                            <!-- Wrap localized/long headers onto another row instead of
+                                 arranging them outside the visible header viewport. -->
+                            <WrapPanel IsItemsHost="True" Orientation="Horizontal"
+                                       KeyboardNavigation.TabIndex="1"
+                                       KeyboardNavigation.DirectionalNavigation="Contained"/>
                         </Border>
                         <Border Grid.Row="1" Background="{DynamicResource WindowBackground}"
                                 BorderBrush="{DynamicResource BorderBrushColor}"
@@ -641,8 +645,11 @@
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="Transparent"/>
-        <Setter Property="Padding" Value="14,8"/>
-        <Setter Property="Margin" Value="0,0,4,0"/>
+        <Setter Property="Padding" Value="14,7"/>
+        <Setter Property="Margin" Value="0,0,4,4"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
@@ -651,7 +658,10 @@
                     <Border x:Name="TabBorder" Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
                             CornerRadius="7" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter ContentSource="Header" HorizontalAlignment="Center"/>
+                        <ContentPresenter ContentSource="Header"
+                                          RecognizesAccessKey="True"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">

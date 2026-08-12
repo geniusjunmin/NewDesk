@@ -51,6 +51,8 @@ public sealed class ThemeConsistencyTests
             Assert.Contains($"TargetType=\"{control}\"", controls, StringComparison.Ordinal));
 
         Assert.DoesNotContain("<ControlTemplate TargetType=\"ListViewItem\">", controls, StringComparison.Ordinal);
+        Assert.Contains("<WrapPanel IsItemsHost=\"True\" Orientation=\"Horizontal\"", controls, StringComparison.Ordinal);
+        Assert.Contains("<Setter Property=\"MinHeight\" Value=\"34\"/>", controls, StringComparison.Ordinal);
     }
 
     [Fact]
