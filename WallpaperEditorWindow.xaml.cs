@@ -2724,6 +2724,7 @@ public partial class WallpaperEditorWindow : Window
             duplicateItem.Click += (s, ev) =>
             {
                 WallpaperState copyState = WallpaperEditorSession.DeepClone(targetState);
+                copyState.BuiltInId = null;
                 copyState.Name = $"{targetState.Name} (副本)";
                 copyState.TextElements = targetState.TextElements.Select(element => element.Clone()).ToList();
                 _wallpapers.Add(copyState);

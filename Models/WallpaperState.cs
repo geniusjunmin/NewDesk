@@ -19,6 +19,7 @@ public enum WallpaperImageFitMode
 
 public class WallpaperState
 {
+    public string? BuiltInId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? BackgroundImagePath { get; set; }
     public string? BackgroundAssetId { get; set; }

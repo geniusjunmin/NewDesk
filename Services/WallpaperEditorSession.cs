@@ -89,6 +89,7 @@ public sealed class WallpaperEditorSession
     public static void CopyState(WallpaperState source, WallpaperState target)
     {
         WallpaperState clone = DeepClone(source);
+        target.BuiltInId = clone.BuiltInId;
         target.Name = clone.Name;
         target.BackgroundImagePath = clone.BackgroundImagePath;
         target.BackgroundAssetId = clone.BackgroundAssetId;

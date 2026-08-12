@@ -72,6 +72,7 @@ public class AppSettings
 
     public WallpaperEditorMode PreferredWallpaperEditorMode { get; set; } = WallpaperEditorMode.Wizard;
     public bool HasSeenWallpaperAdvancedModeHint { get; set; } = false;
+    public int BuiltInWallpaperCatalogVersion { get; set; } = 0;
 
     public string LastRunVersion { get; set; } = Services.AppVersionService.Current;
 

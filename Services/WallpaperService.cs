@@ -19,6 +19,7 @@ namespace NewDesk.Services;
 public static class WallpaperService
 {
     private const int CachedWallpaperFilesToKeep = 32;
+    private const int CurrentBuiltInWallpaperCatalogVersion = 1;
 
     [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern int SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);
@@ -45,8 +46,10 @@ public static class WallpaperService
             if (File.Exists(path))
             {
                 string json = File.ReadAllText(path);
-                return JsonSerializer.Deserialize<List<WallpaperState>>(json) ?? GetDefaultPresets();
+                List<WallpaperState> saved = JsonSerializer.Deserialize<List<WallpaperState>>(json) ?? [];
+                return SeedBuiltInWallpapersIfNeeded(saved);
             }
+            return SeedBuiltInWallpapersIfNeeded([]);
         }
         catch (Exception ex)
         {
@@ -643,19 +646,61 @@ public static class WallpaperService
 
     public static List<WallpaperState> GetDefaultPresets()
     {
-        return new List<WallpaperState>
-        {
-            new WallpaperState
-            {
-                Name = "默认极简风桌面",
-                DesignWidth = 1920,
-                DesignHeight = 1080,
-                TextElements = new List<TextElementState>
-                {
-                    new TextElementState { Text = "{公历日期}", DynamicType = "GregorianDate", X = 100, Y = 100, FontSize = 48, Bold = true },
-                    new TextElementState { Text = "{星期}", DynamicType = "DayOfWeek", X = 100, Y = 170, FontSize = 28 }
-                }
-            }
-        };
+        return
+        [
+            CreateBuiltInPreset("anime-sky-city", "天空之城 · 原创动漫", "anime-sky-city.jpg"),
+            CreateBuiltInPreset("person-alpine-dawn", "湖畔晨曦 · 原创人物", "person-alpine-dawn.jpg"),
+            CreateBuiltInPreset("abstract-neon-flow", "霓虹流光 · 原创抽象", "abstract-neon-flow.jpg"),
+            CreateBuiltInPreset("ink-mountain-dawn", "云山日出 · 原创水墨", "ink-mountain-dawn.jpg"),
+            CreateBuiltInPreset("misty-forest", "雾林秘境 · CC0", "misty-forest.jpg"),
+            CreateBuiltInPreset("tropical-sunset", "热带落日 · CC0", "tropical-sunset.jpg"),
+            CreateBuiltInPreset("city-night-lights", "城市夜航 · CC0", "city-night-lights.jpg"),
+            CreateBuiltInPreset("earth-from-space", "太空地平线 · 公共领域", "earth-from-space.jpg")
+        ];
     }
+
+    internal static List<WallpaperState> MergeBuiltInWallpapers(
+        IEnumerable<WallpaperState> saved,
+        IEnumerable<WallpaperState> builtIns)
+    {
+        List<WallpaperState> result = saved.ToList();
+        HashSet<string> existingIds = result
+            .Where(item => !string.IsNullOrWhiteSpace(item.BuiltInId))
+            .Select(item => item.BuiltInId!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (WallpaperState builtIn in builtIns)
+        {
+            if (!string.IsNullOrWhiteSpace(builtIn.BuiltInId) && existingIds.Add(builtIn.BuiltInId))
+                result.Add(builtIn);
+        }
+        return result;
+    }
+
+    private static List<WallpaperState> SeedBuiltInWallpapersIfNeeded(List<WallpaperState> saved)
+    {
+        AppSettings settings = SettingsService.LoadSettings();
+        if (settings.BuiltInWallpaperCatalogVersion >= CurrentBuiltInWallpaperCatalogVersion)
+            return saved;
+
+        List<WallpaperState> merged = MergeBuiltInWallpapers(saved, GetDefaultPresets());
+        OperationResult saveResult = SaveWallpapers(merged);
+        if (!saveResult.IsSuccess) return merged;
+
+        settings.BuiltInWallpaperCatalogVersion = CurrentBuiltInWallpaperCatalogVersion;
+        try { SettingsService.SaveSettings(settings); }
+        catch (Exception ex) { AppDataPath.LogError("WallpaperService.SeedBuiltInWallpapersIfNeeded", ex); }
+        return merged;
+    }
+
+    private static WallpaperState CreateBuiltInPreset(string id, string name, string fileName) => new()
+    {
+        BuiltInId = id,
+        Name = name,
+        BackgroundImagePath = Path.Combine(AppContext.BaseDirectory, "Resources", "Wallpapers", fileName),
+        BackgroundMode = WallpaperBackgroundMode.Image,
+        BackgroundImageFitMode = WallpaperImageFitMode.Cover,
+        DesignWidth = 3840,
+        DesignHeight = 2160
+    };
 }
