@@ -125,7 +125,9 @@ public sealed class WallpaperElementPlacementService
     }
 
     private static double EstimateWidth(TextElementState element) =>
-        Math.Clamp(Math.Max(4, element.Text?.Length ?? 4) * element.FontSize * 0.62, 120, 680);
+        element.LayoutWidth > 0
+            ? element.LayoutWidth
+            : Math.Clamp(Math.Max(4, element.Text?.Length ?? 4) * element.FontSize * 0.62, 120, 680);
 
     private static double EstimateHeight(TextElementState element) => Math.Max(36, element.FontSize * 1.35);
 }

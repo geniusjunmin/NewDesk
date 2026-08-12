@@ -940,5 +940,9 @@
     "一键排版完成":  "Auto Layout complete",
     "已按“{0}”风格调整 {1} 个元素；锁定的 {2} 个元素保持不变。":  "Arranged {1} elements using the {0} style; {2} locked elements were left unchanged.",
     "排版失败":  "Layout failed",
-    "无法分析或调整当前壁纸：{0}":  "The current wallpaper could not be analyzed or arranged: {0}"
+    "无法分析或调整当前壁纸：{0}":  "The current wallpaper could not be analyzed or arranged: {0}",
+    "均衡双栏":  "Balanced columns",
+    "紧凑":  "Compact",
+    "霓虹":  "Neon",
+    "玻璃卡片":  "Glass cards"
 }

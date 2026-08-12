@@ -252,6 +252,10 @@
                             <ComboBoxItem Content="信息面板" Tag="Dashboard"/>
                             <ComboBoxItem Content="酷炫" Tag="Cinematic"/>
                             <ComboBoxItem Content="杂志" Tag="Editorial"/>
+                            <ComboBoxItem Content="均衡双栏" Tag="Balanced"/>
+                            <ComboBoxItem Content="紧凑" Tag="Compact"/>
+                            <ComboBoxItem Content="霓虹" Tag="Neon"/>
+                            <ComboBoxItem Content="玻璃卡片" Tag="Glass"/>
                         </ComboBox>
                         <Button x:Name="AutoLayoutButton" Content="✨ 一键排版" Style="{StaticResource ModernButton}"
                                 Padding="11,5" Margin="0,0,12,0" Click="AutoLayoutButton_Click"/>

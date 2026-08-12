@@ -1904,7 +1904,8 @@ public partial class WallpaperEditorWindow : Window
             WallpaperImageAnalysisResult? analysis = await EnsureAutoLayoutImageAnalysisAsync(targetWallpaper);
             if (!ReferenceEquals(_currentWallpaper, targetWallpaper)) return;
             PushUndoSnapshot();
-            WallpaperAutoLayoutResult result = _autoLayoutService.Apply(targetWallpaper, style, analysis);
+            WallpaperAutoLayoutResult result = _autoLayoutService.Apply(
+                targetWallpaper, style, analysis, _previewRenderContext);
             RenderCanvasElements();
             UpdatePropertiesPanel();
             MarkDirty();

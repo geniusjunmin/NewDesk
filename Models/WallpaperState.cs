@@ -50,6 +50,7 @@ public class TextElementState
     public bool Italic { get; set; } = false;
     public bool Underline { get; set; } = false;
     public string Alignment { get; set; } = "Left"; // "Left", "Center", "Right"
+    public double LayoutWidth { get; set; } = 0; // 0 = fit content; positive values create a stable alignment column
     public int ZIndex { get; set; } = 0;
     public bool IsLocked { get; set; } = false;
     public bool IsVisible { get; set; } = true;
@@ -98,6 +99,7 @@ public class TextElementState
             Italic = this.Italic,
             Underline = this.Underline,
             Alignment = this.Alignment,
+            LayoutWidth = this.LayoutWidth,
             ZIndex = this.ZIndex + 1,
             IsLocked = this.IsLocked,
             IsVisible = this.IsVisible,

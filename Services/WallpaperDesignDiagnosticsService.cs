@@ -102,8 +102,10 @@ public sealed class WallpaperDesignDiagnosticsService
     internal static double EstimateWidth(TextElementState element) => EstimateWidth(element, element.Text);
 
     internal static double EstimateWidth(TextElementState element, string? text) =>
-        Math.Clamp(Math.Max(4, text?.Length ?? 4) * element.FontSize * 0.62 +
-                   (element.BackgroundEnabled ? element.BackgroundPadding * 2 : 0), 60, 900);
+        element.LayoutWidth > 0
+            ? element.LayoutWidth
+            : Math.Clamp(Math.Max(4, text?.Length ?? 4) * element.FontSize * 0.62 +
+                         (element.BackgroundEnabled ? element.BackgroundPadding * 2 : 0), 60, 900);
 
     internal static double EstimateHeight(TextElementState element) =>
         Math.Max(24, element.FontSize * 1.35 + (element.BackgroundEnabled ? element.BackgroundPadding * 2 : 0));

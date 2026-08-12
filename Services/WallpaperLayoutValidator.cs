@@ -78,7 +78,8 @@ public static class WallpaperLayoutValidator
             Brushes.White,
             96);
         double padding = element.BackgroundEnabled ? Math.Max(0, element.BackgroundPadding) * 2 : 0;
-        return new Size(formatted.Width + padding, formatted.Height + padding);
+        double width = element.LayoutWidth > 0 ? element.LayoutWidth : formatted.Width + padding;
+        return new Size(width, formatted.Height + padding);
     }
 
     internal static bool AutoCorrectContrast(

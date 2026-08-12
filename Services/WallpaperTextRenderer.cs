@@ -135,8 +135,15 @@ public static class WallpaperTextRenderer
 
         double x = offsetX + (element.X * scaleX);
         double y = offsetY + (element.Y * scaleY);
-        double drawOriginX = GetDrawOriginX(x, formattedText.Width, element.Alignment);
-        Point location = new Point(drawOriginX, y);
+        double pad = element.BackgroundEnabled ? element.BackgroundPadding * fontScale : 0;
+        double outerWidth = element.LayoutWidth > 0
+            ? element.LayoutWidth * scaleX
+            : formattedText.Width + (pad * 2);
+        double contentLeft = x + pad;
+        double contentWidth = Math.Max(0, outerWidth - (pad * 2));
+        double drawOriginX = GetDrawOriginX(contentLeft, contentWidth, element.Alignment);
+        double textY = y + pad;
+        Point location = new Point(drawOriginX, textY);
 
         // 1. Draw Background Box if enabled
         if (element.BackgroundEnabled)
@@ -147,11 +154,10 @@ public static class WallpaperTextRenderer
             bgColor.A = (byte)(Math.Clamp(element.BackgroundOpacity, 0, 1) * 255);
             var bgBrush = new SolidColorBrush(bgColor);
 
-            double pad = element.BackgroundPadding * fontScale;
             Rect bgRect = new Rect(
-                x - pad,
-                y - pad,
-                formattedText.Width + (pad * 2),
+                x,
+                y,
+                outerWidth,
                 formattedText.Height + (pad * 2));
 
             double rx = element.BackgroundCornerRadius * fontScale;
@@ -182,7 +188,7 @@ public static class WallpaperTextRenderer
 
             Point shadowLoc = new Point(
                 drawOriginX + (element.ShadowOffsetX * fontScale),
-                y + (element.ShadowOffsetY * fontScale));
+                textY + (element.ShadowOffsetY * fontScale));
 
             dc.DrawText(shadowText, shadowLoc);
         }

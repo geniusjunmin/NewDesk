@@ -28,6 +28,7 @@ public static class WallpaperElementVisualFactory
             Tag = element,
             Padding = element.BackgroundEnabled ? new Thickness(Math.Max(0, element.BackgroundPadding)) : default
         };
+        if (element.LayoutWidth > 0) textBlock.Width = element.LayoutWidth;
 
         if (element.Underline) textBlock.TextDecorations = TextDecorations.Underline;
         textBlock.TextAlignment = element.Alignment switch
@@ -36,7 +37,6 @@ public static class WallpaperElementVisualFactory
             "Right" => TextAlignment.Right,
             _ => TextAlignment.Left
         };
-
         if (element.BackgroundEnabled)
         {
             Color background;
@@ -96,6 +96,7 @@ public static class WallpaperElementVisualFactory
             Cursor = Cursors.IBeam,
             Tag = element
         };
+        if (element.LayoutWidth > 0) editor.Width = element.LayoutWidth;
         editor.SetResourceReference(Control.BorderBrushProperty, "PrimaryBrush");
 
         if (element.Underline) editor.TextDecorations = TextDecorations.Underline;

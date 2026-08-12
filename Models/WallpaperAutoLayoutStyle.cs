@@ -5,7 +5,11 @@ public enum WallpaperAutoLayoutStyle
     Minimal,
     Dashboard,
     Cinematic,
-    Editorial
+    Editorial,
+    Balanced,
+    Compact,
+    Neon,
+    Glass
 }
 
 public sealed record WallpaperAutoLayoutResult(

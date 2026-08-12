@@ -940,5 +940,9 @@
     "一键排版完成":  "Mise en page automatique terminée",
     "已按“{0}”风格调整 {1} 个元素；锁定的 {2} 个元素保持不变。":  "{1} éléments ont été organisés avec le style {0} ; {2} éléments verrouillés sont restés inchangés.",
     "排版失败":  "Échec de la mise en page",
-    "无法分析或调整当前壁纸：{0}":  "Impossible d’analyser ou d’organiser le fond d’écran actuel : {0}"
+    "无法分析或调整当前壁纸：{0}":  "Impossible d’analyser ou d’organiser le fond d’écran actuel : {0}",
+    "均衡双栏":  "Colonnes équilibrées",
+    "紧凑":  "Compact",
+    "霓虹":  "Néon",
+    "玻璃卡片":  "Cartes en verre"
 }

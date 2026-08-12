@@ -940,5 +940,9 @@
     "一键排版完成":  "Diseño automático completado",
     "已按“{0}”风格调整 {1} 个元素；锁定的 {2} 个元素保持不变。":  "Se organizaron {1} elementos con el estilo {0}; {2} elementos bloqueados no se modificaron.",
     "排版失败":  "Error de diseño",
-    "无法分析或调整当前壁纸：{0}":  "No se pudo analizar u organizar el fondo de pantalla actual: {0}"
+    "无法分析或调整当前壁纸：{0}":  "No se pudo analizar u organizar el fondo de pantalla actual: {0}",
+    "均衡双栏":  "Columnas equilibradas",
+    "紧凑":  "Compacto",
+    "霓虹":  "Neón",
+    "玻璃卡片":  "Tarjetas de cristal"
 }

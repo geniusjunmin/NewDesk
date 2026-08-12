@@ -167,6 +167,58 @@ public class WallpaperCompatibilityTests
     }
 
     [Fact]
+    public void DrawElement_LayoutWidthRightAlignsDifferentTextToSameEdge()
+    {
+        WallpaperImageAnalysisTests.RunSta(() =>
+        {
+            var visual = new DrawingVisual();
+            using (DrawingContext drawing = visual.RenderOpen())
+            {
+                foreach ((string text, double y) in new[] { ("WW", 10d), ("WWWWWW", 70d) })
+                {
+                    WallpaperTextRenderer.DrawElement(
+                        drawing,
+                        new TextElementState
+                        {
+                            Text = text,
+                            X = 20,
+                            Y = y,
+                            LayoutWidth = 240,
+                            FontSize = 32,
+                            Alignment = "Right",
+                            Color = "#FFFFFFFF"
+                        },
+                        text,
+                        1,
+                        1);
+                }
+            }
+
+            const int width = 300;
+            const int height = 130;
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(visual);
+            int stride = width * 4;
+            byte[] pixels = new byte[stride * height];
+            bitmap.CopyPixels(pixels, stride, 0);
+
+            int RightEdge(int fromY, int toY)
+            {
+                int edge = -1;
+                for (int y = fromY; y < toY; y++)
+                for (int x = 0; x < width; x++)
+                    if (pixels[(y * stride) + (x * 4) + 3] > 0) edge = Math.Max(edge, x);
+                return edge;
+            }
+
+            int first = RightEdge(0, 60);
+            int second = RightEdge(60, height);
+            Assert.True(first >= 0 && second >= 0);
+            Assert.InRange(Math.Abs(first - second), 0, 1);
+        });
+    }
+
+    [Fact]
     public void CachedPreviewContext_UsesAvailableDynamicData()
     {
         var source = new DynamicDataSource { Id = "weather", LastCachedValue = "18C" };

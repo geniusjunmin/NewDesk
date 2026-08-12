@@ -28,7 +28,8 @@ public sealed class WallpaperAutoLayoutService
     public WallpaperAutoLayoutResult Apply(
         WallpaperState wallpaper,
         WallpaperAutoLayoutStyle style,
-        WallpaperImageAnalysisResult? analysis = null)
+        WallpaperImageAnalysisResult? analysis = null,
+        WallpaperRenderContext? renderContext = null)
     {
         ArgumentNullException.ThrowIfNull(wallpaper);
         double width = Math.Max(320, wallpaper.DesignWidth);
@@ -44,9 +45,11 @@ public sealed class WallpaperAutoLayoutService
         foreach (TextElementState element in ordered)
             ApplyTypography(element, element == primary, style, scale);
 
+        Size Measure(TextElementState element) => ElementSize(element, renderContext);
+
         List<Rect> lockedRects = visible.Where(element => element.IsLocked)
-            .Select(ElementRect).ToList();
-        List<List<TextElementState>> groups = BuildGroups(ordered, style, height, scale);
+            .Select(element => ElementRect(element, Measure)).ToList();
+        List<List<TextElementState>> groups = BuildGroups(ordered, style, height, scale, Measure);
         List<LayoutZone> ranked = RankZones(wallpaper, analysis, lockedRects, style);
         var usedZones = new List<LayoutZone>();
 
@@ -54,14 +57,14 @@ public sealed class WallpaperAutoLayoutService
         {
             LayoutZone zone = SelectZone(ranked, usedZones, groupIndex);
             usedZones.Add(zone);
-            LayoutGroup(groups[groupIndex], zone.ToRect(width, height), zone.Name, style, scale, width, height);
+            LayoutGroup(groups[groupIndex], zone.ToRect(width, height), zone.Name, style, scale, width, height, Measure);
         }
 
         for (int index = 0; index < ordered.Count; index++)
         {
             TextElementState element = ordered[index];
             element.ZIndex = 10 + index;
-            ApplyLocalContrast(element, wallpaper, analysis, style, element == primary);
+            ApplyLocalContrast(element, wallpaper, analysis, style, element == primary, index, Measure);
         }
 
         return new WallpaperAutoLayoutResult(
@@ -101,24 +104,47 @@ public sealed class WallpaperAutoLayoutService
             WallpaperAutoLayoutStyle.Minimal => isPrimary ? 68 : isDateDetail ? 34 : isDynamic ? 28 : 31,
             WallpaperAutoLayoutStyle.Dashboard => isPrimary ? 60 : isDateDetail ? 31 : isDynamic ? 27 : 29,
             WallpaperAutoLayoutStyle.Cinematic => isPrimary ? 78 : isDateDetail ? 39 : isDynamic ? 30 : 35,
-            _ => isPrimary ? 72 : isDateDetail ? 29 : isDynamic ? 27 : 36
+            WallpaperAutoLayoutStyle.Editorial => isPrimary ? 72 : isDateDetail ? 29 : isDynamic ? 27 : 36,
+            WallpaperAutoLayoutStyle.Balanced => isPrimary ? 64 : isDateDetail ? 32 : isDynamic ? 28 : 32,
+            WallpaperAutoLayoutStyle.Compact => isPrimary ? 54 : isDateDetail ? 27 : isDynamic ? 23 : 25,
+            WallpaperAutoLayoutStyle.Neon => isPrimary ? 76 : isDateDetail ? 36 : isDynamic ? 29 : 33,
+            WallpaperAutoLayoutStyle.Glass => isPrimary ? 62 : isDateDetail ? 30 : isDynamic ? 26 : 29,
+            _ => 30
         };
 
         element.FontSize = Math.Round(baseSize * scale, 1);
+        element.LayoutWidth = 0;
         element.FontFamily = InstalledFontService.ResolveFont(element.FontFamily);
-        element.Bold = isPrimary || (style == WallpaperAutoLayoutStyle.Dashboard && isDynamic);
+        element.Bold = isPrimary ||
+                       ((style is WallpaperAutoLayoutStyle.Dashboard or WallpaperAutoLayoutStyle.Compact or WallpaperAutoLayoutStyle.Neon) && isDynamic);
         element.Italic = false;
         element.Underline = false;
-        element.BackgroundEnabled = style == WallpaperAutoLayoutStyle.Dashboard;
-        element.BackgroundPadding = Math.Round((style == WallpaperAutoLayoutStyle.Dashboard ? 12 : 8) * scale, 1);
-        element.BackgroundCornerRadius = Math.Round((style == WallpaperAutoLayoutStyle.Dashboard ? 12 : 6) * scale, 1);
-        element.BackgroundOpacity = style == WallpaperAutoLayoutStyle.Dashboard ? 0.72 : 0;
-        element.StrokeEnabled = style == WallpaperAutoLayoutStyle.Cinematic;
-        element.StrokeThickness = style == WallpaperAutoLayoutStyle.Cinematic ? Math.Max(1, 1.3 * scale) : 0;
+        bool card = style is WallpaperAutoLayoutStyle.Dashboard or WallpaperAutoLayoutStyle.Glass;
+        bool outlined = style is WallpaperAutoLayoutStyle.Cinematic or WallpaperAutoLayoutStyle.Neon;
+        element.BackgroundEnabled = card;
+        element.BackgroundPadding = Math.Round((style == WallpaperAutoLayoutStyle.Glass ? 14 : card ? 12 : 8) * scale, 1);
+        element.BackgroundCornerRadius = Math.Round((style == WallpaperAutoLayoutStyle.Glass ? 18 : card ? 12 : 6) * scale, 1);
+        element.BackgroundOpacity = style == WallpaperAutoLayoutStyle.Glass ? 0.52 : card ? 0.72 : 0;
+        element.StrokeEnabled = outlined;
+        element.StrokeThickness = outlined ? Math.Max(1, (style == WallpaperAutoLayoutStyle.Neon ? 1.6 : 1.3) * scale) : 0;
         element.ShadowEnabled = style != WallpaperAutoLayoutStyle.Dashboard;
-        element.ShadowOpacity = style == WallpaperAutoLayoutStyle.Cinematic ? 0.78 : 0.48;
-        element.ShadowBlur = Math.Round((style == WallpaperAutoLayoutStyle.Cinematic ? 13 : 8) * scale, 1);
-        element.ShadowOffsetX = Math.Round((style == WallpaperAutoLayoutStyle.Cinematic ? 3 : 2) * scale, 1);
+        element.ShadowOpacity = style switch
+        {
+            WallpaperAutoLayoutStyle.Neon => 0.88,
+            WallpaperAutoLayoutStyle.Cinematic => 0.78,
+            WallpaperAutoLayoutStyle.Glass => 0.38,
+            WallpaperAutoLayoutStyle.Compact => 0.34,
+            _ => 0.48
+        };
+        element.ShadowBlur = Math.Round((style switch
+        {
+            WallpaperAutoLayoutStyle.Neon => 18,
+            WallpaperAutoLayoutStyle.Cinematic => 13,
+            WallpaperAutoLayoutStyle.Glass => 12,
+            WallpaperAutoLayoutStyle.Compact => 5,
+            _ => 8
+        }) * scale, 1);
+        element.ShadowOffsetX = Math.Round((style is WallpaperAutoLayoutStyle.Cinematic or WallpaperAutoLayoutStyle.Neon ? 3 : 2) * scale, 1);
         element.ShadowOffsetY = element.ShadowOffsetX;
     }
 
@@ -126,18 +152,28 @@ public sealed class WallpaperAutoLayoutService
         List<TextElementState> ordered,
         WallpaperAutoLayoutStyle style,
         double height,
-        double scale)
+        double scale,
+        Func<TextElementState, Size> measure)
     {
-        if (style == WallpaperAutoLayoutStyle.Dashboard && ordered.Count > 1)
+        bool semanticColumns = style is WallpaperAutoLayoutStyle.Dashboard or
+            WallpaperAutoLayoutStyle.Balanced or WallpaperAutoLayoutStyle.Glass;
+        if (semanticColumns && ordered.Count > 1)
         {
             List<TextElementState> date = ordered.Where(element => RoleOrder(element) <= 2).ToList();
             List<TextElementState> information = ordered.Except(date).ToList();
             if (date.Count > 0 && information.Count > 0) return [date, information];
+            if (ordered.Count >= 4)
+            {
+                int middle = (int)Math.Ceiling(ordered.Count / 2d);
+                return [ordered.Take(middle).ToList(), ordered.Skip(middle).ToList()];
+            }
         }
 
-        double estimatedHeight = ordered.Sum(element => ElementSize(element).Height) +
+        double estimatedHeight = ordered.Sum(element => measure(element).Height) +
                                  Math.Max(0, ordered.Count - 1) * 16 * scale;
-        if (ordered.Count >= 9 || estimatedHeight > height * 0.72)
+        int splitCount = style == WallpaperAutoLayoutStyle.Compact ? 11 : 9;
+        double heightLimit = style == WallpaperAutoLayoutStyle.Compact ? 0.82 : 0.72;
+        if (ordered.Count >= splitCount || estimatedHeight > height * heightLimit)
         {
             int split = (int)Math.Ceiling(ordered.Count / 2d);
             return [ordered.Take(split).ToList(), ordered.Skip(split).ToList()];
@@ -177,6 +213,10 @@ public sealed class WallpaperAutoLayoutService
         WallpaperAutoLayoutStyle.Dashboard when zone != "Center" => 0.10,
         WallpaperAutoLayoutStyle.Cinematic when zone is "CenterLeft" or "CenterRight" => 0.12,
         WallpaperAutoLayoutStyle.Editorial when zone.Contains("Left", StringComparison.Ordinal) => 0.12,
+        WallpaperAutoLayoutStyle.Balanced when zone != "Center" => 0.10,
+        WallpaperAutoLayoutStyle.Compact when zone is "TopLeft" or "TopRight" => 0.14,
+        WallpaperAutoLayoutStyle.Neon when zone is "CenterLeft" or "CenterRight" or "Center" => 0.14,
+        WallpaperAutoLayoutStyle.Glass when zone is "BottomLeft" or "BottomRight" or "CenterRight" => 0.12,
         _ => 0
     };
 
@@ -205,10 +245,22 @@ public sealed class WallpaperAutoLayoutService
         WallpaperAutoLayoutStyle style,
         double scale,
         double canvasWidth,
-        double canvasHeight)
+        double canvasHeight,
+        Func<TextElementState, Size> measure)
     {
-        double gap = (style == WallpaperAutoLayoutStyle.Cinematic ? 18 : 13) * scale;
-        List<Size> sizes = elements.Select(ElementSize).ToList();
+        double gap = (style switch
+        {
+            WallpaperAutoLayoutStyle.Cinematic => 18,
+            WallpaperAutoLayoutStyle.Neon => 16,
+            WallpaperAutoLayoutStyle.Editorial => 15,
+            WallpaperAutoLayoutStyle.Balanced => 14,
+            WallpaperAutoLayoutStyle.Minimal => 13,
+            WallpaperAutoLayoutStyle.Glass => 12,
+            WallpaperAutoLayoutStyle.Dashboard => 10,
+            WallpaperAutoLayoutStyle.Compact => 8,
+            _ => 13
+        }) * scale;
+        List<Size> sizes = elements.Select(measure).ToList();
         double requiredWidth = sizes.Max(size => size.Width);
         double textHeight = sizes.Sum(size => size.Height);
         double totalGap = gap * Math.Max(0, sizes.Count - 1);
@@ -221,26 +273,32 @@ public sealed class WallpaperAutoLayoutService
         {
             foreach (TextElementState element in elements)
                 element.FontSize = Math.Max(16 * scale, Math.Round(element.FontSize * factor, 1));
-            sizes = elements.Select(ElementSize).ToList();
+            sizes = elements.Select(measure).ToList();
             requiredHeight = sizes.Sum(size => size.Height) + gap * Math.Max(0, sizes.Count - 1);
         }
 
         bool right = zoneName.Contains("Right", StringComparison.Ordinal);
-        bool center = zoneName == "Center";
+        bool center = zoneName == "Center" || style is WallpaperAutoLayoutStyle.Cinematic or WallpaperAutoLayoutStyle.Neon;
+        if (style == WallpaperAutoLayoutStyle.Editorial)
+        {
+            right = false;
+            center = false;
+        }
         double y = zoneName.StartsWith("Bottom", StringComparison.Ordinal)
             ? region.Bottom - requiredHeight
             : zoneName.StartsWith("Center", StringComparison.Ordinal)
                 ? region.Top + Math.Max(0, (region.Height - requiredHeight) / 2)
                 : region.Top;
 
+        double columnWidth = Math.Round(region.Width, 1);
+        double columnX = Math.Round(Math.Clamp(region.Left, 0, Math.Max(0, canvasWidth - columnWidth)), 1);
         for (int index = 0; index < elements.Count; index++)
         {
             TextElementState element = elements[index];
             Size size = sizes[index];
             element.Alignment = center ? "Center" : right ? "Right" : "Left";
-            double x = center ? region.Left + (region.Width - size.Width) / 2
-                : right ? region.Right - size.Width : region.Left;
-            element.X = Math.Round(Math.Clamp(x, 0, Math.Max(0, canvasWidth - size.Width)), 1);
+            element.LayoutWidth = columnWidth;
+            element.X = columnX;
             element.Y = Math.Round(Math.Clamp(y, 0, Math.Max(0, canvasHeight - size.Height)), 1);
             y += size.Height + gap;
         }
@@ -251,18 +309,21 @@ public sealed class WallpaperAutoLayoutService
         WallpaperState wallpaper,
         WallpaperImageAnalysisResult? analysis,
         WallpaperAutoLayoutStyle style,
-        bool isPrimary)
+        bool isPrimary,
+        int orderIndex,
+        Func<TextElementState, Size> measure)
     {
-        Rect rect = ElementRect(element);
+        Rect rect = ElementRect(element, measure);
         double luminance = LocalLuminance(wallpaper, analysis, rect);
         bool bright = luminance >= 0.43;
         string highContrast = bright ? "#111827" : "#FFFFFF";
 
-        if (style == WallpaperAutoLayoutStyle.Dashboard)
+        if (style is WallpaperAutoLayoutStyle.Dashboard or WallpaperAutoLayoutStyle.Glass)
         {
             element.BackgroundColor = bright ? "#111827" : "#F9FAFB";
             element.Color = bright ? "#FFFFFF" : "#111827";
-            element.ShadowEnabled = false;
+            element.BackgroundOpacity = style == WallpaperAutoLayoutStyle.Glass ? 0.52 : 0.72;
+            element.ShadowEnabled = style == WallpaperAutoLayoutStyle.Glass;
             element.StrokeEnabled = false;
             return;
         }
@@ -271,6 +332,11 @@ public sealed class WallpaperAutoLayoutService
         {
             WallpaperAutoLayoutStyle.Cinematic when isPrimary => bright ? "#1D4ED8" : "#67E8F9",
             WallpaperAutoLayoutStyle.Editorial when isPrimary => bright ? "#7C2D12" : "#FDE68A",
+            WallpaperAutoLayoutStyle.Balanced when isPrimary => bright ? "#1D4ED8" : "#93C5FD",
+            WallpaperAutoLayoutStyle.Neon when bright && (isPrimary || orderIndex % 2 == 0) => "#6D28D9",
+            WallpaperAutoLayoutStyle.Neon when bright => "#0F766E",
+            WallpaperAutoLayoutStyle.Neon when isPrimary || orderIndex % 2 == 0 => "#22D3EE",
+            WallpaperAutoLayoutStyle.Neon => "#F472B6",
             _ => null
         };
         element.Color = accent != null && WallpaperLayoutValidator.ContrastRatio(accent, luminance) >= 4.5
@@ -311,11 +377,18 @@ public sealed class WallpaperAutoLayoutService
         return first + (second - first) * t;
     }
 
-    private static Size ElementSize(TextElementState element) => WallpaperLayoutValidator.MeasureElement(element);
-
-    private static Rect ElementRect(TextElementState element)
+    private static Size ElementSize(TextElementState element, WallpaperRenderContext? renderContext)
     {
-        Size size = ElementSize(element);
+        string text = WallpaperTextRenderer.ResolveElementText(element, renderContext);
+        bool dynamic = element.DynamicType is "Api" or "DataSource" || !string.IsNullOrWhiteSpace(element.DataSourceId);
+        if (dynamic && string.Equals(text, element.Text, StringComparison.Ordinal))
+            text = WallpaperTextRenderer.ApplyDynamicValueTemplate(element.Text, "888,888,888.88");
+        return WallpaperLayoutValidator.MeasureElement(element, text);
+    }
+
+    private static Rect ElementRect(TextElementState element, Func<TextElementState, Size> measure)
+    {
+        Size size = measure(element);
         return new Rect(element.X, element.Y, size.Width, size.Height);
     }
 
