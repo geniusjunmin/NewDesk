@@ -3,15 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="配置API动态文本" Height="650" Width="650"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
-        Background="#F5F5F5">
+        Background="{DynamicResource WindowBackground}">
     <Window.Resources>
-        <SolidColorBrush x:Key="PrimaryColor" Color="#4A90E2"/>
-        <SolidColorBrush x:Key="CardBackgroundColor" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="TextColor" Color="#333333"/>
-        <SolidColorBrush x:Key="BorderColor" Color="#E0E0E0"/>
-        
         <Style TargetType="Button" x:Key="ModernButton">
-            <Setter Property="Background" Value="{StaticResource PrimaryColor}"/>
+            <Setter Property="Background" Value="{DynamicResource PrimaryBrush}"/>
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="15,8"/>
@@ -31,17 +26,17 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#357ABD"/>
+                    <Setter Property="Background" Value="{DynamicResource PrimaryHoverBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
         <Style TargetType="Button" x:Key="SecondaryButton" BasedOn="{StaticResource ModernButton}">
-            <Setter Property="Background" Value="#E0E0E0"/>
-            <Setter Property="Foreground" Value="{StaticResource TextColor}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceSecondaryBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#D0D0D0"/>
+                    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBackground}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -49,9 +44,9 @@
         <Style TargetType="TextBox">
             <Setter Property="Padding" Value="10,8"/>
             <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Background" Value="{StaticResource CardBackgroundColor}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextColor}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BorderColor}"/>
+            <Setter Property="Background" Value="{DynamicResource InputBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushColor}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -68,7 +63,7 @@
             </Setter>
             <Style.Triggers>
                 <Trigger Property="IsFocused" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource PrimaryColor}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
                     <Setter Property="BorderThickness" Value="1.5"/>
                 </Trigger>
             </Style.Triggers>
@@ -77,14 +72,14 @@
         <Style TargetType="ComboBox">
             <Setter Property="Padding" Value="8,6"/>
             <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Background" Value="{StaticResource CardBackgroundColor}"/>
-            <Setter Property="Foreground" Value="{StaticResource TextColor}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BorderColor}"/>
+            <Setter Property="Background" Value="{DynamicResource InputBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushColor}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
         
         <Style TargetType="Label">
-            <Setter Property="Foreground" Value="{StaticResource TextColor}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -93,7 +88,7 @@
     </Window.Resources>
     
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Border Background="#F5F5F5" CornerRadius="12" Margin="12">
+        <Border Background="{DynamicResource WindowBackground}" CornerRadius="12" Margin="12">
             <Grid Margin="16">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/> <!-- Title -->
@@ -109,7 +104,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- 标题 -->
-                <TextBlock Grid.Row="0" Text="API动态文本配置" FontSize="18" FontWeight="Bold" Foreground="{StaticResource PrimaryColor}" Margin="0,0,0,20"/>
+                <TextBlock Grid.Row="0" Text="API动态文本配置" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" Margin="0,0,0,20"/>
 
                 <!-- 预设 -->
                 <StackPanel Grid.Row="1" Margin="0,0,0,12">
@@ -172,13 +167,13 @@
                         <ComboBoxItem Content="流量单位转换 (B -> MB/GB)" Tag="流量单位转换 (B -> MB/GB)"/>
                         <ComboBoxItem Content="安全转换脚本 (JSON)" Tag="安全转换脚本 (JSON)"/>
                     </ComboBox>
-                    <TextBlock Text="脚本支持：replace、regexReplace、add、subtract、multiply、divide、round、format、prefix、suffix、upper、lower、trim、bytes" Foreground="#666666" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <TextBlock Text="脚本支持：replace、regexReplace、add、subtract、multiply、divide、round、format、prefix、suffix、upper、lower、trim、bytes" Foreground="{DynamicResource TextSecondary}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
                     <TextBox Name="ApiTransformScriptTextBox" Visibility="Collapsed" MinHeight="90" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" TextChanged="ContentChanged_TriggerPreview"
                              ToolTip="JSON v1 转换流水线；不支持执行 JavaScript、PowerShell 或系统命令。"/>
                 </StackPanel>
 
                 <!-- 原始数据 / JSON 辅助器 -->
-                <Border Grid.Row="7" Background="{StaticResource CardBackgroundColor}" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="{StaticResource BorderColor}" BorderThickness="1">
+                <Border Grid.Row="7" Background="{DynamicResource SurfaceBackground}" CornerRadius="8" Padding="12" Margin="0,0,0,12" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -186,7 +181,7 @@
                             <RowDefinition Height="200"/>
                         </Grid.RowDefinitions>
                         <Label Content="API 响应数据:" Grid.Row="0"/>
-                        <TextBlock Name="JsonHelperTip" Text="如果是 JSON，可点击下方字段尝试自动生成正则" Grid.Row="1" FontSize="11" Foreground="{StaticResource PrimaryColor}" Margin="0,-4,0,8" Visibility="Collapsed"/>
+                        <TextBlock Name="JsonHelperTip" Text="如果是 JSON，可点击下方字段尝试自动生成正则" Grid.Row="1" FontSize="11" Foreground="{DynamicResource AccentTextBrush}" Margin="0,-4,0,8" Visibility="Collapsed"/>
                         <TextBox Grid.Row="2" Name="RawResponseTextBox" IsReadOnly="True" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" FontSize="12" BorderThickness="0"/>
                         <ScrollViewer Grid.Row="2" Name="JsonHelperScroll" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                             <StackPanel Name="JsonHelperContainer"/>
@@ -195,10 +190,10 @@
                 </Border>
 
                 <!-- 预览 -->
-                <Border Grid.Row="8" Background="#E6F2FF" CornerRadius="8" Padding="12" Margin="0,0,0,20">
+                <Border Grid.Row="8" Background="{DynamicResource InfoSurfaceBrush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,20">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="提取结果预览: " FontWeight="Bold" VerticalAlignment="Center"/>
-                        <TextBlock Name="ResultPreviewTextBlock" Text="等待测试..." FontWeight="Bold" Foreground="{StaticResource PrimaryColor}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBlock Name="ResultPreviewTextBlock" Text="等待测试..." FontWeight="Bold" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     </StackPanel>
                 </Border>
 

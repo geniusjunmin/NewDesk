@@ -4,10 +4,10 @@
     <Grid>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="16">
-                <Border x:Name="FocusBanner" Background="#312E81" CornerRadius="8" Padding="10" Margin="0,0,0,12" Visibility="Collapsed">
+                <Border x:Name="FocusBanner" Background="{DynamicResource InfoSurfaceBrush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,12" Visibility="Collapsed">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel><TextBlock Text="正在专注编辑" Foreground="White" FontWeight="SemiBold"/><TextBlock x:Name="FocusElementText" Foreground="#C7D2FE" FontSize="11"/></StackPanel>
+                        <StackPanel><TextBlock Text="正在专注编辑" Foreground="{DynamicResource TextPrimary}" FontWeight="SemiBold"/><TextBlock x:Name="FocusElementText" Foreground="{DynamicResource InfoTextBrush}" FontSize="11"/></StackPanel>
                         <Button Grid.Column="1" Content="完成" Style="{StaticResource SecondaryButton}" Click="DoneFocusButton_Click"/>
                     </Grid>
                 </Border>

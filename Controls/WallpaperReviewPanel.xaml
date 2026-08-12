@@ -6,10 +6,10 @@
             <TextBlock Text="预览与检查" Style="{StaticResource Header1TextStyle}"/>
             <TextBlock Text="这里显示的画面与真正生成到桌面的渲染方式一致。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,0,14"/>
 
-            <Border x:Name="SuccessCard" Background="#143D2B" CornerRadius="8" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
+            <Border x:Name="SuccessCard" Background="{DynamicResource SuccessSurfaceBrush}" CornerRadius="8" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
                 <StackPanel>
-                    <TextBlock Text="✓ 检查完成" Foreground="#6EE7B7" FontWeight="SemiBold"/>
-                    <TextBlock Text="所有内容都在屏幕内，没有发现需要处理的问题。" Foreground="#A7F3D0" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <TextBlock Text="✓ 检查完成" Foreground="{DynamicResource SuccessStrongTextBrush}" FontWeight="SemiBold"/>
+                    <TextBlock Text="所有内容都在屏幕内，没有发现需要处理的问题。" Foreground="{DynamicResource SuccessTextBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 </StackPanel>
             </Border>
 

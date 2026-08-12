@@ -56,39 +56,40 @@ public static class ThemeManager
 
     private static void SetTheme(bool isDark)
     {
-        if (isDark)
-        {
-            SetColor("WindowBackground", "#111827");
-            SetColor("SurfaceBackground", "#1F2937");
-            SetColor("SurfaceSecondaryBackground", "#374151");
-            SetColor("SurfaceHoverBackground", "#4B5563");
-            SetColor("TextPrimary", "#F9FAFB");
-            SetColor("TextSecondary", "#9CA3AF");
-            SetColor("TextMuted", "#6B7280");
-            SetColor("BorderBrushColor", "#374151");
-            SetColor("InputBackground", "#111827");
-            SetColor("SidebarBackground", "#111827");
-            SetColor("SidebarItemHover", "#1F2937");
-            SetColor("SidebarItemSelected", "#2563EB");
-            SetColor("SidebarTextSelected", "#FFFFFF");
-        }
-        else
-        {
-            SetColor("WindowBackground", "#F3F4F6");
-            SetColor("SurfaceBackground", "#FFFFFF");
-            SetColor("SurfaceSecondaryBackground", "#E5E7EB");
-            SetColor("SurfaceHoverBackground", "#D1D5DB");
-            SetColor("TextPrimary", "#111827");
-            SetColor("TextSecondary", "#4B5563");
-            SetColor("TextMuted", "#9CA3AF");
-            SetColor("BorderBrushColor", "#E5E7EB");
-            SetColor("InputBackground", "#FFFFFF");
-            SetColor("SidebarBackground", "#FFFFFF");
-            SetColor("SidebarItemHover", "#F3F4F6");
-            SetColor("SidebarItemSelected", "#2563EB");
-            SetColor("SidebarTextSelected", "#FFFFFF");
-        }
+        foreach ((string key, string color) in GetPalette(isDark)) SetColor(key, color);
     }
+
+    internal static IReadOnlyDictionary<string, string> GetPalette(bool isDark) => isDark
+        ? new Dictionary<string, string>
+        {
+            ["WindowBackground"] = "#111827", ["SurfaceBackground"] = "#1F2937",
+            ["SurfaceSecondaryBackground"] = "#374151", ["SurfaceHoverBackground"] = "#4B5563",
+            ["TextPrimary"] = "#F9FAFB", ["TextSecondary"] = "#9CA3AF", ["TextMuted"] = "#6B7280",
+            ["BorderBrushColor"] = "#374151", ["InputBackground"] = "#111827",
+            ["SidebarBackground"] = "#111827", ["SidebarItemHover"] = "#1F2937",
+            ["SidebarItemSelected"] = "#2563EB", ["SidebarTextSelected"] = "#FFFFFF",
+            ["AccentTextBrush"] = "#93C5FD", ["InfoSurfaceBrush"] = "#172554",
+            ["InfoBorderBrush"] = "#1D4ED8", ["InfoTextBrush"] = "#BFDBFE",
+            ["SuccessSurfaceBrush"] = "#143D2B", ["SuccessTextBrush"] = "#A7F3D0",
+            ["SuccessStrongTextBrush"] = "#6EE7B7", ["WarningTextBrush"] = "#FCD34D",
+            ["DangerSurfaceBrush"] = "#3F1D24",
+            ["DangerTextBrush"] = "#FCA5A5"
+        }
+        : new Dictionary<string, string>
+        {
+            ["WindowBackground"] = "#F3F4F6", ["SurfaceBackground"] = "#FFFFFF",
+            ["SurfaceSecondaryBackground"] = "#E5E7EB", ["SurfaceHoverBackground"] = "#D1D5DB",
+            ["TextPrimary"] = "#111827", ["TextSecondary"] = "#4B5563", ["TextMuted"] = "#9CA3AF",
+            ["BorderBrushColor"] = "#E5E7EB", ["InputBackground"] = "#FFFFFF",
+            ["SidebarBackground"] = "#FFFFFF", ["SidebarItemHover"] = "#F3F4F6",
+            ["SidebarItemSelected"] = "#2563EB", ["SidebarTextSelected"] = "#FFFFFF",
+            ["AccentTextBrush"] = "#1D4ED8", ["InfoSurfaceBrush"] = "#EFF6FF",
+            ["InfoBorderBrush"] = "#93C5FD", ["InfoTextBrush"] = "#1E3A8A",
+            ["SuccessSurfaceBrush"] = "#ECFDF5", ["SuccessTextBrush"] = "#065F46",
+            ["SuccessStrongTextBrush"] = "#047857", ["WarningTextBrush"] = "#92400E",
+            ["DangerSurfaceBrush"] = "#FEF2F2",
+            ["DangerTextBrush"] = "#B91C1C"
+        };
 
     private static void SetColor(string key, string hexColor)
     {

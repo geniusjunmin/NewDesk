@@ -22,16 +22,14 @@ public partial class ReminderToastWindow : Window
         TitleTextBlock.Text = title;
         MessageTextBlock.Text = message;
 
-        // Set colors based on type
-        var brush = Application.Current.Resources["PrimaryColor"] as SolidColorBrush ?? Brushes.DodgerBlue;
-        switch (type)
+        string resourceKey = type switch
         {
-            case Services.ToastType.Success: brush = new SolidColorBrush(Color.FromRgb(76, 175, 80)); break; // Green
-            case Services.ToastType.Warning: brush = new SolidColorBrush(Color.FromRgb(255, 152, 0)); break; // Orange
-            case Services.ToastType.Error: brush = new SolidColorBrush(Color.FromRgb(244, 67, 54)); break; // Red
-            default: break; // Default Blue
-        }
-        TitleTextBlock.Foreground = brush;
+            Services.ToastType.Success => "SuccessStrongTextBrush",
+            Services.ToastType.Warning => "WarningTextBrush",
+            Services.ToastType.Error => "DangerTextBrush",
+            _ => "AccentTextBrush"
+        };
+        TitleTextBlock.Foreground = TryFindResource(resourceKey) as Brush ?? Brushes.DodgerBlue;
         
         Loaded += OnLoaded;
     }

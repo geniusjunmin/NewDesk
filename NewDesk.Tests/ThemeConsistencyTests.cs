@@ -1,0 +1,98 @@
+using System.IO;
+using NewDesk.Services;
+using Xunit;
+
+namespace NewDesk.Tests;
+
+public sealed class ThemeConsistencyTests
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ThemePalette_HasMatchingKeysAndReadableTextContrast(bool isDark)
+    {
+        IReadOnlyDictionary<string, string> palette = ThemeManager.GetPalette(isDark);
+        Assert.Equal(
+            ThemeManager.GetPalette(true).Keys.Order(),
+            ThemeManager.GetPalette(false).Keys.Order());
+
+        (string Foreground, string Background)[] pairs =
+        [
+            ("TextPrimary", "WindowBackground"),
+            ("TextPrimary", "SurfaceBackground"),
+            ("TextSecondary", "WindowBackground"),
+            ("InfoTextBrush", "InfoSurfaceBrush"),
+            ("SuccessTextBrush", "SuccessSurfaceBrush"),
+            ("WarningTextBrush", "WindowBackground"),
+            ("DangerTextBrush", "DangerSurfaceBrush"),
+            ("SidebarTextSelected", "SidebarItemSelected")
+        ];
+
+        foreach ((string foreground, string background) in pairs)
+        {
+            double contrast = Contrast(palette[foreground], palette[background]);
+            Assert.True(contrast >= 4.5,
+                $"{(isDark ? "Dark" : "Light")} palette contrast for {foreground}/{background} was only {contrast:F2}:1.");
+        }
+    }
+
+    [Fact]
+    public void CommonControls_ProvideThemeSafeStylesForSystemDefaults()
+    {
+        string controls = File.ReadAllText(Path.Combine(FindProjectRoot(), "Themes", "Controls.xaml"));
+        string[] controlsThatMustBeStyled =
+        [
+            "Button", "CheckBox", "RadioButton", "ListView", "ListViewItem", "GridViewColumnHeader",
+            "TabControl", "TabItem", "ContextMenu", "MenuItem", "DatePicker",
+            "Slider", "ProgressBar", "ScrollViewer", "ScrollBar", "ToolTip"
+        ];
+
+        Assert.All(controlsThatMustBeStyled, control =>
+            Assert.Contains($"TargetType=\"{control}\"", controls, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void LegacyDialogs_DoNotForceTheOldLightOnlyPalette()
+    {
+        string root = FindProjectRoot();
+        string[] dialogs =
+        [
+            "InputDialog.xaml", "MasterPasswordWindow.xaml", "ChangeMasterPasswordWindow.xaml",
+            "ApiTextConfigWindow.xaml", Path.Combine("Dialogs", "HotkeyCaptureDialog.xaml")
+        ];
+        string[] forbidden = ["Background=\"#F5F5F5\"", "Color=\"#333333\"", "Color=\"#E0E0E0\""];
+
+        foreach (string dialog in dialogs)
+        {
+            string xaml = File.ReadAllText(Path.Combine(root, dialog));
+            Assert.All(forbidden, value => Assert.DoesNotContain(value, xaml, StringComparison.OrdinalIgnoreCase));
+            Assert.Contains("DynamicResource", xaml, StringComparison.Ordinal);
+        }
+    }
+
+    private static double Contrast(string first, string second)
+    {
+        double lighter = Math.Max(Luminance(first), Luminance(second));
+        double darker = Math.Min(Luminance(first), Luminance(second));
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    private static double Luminance(string hex)
+    {
+        string value = hex.TrimStart('#');
+        double Channel(int index)
+        {
+            double channel = Convert.ToInt32(value.Substring(index, 2), 16) / 255d;
+            return channel <= 0.04045 ? channel / 12.92 : Math.Pow((channel + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Channel(0) + 0.7152 * Channel(2) + 0.0722 * Channel(4);
+    }
+
+    private static string FindProjectRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "NewDesk.csproj")))
+            directory = directory.Parent;
+        return directory?.FullName ?? throw new DirectoryNotFoundException("NewDesk project root was not found.");
+    }
+}

@@ -8,17 +8,9 @@
         Background="Transparent"
         ShowInTaskbar="False"
         Topmost="True">
-    <Window.Resources>
-        <SolidColorBrush x:Key="CardBackgroundColor" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="TextColor" Color="#333333"/>
-        <SolidColorBrush x:Key="TextSecondaryColor" Color="#666666"/>
-        <SolidColorBrush x:Key="BorderColor" Color="#E0E0E0"/>
-        <SolidColorBrush x:Key="PrimaryColor" Color="#4A90E2"/>
-    </Window.Resources>
-    
-    <Border Background="{StaticResource CardBackgroundColor}" 
+    <Border Background="{DynamicResource SurfaceBackground}"
             CornerRadius="12" 
-            BorderBrush="{StaticResource BorderColor}" 
+            BorderBrush="{DynamicResource BorderBrushColor}"
             BorderThickness="1">
         <Border.Effect>
             <DropShadowEffect BlurRadius="12" ShadowDepth="4" Opacity="0.3"/>
@@ -33,7 +25,7 @@
                 <TextBlock Name="TitleTextBlock" 
                            Text="提醒标题" 
                            FontWeight="Bold" 
-                           Foreground="{StaticResource PrimaryColor}" 
+                           Foreground="{DynamicResource PrimaryBrush}"
                            FontSize="16"
                            VerticalAlignment="Center"/>
                 <Button Name="CloseButton" 
@@ -45,7 +37,7 @@
                         Cursor="Hand"
                         Click="CloseButton_Click"
                         ToolTip="关闭">
-                    <TextBlock Text="✕" FontSize="16" Foreground="{StaticResource TextSecondaryColor}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock Text="✕" FontSize="16" Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Button>
             </Grid>
 
@@ -53,7 +45,7 @@
                        Name="MessageTextBlock" 
                        Text="提醒内容..." 
                        TextWrapping="Wrap" 
-                       Foreground="{StaticResource TextColor}" 
+                       Foreground="{DynamicResource TextPrimary}"
                        FontSize="14"
                        Margin="0,8,0,0"/>
         </Grid>

@@ -49,10 +49,10 @@
                 </StackPanel>
             </Border>
 
-            <Border x:Name="ApplyStatusCard" Background="#143D2B" CornerRadius="8" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
+            <Border x:Name="ApplyStatusCard" Background="{DynamicResource SuccessSurfaceBrush}" CornerRadius="8" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
                 <StackPanel>
-                    <TextBlock Text="✓ 已应用到桌面" Foreground="#6EE7B7" FontWeight="SemiBold"/>
-                    <TextBlock Text="如果不满意，可以立即恢复应用前的桌面。" Foreground="#A7F3D0" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                    <TextBlock Text="✓ 已应用到桌面" Foreground="{DynamicResource SuccessStrongTextBrush}" FontWeight="SemiBold"/>
+                    <TextBlock Text="如果不满意，可以立即恢复应用前的桌面。" Foreground="{DynamicResource SuccessTextBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,8"/>
                     <Button Content="撤销刚才的桌面修改" Style="{StaticResource SecondaryButton}" Click="UndoDesktopButton_Click"/>
                 </StackPanel>
             </Border>

@@ -81,9 +81,9 @@
                     <ComboBoxItem Content="每 60 分钟" Tag="60"/>
                 </ComboBox>
 
-                <Border x:Name="FormatErrorBorder" Background="#33EF4444" CornerRadius="6" Padding="10"
+                <Border x:Name="FormatErrorBorder" Background="{DynamicResource DangerSurfaceBrush}" CornerRadius="6" Padding="10"
                         Visibility="Collapsed" Margin="0,0,0,12">
-                    <TextBlock x:Name="FormatErrorText" Foreground="#FCA5A5" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="FormatErrorText" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap"/>
                 </Border>
 
                 <Expander Header="技术详情（高级）" Margin="0,4,0,12">

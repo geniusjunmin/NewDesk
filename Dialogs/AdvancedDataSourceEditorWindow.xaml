@@ -73,7 +73,7 @@
                         <Button Content="复制示例" Style="{StaticResource SecondaryButton}" Width="100" HorizontalAlignment="Right" Margin="0,8,0,0" Click="CopyGeneratedCodeButton_Click"/>
                     </StackPanel>
                 </Expander>
-                <Border x:Name="ErrorBorder" Background="#33EF4444" CornerRadius="6" Padding="10" Visibility="Collapsed"><TextBlock x:Name="ErrorText" Foreground="#FCA5A5" TextWrapping="Wrap"/></Border>
+                <Border x:Name="ErrorBorder" Background="{DynamicResource DangerSurfaceBrush}" CornerRadius="6" Padding="10" Visibility="Collapsed"><TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap"/></Border>
             </StackPanel>
         </ScrollViewer>
 

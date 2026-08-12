@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using Microsoft.Web.WebView2.Core;
 using NewDesk.Models.DynamicData;
 using NewDesk.Services;
@@ -26,6 +27,11 @@ public partial class WebDataPickerWindow : Window
     public WebDataPickerWindow(string? initialUrl = null)
     {
         InitializeComponent();
+        if (TryFindResource("WindowBackground") is SolidColorBrush windowBrush)
+        {
+            Color color = windowBrush.Color;
+            Browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(color.A, color.R, color.G, color.B);
+        }
         LocalizationService.SetExclude(SelectedValueText, true);
         LocalizationService.SetExclude(SelectedPageText, true);
         LocalizationService.SetExclude(NearbyText, true);

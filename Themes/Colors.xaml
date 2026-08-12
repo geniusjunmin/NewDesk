@@ -13,6 +13,16 @@
     <SolidColorBrush x:Key="WarningBrush" Color="#F59E0B"/>
     <SolidColorBrush x:Key="DangerBrush" Color="#EF4444"/>
     <SolidColorBrush x:Key="DangerHoverBrush" Color="#DC2626"/>
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#93C5FD"/>
+    <SolidColorBrush x:Key="InfoSurfaceBrush" Color="#172554"/>
+    <SolidColorBrush x:Key="InfoBorderBrush" Color="#1D4ED8"/>
+    <SolidColorBrush x:Key="InfoTextBrush" Color="#BFDBFE"/>
+    <SolidColorBrush x:Key="SuccessSurfaceBrush" Color="#143D2B"/>
+    <SolidColorBrush x:Key="SuccessTextBrush" Color="#A7F3D0"/>
+    <SolidColorBrush x:Key="SuccessStrongTextBrush" Color="#6EE7B7"/>
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#FCD34D"/>
+    <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#3F1D24"/>
+    <SolidColorBrush x:Key="DangerTextBrush" Color="#FCA5A5"/>
 
     <!-- Dark Theme Default Brushes -->
     <SolidColorBrush x:Key="WindowBackground" Color="#111827"/>

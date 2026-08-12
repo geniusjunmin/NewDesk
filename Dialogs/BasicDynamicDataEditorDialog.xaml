@@ -19,8 +19,8 @@
                 <ComboBoxItem Content="每 10 分钟" Tag="10"/><ComboBoxItem Content="每 15 分钟" Tag="15"/>
                 <ComboBoxItem Content="每 30 分钟" Tag="30"/><ComboBoxItem Content="每 60 分钟" Tag="60"/>
             </ComboBox>
-            <Border x:Name="ErrorBorder" Background="#33EF4444" CornerRadius="6" Padding="10" Visibility="Collapsed">
-                <TextBlock x:Name="ErrorText" Foreground="#FCA5A5" TextWrapping="Wrap"/>
+            <Border x:Name="ErrorBorder" Background="{DynamicResource DangerSurfaceBrush}" CornerRadius="6" Padding="10" Visibility="Collapsed">
+                <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerTextBrush}" TextWrapping="Wrap"/>
             </Border>
         </StackPanel>
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">

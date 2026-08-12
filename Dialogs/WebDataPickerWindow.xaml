@@ -42,7 +42,7 @@
 
             <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="1" ClipToBounds="True">
                 <Grid>
-                    <wv2:WebView2 x:Name="Browser" DefaultBackgroundColor="White"/>
+                    <wv2:WebView2 x:Name="Browser"/>
                     <Border x:Name="BrowserLoadingOverlay" Background="{DynamicResource WindowBackground}" Opacity="0.96">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
                             <TextBlock Text="正在准备安全网页选择器…" Style="{StaticResource Header2TextStyle}" HorizontalAlignment="Center"/>
