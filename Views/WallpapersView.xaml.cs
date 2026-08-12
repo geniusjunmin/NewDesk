@@ -46,10 +46,7 @@ public partial class WallpapersView : UserControl
             IntervalComboBox.SelectedIndex = index;
 
             _wallpapers = WallpaperService.LoadWallpapers();
-
-            WallpaperGalleryItemsControl.ItemsSource = null;
-            WallpaperGalleryItemsControl.ItemsSource = _wallpapers;
-            EmptyStateBorder.Visibility = _wallpapers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            RefreshGallery();
         }
         catch (Exception ex)
         {
@@ -59,6 +56,15 @@ public partial class WallpapersView : UserControl
         {
             _isInitializing = false;
         }
+    }
+
+    private void RefreshGallery()
+    {
+        WallpaperGalleryItemsControl.ItemsSource = null;
+        WallpaperGalleryItemsControl.ItemsSource = WallpaperGalleryPresentationService.CreateItems(
+            _wallpapers,
+            _settings.CurrentWallpaperName);
+        EmptyStateBorder.Visibility = _wallpapers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private bool SaveWallpapers()
@@ -110,6 +116,11 @@ public partial class WallpapersView : UserControl
         try
         {
             OperationResult<WallpaperState> result = await WallpaperService.RotateNextAsync();
+            if (result.IsSuccess)
+            {
+                _settings = SettingsService.LoadSettings();
+                RefreshGallery();
+            }
             ToastManager.Show(
                 result.IsSuccess ? "壁纸已切换" : "切换失败",
                 result.Message,
@@ -159,6 +170,7 @@ public partial class WallpapersView : UserControl
             _settings.CurrentWallpaperName = state.Name;
             SettingsService.SaveSettings(_settings);
             WallpaperService.StartAutoRefresh(state);
+            RefreshGallery();
             ToastManager.Show("壁纸应用成功", $"已成功将“{state.Name}”设为当前壁纸。", ToastType.Success);
         }
     }
@@ -189,6 +201,11 @@ public partial class WallpapersView : UserControl
             if (dialog.ShowDialog() == true)
             {
                 _wallpapers.Remove(state);
+                if (string.Equals(_settings.CurrentWallpaperName, state.Name, StringComparison.Ordinal))
+                {
+                    _settings.CurrentWallpaperName = null;
+                    SettingsService.SaveSettings(_settings);
+                }
                 if (!SaveWallpapers()) return;
                 LoadData();
                 ToastManager.Show("已删除", $"已删除壁纸“{state.Name}”。", ToastType.Info);

@@ -23,7 +23,7 @@
     "{Binding DaysInAdvance, StringFormat=\u0027{}提前 {0} 天通知\u0027}":  "{Binding DaysInAdvance, StringFormat=\u0027{}{0}일 전에 공지하세요\u0027}",
     "{Binding LastCachedValue, Mode=OneWay, TargetNullValue=等待首次刷新}":  "{Binding LastCachedValue, Mode=OneWay, TargetNullValue=첫 번째 새로 고침을 기다리는 중}",
     "{Binding NextReminderDate, StringFormat=\u0027{}目标日期：{0:yyyy-MM-dd}\u0027}":  "{Binding NextReminderDate, StringFormat=\u0027{}목표 날짜: {0:yyyy-MM-dd}\u0027}",
-    "{Binding TextElements.Count, StringFormat=\u0027{}桌面挂件：{0} 个\u0027}":  "{Binding TextElements.Count, StringFormat=\u0027{}데스크톱 위젯: {0}\u0027}",
+    "{Binding TextElementCount, StringFormat=\u0027{}桌面挂件：{0} 个\u0027}":  "{Binding TextElementCount, StringFormat=\u0027{}데스크톱 위젯: {0}\u0027}",
     "{公历日期}":  "{그레고리력 날짜}",
     "{农历日期}":  "{음력 날짜}",
     "{星期}":  "{주}",
