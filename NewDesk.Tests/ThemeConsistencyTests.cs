@@ -49,6 +49,8 @@ public sealed class ThemeConsistencyTests
 
         Assert.All(controlsThatMustBeStyled, control =>
             Assert.Contains($"TargetType=\"{control}\"", controls, StringComparison.Ordinal));
+
+        Assert.DoesNotContain("<ControlTemplate TargetType=\"ListViewItem\">", controls, StringComparison.Ordinal);
     }
 
     [Fact]
