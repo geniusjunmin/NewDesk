@@ -927,5 +927,18 @@
     "左对齐":  "linksbündig",
     "左上":  "oben links",
     "左下":  "unten links",
-    "左中":  "Mitte links"
+    "左中":  "Mitte links",
+    "排版风格":  "Layoutstil",
+    "选择一键排版使用的视觉风格":  "Visuellen Stil für das automatische Layout auswählen",
+    "✨ 一键排版":  "✨ Auto-Layout",
+    "简约":  "Minimal",
+    "信息面板":  "Infobereich",
+    "酷炫":  "Filmisch",
+    "杂志":  "Editorial",
+    "没有可排版的元素":  "Keine Elemente zum Anordnen",
+    "请先添加文字，或解锁需要自动调整的元素。":  "Fügen Sie zuerst Text hinzu oder entsperren Sie die automatisch anzuordnenden Elemente.",
+    "一键排版完成":  "Auto-Layout abgeschlossen",
+    "已按“{0}”风格调整 {1} 个元素；锁定的 {2} 个元素保持不变。":  "{1} Elemente wurden im Stil {0} angeordnet; {2} gesperrte Elemente blieben unverändert.",
+    "排版失败":  "Layout fehlgeschlagen",
+    "无法分析或调整当前壁纸：{0}":  "Das aktuelle Hintergrundbild konnte nicht analysiert oder angeordnet werden: {0}"
 }

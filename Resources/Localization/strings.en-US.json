@@ -927,5 +927,18 @@
     "左对齐":  "left aligned",
     "左上":  "upper left",
     "左下":  "lower left",
-    "左中":  "middle left"
+    "左中":  "middle left",
+    "排版风格":  "Layout style",
+    "选择一键排版使用的视觉风格":  "Choose the visual style used by Auto Layout",
+    "✨ 一键排版":  "✨ Auto Layout",
+    "简约":  "Minimal",
+    "信息面板":  "Info panel",
+    "酷炫":  "Cinematic",
+    "杂志":  "Editorial",
+    "没有可排版的元素":  "No elements to arrange",
+    "请先添加文字，或解锁需要自动调整的元素。":  "Add some text first, or unlock the elements you want to arrange automatically.",
+    "一键排版完成":  "Auto Layout complete",
+    "已按“{0}”风格调整 {1} 个元素；锁定的 {2} 个元素保持不变。":  "Arranged {1} elements using the {0} style; {2} locked elements were left unchanged.",
+    "排版失败":  "Layout failed",
+    "无法分析或调整当前壁纸：{0}":  "The current wallpaper could not be analyzed or arranged: {0}"
 }

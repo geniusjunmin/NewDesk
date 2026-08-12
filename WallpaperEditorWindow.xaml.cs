@@ -52,6 +52,7 @@ public partial class WallpaperEditorWindow : Window
     private readonly WallpaperDesktopCheckpointService _desktopCheckpointService = new();
     private readonly WallpaperWizardSuggestionService _suggestionService = new();
     private readonly WallpaperQuickTemplateService _quickTemplateService = new();
+    private readonly WallpaperAutoLayoutService _autoLayoutService = new();
     private WallpaperImageAnalysisResult? _wizardImageAnalysis;
     private WallpaperDiagnosticReport _diagnosticReport = new();
     private WallpaperDesktopCheckpoint? _desktopCheckpoint;
@@ -1884,6 +1885,74 @@ public partial class WallpaperEditorWindow : Window
 
     private void AddCustomTextButton_Click(object sender, RoutedEventArgs e)
         => AddWizardContent(WallpaperWizardContentKind.CustomText);
+
+    private async void AutoLayoutButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentWallpaper == null) return;
+        int editableCount = _currentWallpaper.TextElements.Count(element => element.IsVisible && !element.IsLocked);
+        if (editableCount == 0)
+        {
+            ToastManager.Show("没有可排版的元素", "请先添加文字，或解锁需要自动调整的元素。", ToastType.Info);
+            return;
+        }
+
+        WallpaperState targetWallpaper = _currentWallpaper;
+        WallpaperAutoLayoutStyle style = SelectedAutoLayoutStyle();
+        AutoLayoutButton.IsEnabled = false;
+        try
+        {
+            WallpaperImageAnalysisResult? analysis = await EnsureAutoLayoutImageAnalysisAsync(targetWallpaper);
+            if (!ReferenceEquals(_currentWallpaper, targetWallpaper)) return;
+            PushUndoSnapshot();
+            WallpaperAutoLayoutResult result = _autoLayoutService.Apply(targetWallpaper, style, analysis);
+            RenderCanvasElements();
+            UpdatePropertiesPanel();
+            MarkDirty();
+
+            string styleName = AutoLayoutStyleComboBox.SelectedItem is ComboBoxItem item
+                ? item.Content?.ToString() ?? style.ToString()
+                : style.ToString();
+            ToastManager.Show(
+                "一键排版完成",
+                $"已按“{styleName}”风格调整 {result.ArrangedCount} 个元素；锁定的 {result.SkippedLockedCount} 个元素保持不变。",
+                ToastType.Success);
+        }
+        catch (Exception ex)
+        {
+            AppDataPath.LogError("WallpaperEditorWindow.AutoLayout", ex);
+            ToastManager.Show("排版失败", $"无法分析或调整当前壁纸：{ex.Message}", ToastType.Error);
+        }
+        finally
+        {
+            AutoLayoutButton.IsEnabled = true;
+        }
+    }
+
+    private WallpaperAutoLayoutStyle SelectedAutoLayoutStyle()
+    {
+        string? value = (AutoLayoutStyleComboBox.SelectedItem as ComboBoxItem)?.Tag as string;
+        return Enum.TryParse(value, ignoreCase: true, out WallpaperAutoLayoutStyle style)
+            ? style
+            : WallpaperAutoLayoutStyle.Minimal;
+    }
+
+    private async Task<WallpaperImageAnalysisResult?> EnsureAutoLayoutImageAnalysisAsync(WallpaperState wallpaper)
+    {
+        if (_wizardImageAnalysis != null) return _wizardImageAnalysis;
+        if (!HasImageBackground(wallpaper)) return null;
+
+        string path = WallpaperService.ResolveAssetPath(
+            wallpaper.BackgroundImagePath,
+            wallpaper.BackgroundAssetId);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
+
+        WallpaperImageAnalysisResult analysis = await new WallpaperImageAnalysisService().AnalyzeForTargetAsync(
+            path,
+            wallpaper.DesignWidth,
+            wallpaper.DesignHeight);
+        if (ReferenceEquals(_currentWallpaper, wallpaper)) _wizardImageAnalysis = analysis;
+        return analysis;
+    }
 
     private void PushUndoSnapshot()
     {

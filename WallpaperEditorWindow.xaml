@@ -245,6 +245,17 @@
 
                     <!-- Right History & Save Actions -->
                     <WrapPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" VerticalAlignment="Center" Margin="0,8,0,0">
+                        <TextBlock Text="排版风格" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <ComboBox x:Name="AutoLayoutStyleComboBox" MinWidth="112" MaxWidth="190" SelectedIndex="0" Margin="0,0,6,0"
+                                  ToolTip="选择一键排版使用的视觉风格">
+                            <ComboBoxItem Content="简约" Tag="Minimal"/>
+                            <ComboBoxItem Content="信息面板" Tag="Dashboard"/>
+                            <ComboBoxItem Content="酷炫" Tag="Cinematic"/>
+                            <ComboBoxItem Content="杂志" Tag="Editorial"/>
+                        </ComboBox>
+                        <Button x:Name="AutoLayoutButton" Content="✨ 一键排版" Style="{StaticResource ModernButton}"
+                                Padding="11,5" Margin="0,0,12,0" Click="AutoLayoutButton_Click"/>
+
                         <Button x:Name="UndoButton" Content="↶ 撤销" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" Click="UndoButton_Click"/>
                         <Button x:Name="RedoButton" Content="↷ 重做" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,12,0" Click="RedoButton_Click"/>
 

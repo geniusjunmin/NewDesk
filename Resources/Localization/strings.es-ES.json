@@ -927,5 +927,18 @@
     "左对齐":  "alineado a la izquierda",
     "左上":  "arriba a la izquierda",
     "左下":  "abajo a la izquierda",
-    "左中":  "centro izquierda"
+    "左中":  "centro izquierda",
+    "排版风格":  "Estilo de diseño",
+    "选择一键排版使用的视觉风格":  "Elegir el estilo visual del diseño automático",
+    "✨ 一键排版":  "✨ Diseño automático",
+    "简约":  "Minimalista",
+    "信息面板":  "Panel informativo",
+    "酷炫":  "Cinemático",
+    "杂志":  "Editorial",
+    "没有可排版的元素":  "No hay elementos para organizar",
+    "请先添加文字，或解锁需要自动调整的元素。":  "Añade texto primero o desbloquea los elementos que quieras organizar automáticamente.",
+    "一键排版完成":  "Diseño automático completado",
+    "已按“{0}”风格调整 {1} 个元素；锁定的 {2} 个元素保持不变。":  "Se organizaron {1} elementos con el estilo {0}; {2} elementos bloqueados no se modificaron.",
+    "排版失败":  "Error de diseño",
+    "无法分析或调整当前壁纸：{0}":  "No se pudo analizar u organizar el fondo de pantalla actual: {0}"
 }
