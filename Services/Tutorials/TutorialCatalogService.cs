@@ -8,6 +8,7 @@ namespace NewDesk.Services.Tutorials;
 public sealed class TutorialCatalogService
 {
     private readonly string _definitionsPath;
+    private readonly object _cacheGate = new();
     private IReadOnlyList<TutorialDefinition>? _cache;
 
     public TutorialCatalogService(string? definitionsPath = null) =>
@@ -16,28 +17,32 @@ public sealed class TutorialCatalogService
     public IReadOnlyList<TutorialDefinition> Load()
     {
         if (_cache != null) return _cache;
-        try
+        lock (_cacheGate)
         {
-            var options = new JsonSerializerOptions
+            if (_cache != null) return _cache;
+            try
             {
-                PropertyNameCaseInsensitive = true,
-                Converters = { new JsonStringEnumConverter() }
-            };
-            List<TutorialDefinition> tutorials = JsonSerializer.Deserialize<List<TutorialDefinition>>(File.ReadAllText(_definitionsPath), options) ?? [];
-            IReadOnlyDictionary<string, string> english = TutorialLocalizationService.LoadCatalog("en-US");
-            TutorialValidationResult validation = TutorialDefinitionValidator.Validate(tutorials, english.ContainsKey);
-            if (!validation.IsValid)
-            {
-                foreach (string error in validation.Errors) AppDataPath.LogInfo("Tutorial Definition Error: " + error);
-                _cache = tutorials.Where(tutorial => !validation.Errors.Any(error => error.Contains(tutorial.Id, StringComparison.Ordinal))).ToList();
+                var options = new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true,
+                    Converters = { new JsonStringEnumConverter() }
+                };
+                List<TutorialDefinition> tutorials = JsonSerializer.Deserialize<List<TutorialDefinition>>(File.ReadAllText(_definitionsPath), options) ?? [];
+                IReadOnlyDictionary<string, string> english = TutorialLocalizationService.LoadCatalog("en-US");
+                TutorialValidationResult validation = TutorialDefinitionValidator.Validate(tutorials, english.ContainsKey);
+                if (!validation.IsValid)
+                {
+                    foreach (string error in validation.Errors) AppDataPath.LogInfo("Tutorial Definition Error: " + error);
+                    _cache = tutorials.Where(tutorial => !validation.Errors.Any(error => error.Contains(tutorial.Id, StringComparison.Ordinal))).ToList();
+                }
+                else _cache = tutorials;
+                return _cache;
             }
-            else _cache = tutorials;
-            return _cache;
-        }
-        catch (Exception ex)
-        {
-            AppDataPath.LogError("TutorialCatalogService.Load", ex);
-            return _cache = [];
+            catch (Exception ex)
+            {
+                AppDataPath.LogError("TutorialCatalogService.Load", ex);
+                return _cache = [];
+            }
         }
     }
 

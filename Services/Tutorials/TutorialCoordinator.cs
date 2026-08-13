@@ -122,6 +122,11 @@ public sealed class TutorialCoordinator
 
     private void EventHub_Published(object? sender, TutorialSemanticEvent e)
     {
+        if (_mainWindow != null && !_mainWindow.Dispatcher.CheckAccess())
+        {
+            _mainWindow.Dispatcher.BeginInvoke(() => EventHub_Published(sender, e));
+            return;
+        }
         if (_tutorial == null || CurrentStep == null) return;
         CaptureSafeContext(e);
         if (e.Name == TutorialEvents.ReviewSavedAndDesktop)

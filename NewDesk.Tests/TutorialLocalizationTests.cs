@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.IO;
+using NewDesk.Services.Tutorials;
 using Xunit;
 
 namespace NewDesk.Tests;
@@ -21,6 +22,25 @@ public sealed class TutorialLocalizationTests
             foreach ((string key, string source) in baseline)
                 Assert.Equal(Placeholders(source), Placeholders(catalog[key]));
         }
+    }
+
+    [Fact]
+    public async Task CatalogCacheSupportsConcurrentFirstAccess()
+    {
+        string[] keys = Load("en-US").Keys.ToArray();
+        TutorialLocalizationService.ClearCacheForTests();
+        Task[] readers = Enumerable.Range(0, 128).Select(index => Task.Run(() =>
+        {
+            string culture = Cultures[index % Cultures.Length];
+            for (int iteration = 0; iteration < 100; iteration++)
+            {
+                IReadOnlyDictionary<string, string> catalog = TutorialLocalizationService.LoadCatalog(culture);
+                Assert.Equal(keys.Length, catalog.Count);
+                Assert.All(keys, key => Assert.True(catalog.ContainsKey(key), $"Missing {culture}/{key}"));
+            }
+        })).ToArray();
+
+        await Task.WhenAll(readers);
     }
 
     private static Dictionary<string, string> Load(string culture)

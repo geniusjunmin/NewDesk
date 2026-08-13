@@ -9,6 +9,26 @@ namespace NewDesk.Tests;
 public sealed class TutorialCoordinatorTests
 {
     [Fact]
+    public async Task SessionContextSupportsConcurrentEventMetadataUpdates()
+    {
+        var context = new TutorialSessionContext();
+        Task[] writers = Enumerable.Range(0, 64).Select(worker => Task.Run(() =>
+        {
+            for (int iteration = 0; iteration < 500; iteration++)
+            {
+                string key = $"key-{iteration % 16}";
+                context.Set(key, $"{worker}-{iteration}");
+                _ = context.Get(key);
+                _ = context.Keys.Count;
+                if (iteration % 11 == 0) context.Set(key, null);
+            }
+        })).ToArray();
+
+        await Task.WhenAll(writers);
+        Assert.All(context.Keys, key => Assert.StartsWith("key-", key));
+    }
+
+    [Fact]
     public void SemanticEventsAdvanceAndCompletionUnsubscribes()
     {
         Exception? failure = null;

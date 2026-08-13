@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
 
@@ -6,7 +8,8 @@ namespace NewDesk.Services.Tutorials;
 
 public static class TutorialLocalizationService
 {
-    private static readonly Dictionary<string, Dictionary<string, string>> Catalogs = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, Lazy<IReadOnlyDictionary<string, string>>> Catalogs =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public static string Translate(string key) => Translate(key, LocalizationService.CurrentLanguage);
 
@@ -14,7 +17,7 @@ public static class TutorialLocalizationService
     {
         foreach (string culture in FallbackCultures(cultureName))
         {
-            Dictionary<string, string> catalog = Load(culture);
+            IReadOnlyDictionary<string, string> catalog = Load(culture);
             if (catalog.TryGetValue(key, out string? value) && !string.IsNullOrWhiteSpace(value)) return value;
         }
         AppDataPath.LogInfo($"Tutorial translation missing: {key}");
@@ -23,22 +26,29 @@ public static class TutorialLocalizationService
 
     public static IReadOnlyDictionary<string, string> LoadCatalog(string cultureName) => Load(cultureName);
 
-    private static Dictionary<string, string> Load(string culture)
+    internal static void ClearCacheForTests() => Catalogs.Clear();
+
+    private static IReadOnlyDictionary<string, string> Load(string culture)
     {
-        if (Catalogs.TryGetValue(culture, out Dictionary<string, string>? cached)) return cached;
+        return Catalogs.GetOrAdd(culture, static name =>
+            new Lazy<IReadOnlyDictionary<string, string>>(
+                () => LoadCatalogCore(name), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+    }
+
+    private static IReadOnlyDictionary<string, string> LoadCatalogCore(string culture)
+    {
         string path = Path.Combine(AppContext.BaseDirectory, "Resources", "Tutorials", "Localization", $"tutorials.{culture}.json");
         try
         {
             Dictionary<string, string> loaded = File.Exists(path)
                 ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? []
                 : [];
-            Catalogs[culture] = loaded;
-            return loaded;
+            return new ReadOnlyDictionary<string, string>(loaded);
         }
         catch (Exception ex)
         {
             AppDataPath.LogError($"TutorialLocalizationService.Load({culture})", ex);
-            return Catalogs[culture] = [];
+            return new ReadOnlyDictionary<string, string>(new Dictionary<string, string>());
         }
     }
 
