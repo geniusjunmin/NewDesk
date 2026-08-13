@@ -46,20 +46,22 @@ public partial class DynamicDataSourcePickerDialog : Window
     private void ReloadSources(DynamicDataSource? select = null)
     {
         List<DynamicDataSource> sources = DynamicDataService.LoadSources();
-        if (sources.Count == 0)
-        {
-            sources = DynamicDataService.GetDefaultPresets();
-        }
-
-        List<DynamicDataSourcePickerItem> items = sources.Select(DynamicDataSourcePickerItem.Create).ToList();
+        List<DynamicDataSourcePickerItem> items = CreateItems(sources);
         DataSourcesListBox.ItemsSource = items;
-        if (sources.Count > 0)
+        bool hasSources = items.Count > 0;
+        DataSourcesListBox.Visibility = hasSources ? Visibility.Visible : Visibility.Collapsed;
+        EmptyStateBorder.Visibility = hasSources ? Visibility.Collapsed : Visibility.Visible;
+        ConfirmButton.IsEnabled = hasSources;
+        if (hasSources)
         {
             DataSourcesListBox.SelectedItem = select == null
                 ? items[0]
                 : items.FirstOrDefault(item => item.Source.Id == select.Id) ?? items[0];
         }
     }
+
+    internal static List<DynamicDataSourcePickerItem> CreateItems(IEnumerable<DynamicDataSource> sources) =>
+        sources.Select(DynamicDataSourcePickerItem.Create).ToList();
 
     private void AddNewButton_Click(object sender, RoutedEventArgs e)
     {

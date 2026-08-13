@@ -31,6 +31,15 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            <Border x:Name="EmptyStateBorder" Height="200" Margin="0,0,0,16"
+                    Background="{DynamicResource InputBackground}" BorderBrush="{DynamicResource BorderBrushColor}"
+                    BorderThickness="1" CornerRadius="8" Visibility="Collapsed">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="320">
+                    <TextBlock Text="还没有动态信息" Style="{StaticResource Header2TextStyle}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="请先添加动态信息，再将它添加到壁纸。" Style="{StaticResource CaptionTextStyle}"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <Grid Grid.Row="2" Margin="0,12,0,0">
@@ -38,7 +47,8 @@
             <Button Content="+ 添加新的动态信息" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Click="AddNewButton_Click"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Button Content="取消" Style="{StaticResource SecondaryButton}" Width="90" IsCancel="True" Margin="0,0,12,0"/>
-                <Button Content="添加到壁纸" Style="{StaticResource ModernButton}" Width="110" IsDefault="True" Click="ConfirmButton_Click"/>
+                <Button x:Name="ConfirmButton" Content="添加到壁纸" Style="{StaticResource ModernButton}" Width="110"
+                        IsDefault="True" Click="ConfirmButton_Click"/>
             </StackPanel>
         </Grid>
     </Grid>
