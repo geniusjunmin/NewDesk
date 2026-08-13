@@ -118,7 +118,7 @@
 
                                     <!-- Thumbnail -->
                                     <Border Grid.Column="0" Height="44" CornerRadius="6" Background="{DynamicResource SurfaceSecondaryBackground}" ClipToBounds="True" Margin="0,0,10,0">
-                                        <Image Source="{Binding BackgroundImagePath}" Stretch="UniformToFill"/>
+                                        <Image Source="{Binding Converter={StaticResource WallpaperImageSourceConverter}, ConverterParameter=128}" Stretch="UniformToFill"/>
                                     </Border>
 
                                     <!-- Name & Info -->
