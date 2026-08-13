@@ -8,6 +8,7 @@ namespace NewDesk.Services
 {
     public static class IconService
     {
+        private static readonly Uri PackIconUri = new("pack://application:,,,/Resources/icon.ico", UriKind.Absolute);
         private const string IconRelativePath = "Resources/app_icon.png";
         
         public static void EnsureIconExists()
@@ -28,9 +29,21 @@ namespace NewDesk.Services
         
         public static ImageSource GetIconSource()
         {
+            try
+            {
+                return BitmapFrame.Create(PackIconUri, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            }
+            catch (Exception ex)
+            {
+                AppDataPath.LogError("IconService.GetPackIconSource", ex);
+            }
+
             EnsureIconExists();
             string fullPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, IconRelativePath);
-            return new BitmapImage(new Uri(fullPath));
+            return BitmapFrame.Create(
+                new Uri(fullPath, UriKind.Absolute),
+                BitmapCreateOptions.PreservePixelFormat,
+                BitmapCacheOption.OnLoad);
         }
 
         private static void GenerateIcon(string outputPath)

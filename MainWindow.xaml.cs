@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using NewDesk.Dialogs;
@@ -374,9 +375,20 @@ public partial class MainWindow : Window
 
     public void ShowWindow()
     {
-        Show();
-        WindowState = WindowState.Normal;
-        Activate();
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!IsVisible) Show();
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+
+            ShowInTaskbar = true;
+            Topmost = true;
+            Activate();
+            Focus();
+            Topmost = false;
+
+            IntPtr handle = new WindowInteropHelper(this).Handle;
+            if (handle != IntPtr.Zero) NativeMethods.SetForegroundWindow(handle);
+        }), DispatcherPriority.Send);
     }
 
     public void ShowCommandPalette()
@@ -388,6 +400,12 @@ public partial class MainWindow : Window
     private void ShowWindow_Click(object sender, RoutedEventArgs e)
     {
         ShowWindow();
+    }
+
+    private void MyNotifyIcon_TrayMouseDoubleClick(object sender, RoutedEventArgs e)
+    {
+        ShowWindow();
+        e.Handled = true;
     }
 
     private void TraySearchPassword_Click(object sender, RoutedEventArgs e)
@@ -466,6 +484,7 @@ public partial class MainWindow : Window
     private void Exit_Click(object sender, RoutedEventArgs e)
     {
         ReminderService.Stop();
+        MyNotifyIcon.Dispose();
         Application.Current.Shutdown();
     }
 }

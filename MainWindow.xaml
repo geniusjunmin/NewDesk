@@ -50,8 +50,8 @@
         <!-- System Tray Component -->
         <tb:TaskbarIcon x:Name="MyNotifyIcon" 
                         ToolTipText="NewDesk 桌面助手"
-                        LeftClickCommand="{Binding ShowWindowCommand}"
-                        DoubleClickCommand="{Binding ShowWindowCommand}">
+                        IconSource="pack://application:,,,/Resources/icon.ico"
+                        TrayMouseDoubleClick="MyNotifyIcon_TrayMouseDoubleClick">
             <tb:TaskbarIcon.ContextMenu>
                 <ContextMenu x:Name="TrayContextMenu">
                     <MenuItem Header="⚡ NewDesk" IsEnabled="False" FontWeight="Bold"/>
