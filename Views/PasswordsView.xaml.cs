@@ -5,7 +5,9 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using NewDesk.Dialogs;
 using NewDesk.Models;
@@ -17,17 +19,28 @@ public partial class PasswordsView : UserControl
 {
     private List<PasswordEntry> _allPasswords = new();
     private DispatcherTimer? _clipboardTimer;
+    private string? _copiedPasswordText;
 
     public PasswordsView()
     {
         InitializeComponent();
         LocalizationService.LocalizeTree(this);
-        Loaded += (_, _) =>
-        {
-            CheckVaultStateAndLoad();
-            LocalizationService.LocalizeTree(this);
-        };
+        Loaded += PasswordsView_Loaded;
+        Unloaded += PasswordsView_Unloaded;
     }
+
+    private void PasswordsView_Loaded(object sender, RoutedEventArgs e)
+    {
+        LocalizationService.LanguageChanged -= LocalizationService_LanguageChanged;
+        LocalizationService.LanguageChanged += LocalizationService_LanguageChanged;
+        CheckVaultStateAndLoad();
+        LocalizationService.LocalizeTree(this);
+    }
+
+    private void PasswordsView_Unloaded(object sender, RoutedEventArgs e) =>
+        LocalizationService.LanguageChanged -= LocalizationService_LanguageChanged;
+
+    private void LocalizationService_LanguageChanged(object? sender, EventArgs e) => ApplySearchFilter();
 
     public void FocusSearch()
     {
@@ -162,42 +175,55 @@ public partial class PasswordsView : UserControl
         ApplySearchFilter();
     }
 
+    private void SearchTextBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || string.IsNullOrEmpty(SearchTextBox.Text)) return;
+        SearchTextBox.Clear();
+        e.Handled = true;
+    }
+
+    private void ClearSearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        SearchTextBox.Clear();
+        SearchTextBox.Focus();
+    }
+
     private void ApplySearchFilter()
     {
-        string search = SearchTextBox.Text.Trim().ToLower();
+        string search = SearchTextBox.Text.Trim();
         var filtered = string.IsNullOrEmpty(search)
             ? _allPasswords
             : _allPasswords.Where(p =>
-                (p.Title?.ToLower().Contains(search) ?? false) ||
-                (p.Username?.ToLower().Contains(search) ?? false) ||
-                (p.Notes?.ToLower().Contains(search) ?? false)
+                (p.Title?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (p.Username?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (p.Notes?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)
             ).ToList();
 
-        PasswordListView.ItemsSource = null;
         PasswordListView.ItemsSource = filtered;
         Dispatcher.BeginInvoke(() => LocalizationService.LocalizeTree(PasswordListView), DispatcherPriority.Loaded);
 
-        EmptyStateBorder.Visibility = _allPasswords.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        PasswordListView.Visibility = _allPasswords.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        bool hasSearch = !string.IsNullOrEmpty(search);
+        bool hasResults = filtered.Count > 0;
+        SearchPlaceholderText.Visibility = hasSearch ? Visibility.Collapsed : Visibility.Visible;
+        ClearSearchButton.Visibility = hasSearch ? Visibility.Visible : Visibility.Collapsed;
+        PasswordCountText.Text = LocalizationService.Translate($"共 {filtered.Count} 条密码");
+        EmptyStateBorder.Visibility = hasResults ? Visibility.Collapsed : Visibility.Visible;
+        PasswordListView.Visibility = hasResults ? Visibility.Visible : Visibility.Collapsed;
+        AddFirstPasswordButton.Visibility = hasSearch ? Visibility.Collapsed : Visibility.Visible;
+        ClearEmptySearchButton.Visibility = hasSearch ? Visibility.Visible : Visibility.Collapsed;
+        EmptyStateTitle.Text = LocalizationService.Translate(hasSearch ? "找不到匹配的密码" : "还没有保存任何密码");
+        EmptyStateDescription.Text = LocalizationService.Translate(hasSearch
+            ? "尝试其他关键词或清除搜索条件。"
+            : "保存常用账号，以后可快速检索与复制。");
     }
 
     private void AddPasswordButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new MasterPasswordWindow(isCreateMode: false) { Owner = Window.GetWindow(this) };
         var entry = new PasswordEntry { Id = Guid.NewGuid() };
-        var editDialog = new MasterPasswordWindow(isCreateMode: false);
-        
-        // Show input dialog for title/username/password
-        var titleDialog = new InputDialog("添加新密码", "请输入平台/项目名称：") { Owner = Window.GetWindow(this) };
-        if (titleDialog.ShowDialog() == true && !string.IsNullOrEmpty(titleDialog.InputText))
+        var editor = new PasswordEditorWindow(entry) { Owner = Window.GetWindow(this) };
+        if (editor.ShowDialog() == true)
         {
-            entry.Title = titleDialog.InputText;
-            var userDialog = new InputDialog("账号", "请输入账号/用户名：") { Owner = Window.GetWindow(this) };
-            if (userDialog.ShowDialog() == true) entry.Username = userDialog.InputText;
-
-            var passDialog = new InputDialog("密码", "请输入密码：") { Owner = Window.GetWindow(this) };
-            if (passDialog.ShowDialog() == true) entry.Password = passDialog.InputText;
-
+            entry.LastModified = DateTime.Now;
             _allPasswords.Add(entry);
             DataService.SavePasswords(_allPasswords);
             ApplySearchFilter();
@@ -207,36 +233,48 @@ public partial class PasswordsView : UserControl
 
     private void PasswordListView_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
+        if (IsInsideButton(e.OriginalSource as DependencyObject)) return;
         if (PasswordListView.SelectedItem is PasswordEntry entry)
         {
-            EditItem_Click(sender, new RoutedEventArgs { Source = btnFromItem(entry) });
+            EditPassword(entry);
         }
     }
 
-    private Button btnFromItem(PasswordEntry entry)
+    private static bool IsInsideButton(DependencyObject? source)
     {
-        return new Button { Tag = entry };
+        while (source != null)
+        {
+            if (source is ButtonBase) return true;
+            source = VisualTreeHelper.GetParent(source);
+        }
+        return false;
+    }
+
+    private void PasswordListView_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && PasswordListView.SelectedItem is PasswordEntry entry)
+        {
+            EditPassword(entry);
+            e.Handled = true;
+        }
     }
 
     private void EditItem_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button btn && btn.Tag is PasswordEntry entry)
         {
-            var titleDialog = new InputDialog("编辑密码名称", "修改平台/项目名称：", entry.Title) { Owner = Window.GetWindow(this) };
-            if (titleDialog.ShowDialog() == true && !string.IsNullOrEmpty(titleDialog.InputText))
-            {
-                entry.Title = titleDialog.InputText;
-                var userDialog = new InputDialog("编辑账号", "修改账号/用户名：", entry.Username) { Owner = Window.GetWindow(this) };
-                if (userDialog.ShowDialog() == true) entry.Username = userDialog.InputText;
-
-                var passDialog = new InputDialog("编辑密码", "修改密码：", entry.Password) { Owner = Window.GetWindow(this) };
-                if (passDialog.ShowDialog() == true) entry.Password = passDialog.InputText;
-
-                DataService.SavePasswords(_allPasswords);
-                ApplySearchFilter();
-                ToastManager.Show("保存成功", $"已更新“{entry.Title}”。", ToastType.Success);
-            }
+            EditPassword(entry);
         }
+    }
+
+    private void EditPassword(PasswordEntry entry)
+    {
+        var editor = new PasswordEditorWindow(entry) { Owner = Window.GetWindow(this) };
+        if (editor.ShowDialog() != true) return;
+        entry.LastModified = DateTime.Now;
+        DataService.SavePasswords(_allPasswords);
+        ApplySearchFilter();
+        ToastManager.Show("保存成功", $"已更新“{entry.Title}”。", ToastType.Success);
     }
 
     private void DeleteItem_Click(object sender, RoutedEventArgs e)
@@ -265,6 +303,7 @@ public partial class PasswordsView : UserControl
             try
             {
                 Clipboard.SetText(entry.Password ?? string.Empty);
+                _copiedPasswordText = entry.Password ?? string.Empty;
                 ToastManager.Show("已复制", "密码已复制到剪贴板，将在 30 秒后自动清空。", ToastType.Success);
                 StartClipboardClearTimer();
             }
@@ -317,7 +356,13 @@ public partial class PasswordsView : UserControl
         _clipboardTimer.Tick += (s, e) =>
         {
             _clipboardTimer.Stop();
-            try { Clipboard.Clear(); } catch { }
+            try
+            {
+                if (_copiedPasswordText != null && Clipboard.ContainsText() && Clipboard.GetText() == _copiedPasswordText)
+                    Clipboard.Clear();
+            }
+            catch { }
+            finally { _copiedPasswordText = null; }
         };
         _clipboardTimer.Start();
     }

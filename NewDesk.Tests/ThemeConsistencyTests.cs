@@ -86,6 +86,23 @@ public sealed class ThemeConsistencyTests
     }
 
     [Fact]
+    public void PasswordManager_UsesResponsiveCardsAndUnifiedEditor()
+    {
+        string root = FindProjectRoot();
+        string view = File.ReadAllText(Path.Combine(root, "Views", "PasswordsView.xaml"));
+        string code = File.ReadAllText(Path.Combine(root, "Views", "PasswordsView.xaml.cs"));
+
+        Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Disabled\"", view, StringComparison.Ordinal);
+        Assert.Contains("VirtualizingPanel.VirtualizationMode=\"Recycling\"", view, StringComparison.Ordinal);
+        Assert.Contains("SearchPlaceholderText", view, StringComparison.Ordinal);
+        Assert.Contains("ClearSearchButton", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("<GridView>", view, StringComparison.Ordinal);
+        Assert.Contains("new PasswordEditorWindow(entry)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("new InputDialog(\"添加新密码\"", code, StringComparison.Ordinal);
+        Assert.Contains("Clipboard.GetText() == _copiedPasswordText", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LegacyDialogs_DoNotForceTheOldLightOnlyPalette()
     {
         string root = FindProjectRoot();

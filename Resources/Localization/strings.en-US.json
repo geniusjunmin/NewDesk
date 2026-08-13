@@ -944,5 +944,11 @@
     "均衡双栏":  "Balanced columns",
     "紧凑":  "Compact",
     "霓虹":  "Neon",
-    "玻璃卡片":  "Glass cards"
+    "玻璃卡片":  "Glass cards",
+    "搜索名称、账号或备注":  "Search names, usernames, or notes",
+    "共 {0} 条密码":  "{0} passwords",
+    "找不到匹配的密码":  "No matching passwords",
+    "尝试其他关键词或清除搜索条件。":  "Try another keyword or clear the search.",
+    "清除搜索":  "Clear search",
+    "双击任意记录可快速编辑":  "Double-click any entry to edit"
 }

@@ -29,6 +29,12 @@ public partial class PasswordEditorWindow : Window
         PasswordTextBox.Text = PasswordEntry.Password;
 
         UpdatePasswordStrength(PasswordEntry.Password);
+        Loaded += (_, _) =>
+        {
+            LocalizationService.LocalizeTree(this);
+            TitleTextBox.Focus();
+            TitleTextBox.SelectAll();
+        };
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
