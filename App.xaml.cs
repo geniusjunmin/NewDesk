@@ -59,6 +59,7 @@ public partial class App : System.Windows.Application
             try
             {
                 window.Icon = IconService.GetIconSource();
+                ThemeManager.ApplyWindowChrome(window);
             }
             catch
             {

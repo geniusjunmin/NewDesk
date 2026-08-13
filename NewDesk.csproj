@@ -17,9 +17,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Resources\icon.ico">
+    <Resource Include="Resources\icon.ico" />
+    <Resource Include="Resources\app_icon.png" />
+    <Content Include="Resources\icon.ico" Link="Resources\icon.ico">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Resource>
+    </Content>
+    <Content Include="Resources\app_icon.png" Link="Resources\app_icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

@@ -53,6 +53,22 @@ public sealed class ThemeConsistencyTests
         Assert.DoesNotContain("<ControlTemplate TargetType=\"ListViewItem\">", controls, StringComparison.Ordinal);
         Assert.Contains("<WrapPanel IsItemsHost=\"True\" Orientation=\"Horizontal\"", controls, StringComparison.Ordinal);
         Assert.Contains("<Setter Property=\"MinHeight\" Value=\"34\"/>", controls, StringComparison.Ordinal);
+        Assert.Contains("<ControlTemplate TargetType=\"ContextMenu\">", controls, StringComparison.Ordinal);
+        Assert.Contains("<ControlTemplate TargetType=\"MenuItem\">", controls, StringComparison.Ordinal);
+        Assert.Contains("CornerRadius=\"10\"", controls, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThemeManager_UsesDwmImmersiveTitleBarAndRefreshesOpenWindows()
+    {
+        string root = FindProjectRoot();
+        string manager = File.ReadAllText(Path.Combine(root, "Services", "ThemeManager.cs"));
+        string app = File.ReadAllText(Path.Combine(root, "App.xaml.cs"));
+
+        Assert.Contains("DwmSetWindowAttribute", manager, StringComparison.Ordinal);
+        Assert.Contains("DwmUseImmersiveDarkMode", manager, StringComparison.Ordinal);
+        Assert.Contains("ApplyWindowChromeToOpenWindows", manager, StringComparison.Ordinal);
+        Assert.Contains("ThemeManager.ApplyWindowChrome(window)", app, StringComparison.Ordinal);
     }
 
     [Fact]

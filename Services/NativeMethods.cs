@@ -44,6 +44,9 @@ public static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetForegroundWindow(IntPtr hWnd);
 
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
+
     [ComImport]
     [Guid("B92B5250-F175-401D-A830-BAE36136C7E2")]
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

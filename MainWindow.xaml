@@ -54,8 +54,8 @@
                         TrayMouseDoubleClick="MyNotifyIcon_TrayMouseDoubleClick">
             <tb:TaskbarIcon.ContextMenu>
                 <ContextMenu x:Name="TrayContextMenu">
-                    <MenuItem Header="⚡ NewDesk" IsEnabled="False" FontWeight="Bold"/>
-                    <MenuItem Header="打开 NewDesk" Click="ShowWindow_Click"/>
+                    <MenuItem Header="⚡ NewDesk" IsEnabled="False" FontWeight="Bold" Foreground="{DynamicResource AccentTextBrush}"/>
+                    <MenuItem Header="打开 NewDesk" Click="ShowWindow_Click" FontWeight="SemiBold"/>
                     <Separator/>
                     <MenuItem Header="🔑 快速搜索密码" Click="TraySearchPassword_Click"/>
                     <MenuItem Header="🔔 新建提醒" Click="TrayAddReminder_Click"/>
@@ -64,7 +64,7 @@
                     <MenuItem Header="🔒 锁定密码库" Click="TrayLockVault_Click"/>
                     <MenuItem Header="⚙ 设置" Click="TraySettings_Click"/>
                     <Separator/>
-                    <MenuItem Header="退出 NewDesk" Click="Exit_Click"/>
+                    <MenuItem Header="退出 NewDesk" Click="Exit_Click" Foreground="{DynamicResource DangerTextBrush}"/>
                 </ContextMenu>
             </tb:TaskbarIcon.ContextMenu>
         </tb:TaskbarIcon>

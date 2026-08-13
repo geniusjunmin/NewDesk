@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Interop;
 using Microsoft.Win32;
 using ThemeMode = NewDesk.Models.ThemeMode;
 
@@ -8,8 +9,13 @@ namespace NewDesk.Services;
 
 public static class ThemeManager
 {
+    private const int DwmUseImmersiveDarkModeBefore20H1 = 19;
+    private const int DwmUseImmersiveDarkMode = 20;
     private static bool _isHookedSystemTheme = false;
     private static ThemeMode _currentMode = ThemeMode.System;
+
+    public static bool IsDarkTheme { get; private set; } = true;
+    public static event EventHandler? ThemeChanged;
 
     public static void ApplyTheme(ThemeMode mode)
     {
@@ -56,7 +62,33 @@ public static class ThemeManager
 
     private static void SetTheme(bool isDark)
     {
+        IsDarkTheme = isDark;
         foreach ((string key, string color) in GetPalette(isDark)) SetColor(key, color);
+        ApplyWindowChromeToOpenWindows();
+        ThemeChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    public static void ApplyWindowChrome(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        void Apply()
+        {
+            IntPtr handle = new WindowInteropHelper(window).Handle;
+            if (handle == IntPtr.Zero) return;
+            int enabled = IsDarkTheme ? 1 : 0;
+            int result = NativeMethods.DwmSetWindowAttribute(handle, DwmUseImmersiveDarkMode, ref enabled, sizeof(int));
+            if (result != 0)
+                NativeMethods.DwmSetWindowAttribute(handle, DwmUseImmersiveDarkModeBefore20H1, ref enabled, sizeof(int));
+        }
+
+        if (window.IsInitialized) Apply();
+        else window.SourceInitialized += (_, _) => Apply();
+    }
+
+    private static void ApplyWindowChromeToOpenWindows()
+    {
+        if (Application.Current == null) return;
+        foreach (Window window in Application.Current.Windows) ApplyWindowChrome(window);
     }
 
     internal static IReadOnlyDictionary<string, string> GetPalette(bool isDark) => isDark
