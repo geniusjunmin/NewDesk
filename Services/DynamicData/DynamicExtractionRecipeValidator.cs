@@ -33,6 +33,10 @@ public static class DynamicExtractionRecipeValidator
             string.IsNullOrWhiteSpace(recipe.JsonPath))
             result.Errors.Add("JSON 提取方案缺少 JsonPath。");
 
+        if (recipe.ExtractionKind == DynamicDataExtractionKind.XmlPath &&
+            string.IsNullOrWhiteSpace(recipe.XmlPath))
+            result.Errors.Add("XML 提取方案缺少 XPath。");
+
         if (recipe.ExtractionKind is DynamicDataExtractionKind.CssText or DynamicDataExtractionKind.CssAttribute &&
             !HasSelectors(recipe))
             result.Errors.Add("网页提取方案至少需要一个 CSS 选择器。");

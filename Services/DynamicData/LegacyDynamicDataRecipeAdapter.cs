@@ -29,6 +29,9 @@ public static class LegacyDynamicDataRecipeAdapter
             JsonPath = Is(source.ExtractionType, "JsonPath", "JSONPath", "Json")
                 ? source.ExtractionRule
                 : null,
+            XmlPath = Is(source.ExtractionType, "XmlPath", "XPath", "Xml")
+                ? source.ExtractionRule
+                : null,
             RegexPattern = Is(source.ExtractionType, "Regex")
                 ? source.ExtractionRule
                 : null
@@ -39,6 +42,8 @@ public static class LegacyDynamicDataRecipeAdapter
     {
         if (Is(extractionType, "JsonPath", "JSONPath", "Json"))
             return DynamicDataExtractionKind.JsonPath;
+        if (Is(extractionType, "XmlPath", "XPath", "Xml"))
+            return DynamicDataExtractionKind.XmlPath;
         if (Is(extractionType, "Regex"))
             return DynamicDataExtractionKind.Regex;
         return DynamicDataExtractionKind.Raw;
