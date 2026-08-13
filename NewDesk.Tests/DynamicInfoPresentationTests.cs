@@ -76,4 +76,32 @@ public sealed class DynamicInfoPresentationTests
 
         Assert.Equal(expectedStatus, card.StatusText);
     }
+
+    [Fact]
+    public void LegacyWallpaperApiReferencesRemainVisibleAfterDynamicSourcesAreEmpty()
+    {
+        var legacy = new TextElementState
+        {
+            DynamicType = "Api", Text = "今日金价：{API数据}", ApiUrl = "https://example.com/gold"
+        };
+        var wallpaper = new WallpaperState { Name = "桌面一", TextElements = [legacy] };
+
+        LegacyWallpaperApiReference reference = Assert.Single(LegacyWallpaperApiService.Find([wallpaper]));
+
+        Assert.Equal("桌面一", reference.Wallpaper.Name);
+        Assert.Equal("example.com", reference.EndpointHost);
+        Assert.Contains("今日金价", reference.DisplayText);
+    }
+
+    [Fact]
+    public void RemovingLegacyApiOnlyRemovesTheSelectedEmbeddedElement()
+    {
+        var legacy = new TextElementState { DynamicType = "Api", Text = "{API数据}" };
+        var regular = new TextElementState { Text = "保留文字" };
+        var wallpaper = new WallpaperState { Name = "桌面一", TextElements = [legacy, regular] };
+        var wallpapers = new List<WallpaperState> { wallpaper };
+
+        Assert.True(LegacyWallpaperApiService.Remove(wallpapers, wallpaper.Name, legacy.Id));
+        Assert.Same(regular, Assert.Single(wallpaper.TextElements));
+    }
 }

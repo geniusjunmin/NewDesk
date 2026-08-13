@@ -71,16 +71,18 @@ public partial class WallpaperEditorWindow : Window
     private TextBox? _inlineTextEditor;
     private TextElementState? _inlineEditingElement;
     private bool _endingInlineTextEdit;
+    private readonly Guid? _initialElementId;
     internal int RenderCanvasCallCount { get; private set; }
 
-    public WallpaperEditorWindow() : this(null)
+    public WallpaperEditorWindow() : this(null, null)
     {
     }
 
-    public WallpaperEditorWindow(WallpaperState? wallpaperState = null)
+    public WallpaperEditorWindow(WallpaperState? wallpaperState = null, Guid? initialElementId = null)
     {
         InitializeComponent();
         _currentWallpaper = wallpaperState;
+        _initialElementId = initialElementId;
 
         _undoManager.StateChanged += UndoManager_StateChanged;
 
@@ -152,6 +154,17 @@ public partial class WallpaperEditorWindow : Window
             else
             {
                 UpdateEmptyState();
+            }
+            if (_initialElementId.HasValue && _currentWallpaper != null)
+            {
+                TextElementState? initialElement = _currentWallpaper.TextElements.FirstOrDefault(element => element.Id == _initialElementId.Value);
+                if (initialElement != null)
+                {
+                    SelectElement(initialElement);
+                    _editorSession?.GoToStep(WallpaperWizardStep.Style);
+                    _showWizardQuickStyle = false;
+                    UpdateWizardUi();
+                }
             }
         }
         catch (Exception ex)
@@ -1274,6 +1287,11 @@ public partial class WallpaperEditorWindow : Window
     private void WizardElementContextPanel_ChangeDynamicRequested(object? sender, EventArgs e)
     {
         if (_selectedElement == null) return;
+        if (LegacyWallpaperApiService.IsLegacyApi(_selectedElement))
+        {
+            ConfigureDynamicElementButton_Click(sender ?? WizardElementContextPanel, new RoutedEventArgs());
+            return;
+        }
         var dialog = new DynamicDataSourcePickerDialog { Owner = this };
         if (dialog.ShowDialog() != true || dialog.SelectedDataSource == null) return;
         PushUndoSnapshot();

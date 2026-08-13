@@ -95,19 +95,22 @@ public partial class WallpaperElementContextPanel : UserControl
         StrokeToggle.IsChecked = element.StrokeEnabled;
         BackgroundToggle.IsChecked = element.BackgroundEnabled;
 
-        bool dynamic = element.DynamicType == "DataSource" || !string.IsNullOrWhiteSpace(element.DataSourceId);
+        bool legacyApi = LegacyWallpaperApiService.IsLegacyApi(element);
+        bool dynamic = element.DynamicType == "DataSource" || !string.IsNullOrWhiteSpace(element.DataSourceId) || legacyApi;
         DynamicStatusCard.Visibility = dynamic ? Visibility.Visible : Visibility.Collapsed;
         if (dynamic)
         {
-            DynamicNameText.Text = source?.Name ?? "动态信息需要重新配置";
-            DynamicValueText.Text = "当前：" + (source?.LastCachedValue ?? "等待首次刷新");
+            DynamicNameText.Text = legacyApi ? "旧版 API 动态元素" : source?.Name ?? "动态信息需要重新配置";
+            DynamicValueText.Text = legacyApi
+                ? "配置保存在当前壁纸中，可迁移为新版动态信息。"
+                : "当前：" + (source?.LastCachedValue ?? "等待首次刷新");
             DynamicHealthText.Text = source?.Health switch
             {
                 DynamicDataSourceHealth.Healthy => "● 正常",
                 DynamicDataSourceHealth.Degraded => "● 暂时不稳定",
                 DynamicDataSourceHealth.Broken => "● 无法获取",
                 DynamicDataSourceHealth.NeedsLogin => "● 需要登录",
-                _ => "● 等待检查"
+                _ => legacyApi ? "● 兼容模式" : "● 等待检查"
             };
         }
         _updating = false;
@@ -125,7 +128,8 @@ public partial class WallpaperElementContextPanel : UserControl
     private static string ElementName(TextElementState element) => element.DynamicType switch
     {
         "GregorianDate" => "日期", "LunarDate" => "农历", "DayOfWeek" => "星期",
-        "DataSource" => "动态信息", _ => string.IsNullOrWhiteSpace(element.Text) ? "文字" : element.Text
+        "DataSource" => "动态信息", "Api" => "旧版 API",
+        _ => string.IsNullOrWhiteSpace(element.Text) ? "文字" : element.Text
     };
 
     private void Emit(WallpaperElementStyleAction action, object? value) =>

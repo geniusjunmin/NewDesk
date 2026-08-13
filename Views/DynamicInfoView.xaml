@@ -35,6 +35,36 @@
                 </StackPanel>
             </Border>
 
+            <StackPanel x:Name="LegacyApiPanel" Visibility="Collapsed" Margin="0,0,0,20">
+                <TextBlock Text="壁纸中的旧版 API" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,6"/>
+                <TextBlock Text="这些 API 配置直接保存在壁纸元素中，不属于上方的动态信息列表。可以迁移或删除。"
+                           Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <ItemsControl x:Name="LegacyApiItemsControl">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource CardStyle}" Padding="16" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding DisplayText}" Style="{StaticResource Header2TextStyle}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,0">
+                                            <Run Text="所在壁纸："/><Run Text="{Binding WallpaperName}" FontWeight="SemiBold"/>
+                                            <Run Text="  ·  来源："/><Run Text="{Binding EndpointHost}"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <WrapPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0">
+                                        <Button Content="迁移 / 编辑" Style="{StaticResource SecondaryButton}" Margin="3"
+                                                Tag="{Binding}" Click="EditLegacyApiButton_Click"/>
+                                        <Button Content="删除旧 API" Style="{StaticResource DangerButton}" Margin="3"
+                                                Tag="{Binding}" Click="DeleteLegacyApiButton_Click"/>
+                                    </WrapPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
             <StackPanel x:Name="SavedSourcesPanel">
                 <TextBlock Text="我的动态信息" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,12"/>
                 <ItemsControl x:Name="SourceCardsItemsControl">
