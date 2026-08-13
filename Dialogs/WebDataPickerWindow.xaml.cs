@@ -10,6 +10,7 @@ using Microsoft.Web.WebView2.Core;
 using NewDesk.Models.DynamicData;
 using NewDesk.Services;
 using NewDesk.Services.WebCapture;
+using NewDesk.Services.Tutorials;
 
 namespace NewDesk.Dialogs;
 
@@ -116,6 +117,9 @@ public partial class WebDataPickerWindow : Window
         _currentTopLevelUrl = Browser.Source?.AbsoluteUri;
         if (_currentTopLevelUrl != null) UrlTextBox.Text = _currentTopLevelUrl;
         StatusText.Text = "页面已加载。点击“开始选取”，然后点击目标文字。";
+        if (Uri.TryCreate(_currentTopLevelUrl, UriKind.Absolute, out Uri? uri))
+            TutorialEventHub.Publish(TutorialEvents.WebNavigationCompleted,
+                new Dictionary<string, string> { ["Host"] = uri.Host });
     }
 
     private void Core_NewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
@@ -150,6 +154,7 @@ public partial class WebDataPickerWindow : Window
         }
 
         SelectedElement = result.Selection;
+        TutorialEventHub.Publish(TutorialEvents.WebElementSelected);
         SelectedValueText.Text = string.IsNullOrWhiteSpace(result.Selection.SelectedText)
             ? $"<{result.Selection.TagName}>"
             : result.Selection.SelectedText;
@@ -183,6 +188,8 @@ public partial class WebDataPickerWindow : Window
             string ambiguity = DiscoveryResult.IsAmbiguous ? " 发现多个可能来源，可在下一步查看。" : string.Empty;
             StatusText.Text = $"{DiscoveryResult.Message} 获取方式：{method}；稳定性：{(int)recommended.StabilityRating}/5。{ambiguity}";
             ContinueButton.IsEnabled = true;
+            TutorialEventHub.Publish(TutorialEvents.WebDiscoveryCompleted,
+                new Dictionary<string, string> { ["SelectedAcquisitionKind"] = recommended.AcquisitionKind.ToString() });
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
@@ -233,11 +240,13 @@ public partial class WebDataPickerWindow : Window
         if (!_initialized || string.IsNullOrWhiteSpace(_currentTopLevelUrl)) return;
         Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { command = "startSelection" }));
         StatusText.Text = "选取模式已开启：请点击网页中希望显示的数据。";
+        TutorialEventHub.Publish(TutorialEvents.WebSelectionStarted);
     }
 
     private void ContinueButton_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedElement == null) return;
+        TutorialEventHub.Publish(TutorialEvents.WebContinue);
         DialogResult = true;
         Close();
     }

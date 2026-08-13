@@ -12,6 +12,7 @@ using NewDesk.Dialogs;
 using NewDesk.Models;
 using NewDesk.Services;
 using NewDesk.Views;
+using NewDesk.Services.Tutorials;
 
 namespace NewDesk;
 
@@ -253,6 +254,20 @@ public partial class MainWindow : Window
 
     private void MainWindow_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F1)
+        {
+#if DEBUG
+            if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                ShowTutorialDiagnostics();
+                e.Handled = true;
+                return;
+            }
+#endif
+            ShowContextTutorials();
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.Modifiers == ModifierKeys.Control)
         {
             if (e.Key == Key.F)
@@ -276,6 +291,12 @@ public partial class MainWindow : Window
         }
         else if (e.Key == Key.Escape)
         {
+            if (TutorialCoordinator.Current.IsActive)
+            {
+                TutorialCoordinator.Current.Stop();
+                e.Handled = true;
+                return;
+            }
             if (_settings.CloseBehavior == CloseBehavior.Tray)
             {
                 Hide();
@@ -284,6 +305,27 @@ public partial class MainWindow : Window
 
         ResetAutoLockTimer();
     }
+
+    public void RefreshFeatureVisibility()
+    {
+        _settings = SettingsService.LoadSettings();
+        UpdateFeatureVisibility();
+    }
+
+    private void ShowContextTutorials()
+    {
+        var window = new TutorialCenterWindow { Owner = this };
+        window.ShowDialog();
+    }
+
+#if DEBUG
+    private void ShowTutorialDiagnostics()
+    {
+        TutorialCoordinator coordinator = TutorialCoordinator.Current;
+        string diagnostics = $"Active: {coordinator.ActiveTutorial?.Id ?? "none"}\nStep: {coordinator.CurrentStep?.Id ?? "none"}\nTarget: {coordinator.CurrentStep?.TargetId ?? "none"}\nEvent: {coordinator.CurrentStep?.CompletionEvent ?? "none"}\nContext keys: {string.Join(", ", coordinator.SessionContextKeys)}";
+        new MessageDialog("Tutorial Diagnostics", diagnostics) { Owner = this }.ShowDialog();
+    }
+#endif
 
     private void SystemEvents_SessionSwitch(object sender, SessionSwitchEventArgs e)
     {

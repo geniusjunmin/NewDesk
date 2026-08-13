@@ -1,0 +1,31 @@
+[
+  {
+    "id": "dynamic.web.bitcoin",
+    "version": 1,
+    "category": "DynamicInfo",
+    "titleKey": "tutorial.dynamic.bitcoin.title",
+    "descriptionKey": "tutorial.dynamic.bitcoin.description",
+    "icon": "🌐",
+    "requiredFeature": "DynamicInfo,Wallpaper",
+    "steps": [
+      { "id": "start", "titleKey": "tutorial.dynamic.bitcoin.step.start.title", "bodyKey": "tutorial.dynamic.bitcoin.step.start.body", "route": "DynamicInfo", "placement": "Center", "completionMode": "ManualNext", "persistentCheckpoint": true, "allowSkip": false },
+      { "id": "add", "titleKey": "tutorial.dynamic.bitcoin.step.add.title", "bodyKey": "tutorial.dynamic.bitcoin.step.add.body", "targetId": "dynamic.add", "placement": "Bottom", "completionMode": "SemanticEvent", "completionEvent": "dynamic.add-dialog.opened", "allowSkip": false },
+      { "id": "web", "titleKey": "tutorial.dynamic.bitcoin.step.web.title", "bodyKey": "tutorial.dynamic.bitcoin.step.web.body", "targetId": "dynamic.add.web-selection", "placement": "Right", "completionMode": "SemanticEvent", "completionEvent": "dynamic.web-selection.chosen", "allowSkip": false },
+      { "id": "url", "titleKey": "tutorial.dynamic.bitcoin.step.url.title", "bodyKey": "tutorial.dynamic.bitcoin.step.url.body", "targetId": "web-picker.url", "placement": "Bottom", "completionMode": "SemanticEvent", "completionEvent": "web-picker.navigation.completed", "expectedValueKey": "Host=google.", "allowSkip": true },
+      { "id": "search", "titleKey": "tutorial.dynamic.bitcoin.step.search.title", "bodyKey": "tutorial.dynamic.bitcoin.step.search.body", "targetId": "web-picker.guide-panel", "placement": "Left", "completionMode": "ManualNext", "allowSkip": true },
+      { "id": "selection", "titleKey": "tutorial.dynamic.bitcoin.step.selection.title", "bodyKey": "tutorial.dynamic.bitcoin.step.selection.body", "targetId": "web-picker.start-selection", "placement": "Bottom", "completionMode": "SemanticEvent", "completionEvent": "web-picker.selection.started", "allowSkip": false },
+      { "id": "element", "titleKey": "tutorial.dynamic.bitcoin.step.element.title", "bodyKey": "tutorial.dynamic.bitcoin.step.element.body", "targetId": "web-picker.guide-panel", "placement": "Left", "completionMode": "SemanticEvent", "completionEvent": "web-picker.discovery.completed", "allowSkip": true },
+      { "id": "continue", "titleKey": "tutorial.dynamic.bitcoin.step.continue.title", "bodyKey": "tutorial.dynamic.bitcoin.step.continue.body", "targetId": "web-picker.continue", "placement": "Top", "completionMode": "SemanticEvent", "completionEvent": "web-picker.continue", "allowSkip": false },
+      { "id": "format", "titleKey": "tutorial.dynamic.bitcoin.step.format.title", "bodyKey": "tutorial.dynamic.bitcoin.step.format.body", "targetId": "dynamic-review.format", "placement": "Right", "completionMode": "SemanticEvent", "completionEvent": "dynamic-review.format.changed", "expectedValueKey": "Value=Custom", "allowSkip": false },
+      { "id": "prefix", "titleKey": "tutorial.dynamic.bitcoin.step.prefix.title", "bodyKey": "tutorial.dynamic.bitcoin.step.prefix.body", "targetId": "dynamic-review.prefix", "placement": "Right", "completionMode": "SemanticEvent", "completionEvent": "dynamic-review.prefix.changed", "expectedValueKey": "Prefix=tutorial.dynamic.bitcoin.examplePrefix", "allowSkip": false },
+      { "id": "refresh", "titleKey": "tutorial.dynamic.bitcoin.step.refresh.title", "bodyKey": "tutorial.dynamic.bitcoin.step.refresh.body", "targetId": "dynamic-review.refresh", "placement": "Right", "completionMode": "SemanticEvent", "completionEvent": "dynamic-review.refresh.changed", "expectedValueKey": "Minutes=5", "allowSkip": false },
+      { "id": "save-source", "titleKey": "tutorial.dynamic.bitcoin.step.save.title", "bodyKey": "tutorial.dynamic.bitcoin.step.save.body", "targetId": "dynamic-review.save", "placement": "Top", "completionMode": "SemanticEvent", "completionEvent": "dynamic.source.saved", "persistentCheckpoint": true, "allowSkip": false },
+      { "id": "desktop", "titleKey": "tutorial.dynamic.bitcoin.step.desktop.title", "bodyKey": "tutorial.dynamic.bitcoin.step.desktop.body", "targetId": "dynamic.source.add-to-desktop", "contextVariable": "SourceId", "placement": "Left", "completionMode": "SemanticEvent", "completionEvent": "dynamic.add-to-wallpaper.success", "allowSkip": false },
+      { "id": "editor", "titleKey": "tutorial.dynamic.bitcoin.step.editor.title", "bodyKey": "tutorial.dynamic.bitcoin.step.editor.body", "targetId": "wallpaper.element.dynamic", "contextVariable": "SourceId", "placement": "Left", "completionMode": "TargetAppeared", "persistentCheckpoint": true, "allowSkip": true },
+      { "id": "move", "titleKey": "tutorial.dynamic.bitcoin.step.move.title", "bodyKey": "tutorial.dynamic.bitcoin.step.move.body", "targetId": "wallpaper.element.dynamic", "contextVariable": "SourceId", "placement": "Left", "completionMode": "ManualNext", "allowSkip": true },
+      { "id": "style", "titleKey": "tutorial.dynamic.bitcoin.step.style.title", "bodyKey": "tutorial.dynamic.bitcoin.step.style.body", "targetId": "wallpaper.element.style", "placement": "Left", "completionMode": "ManualNext", "allowSkip": true },
+      { "id": "save-wallpaper", "titleKey": "tutorial.dynamic.bitcoin.step.wallpaper-save.title", "bodyKey": "tutorial.dynamic.bitcoin.step.wallpaper-save.body", "targetId": "wallpaper.editor.save", "placement": "Bottom", "completionMode": "SemanticEvent", "completionEvent": "wallpaper.saved", "allowSkip": true },
+      { "id": "apply", "titleKey": "tutorial.dynamic.bitcoin.step.apply.title", "bodyKey": "tutorial.dynamic.bitcoin.step.apply.body", "targetId": "wallpaper.editor.apply", "placement": "Top", "completionMode": "SemanticEvent", "completionEvent": "wallpaper.applied", "allowSkip": false }
+    ]
+  }
+]

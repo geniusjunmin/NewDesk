@@ -19,6 +19,7 @@ using NewDesk.Controls;
 using NewDesk.Models;
 using NewDesk.Models.DynamicData;
 using NewDesk.Services;
+using NewDesk.Services.Tutorials;
 using NewDesk.Services.DynamicData;
 using NewDesk.Views;
 
@@ -160,6 +161,7 @@ public partial class WallpaperEditorWindow : Window
         finally
         {
             _isInitializing = false;
+            TutorialEventHub.Publish(TutorialEvents.WallpaperEditorOpened);
         }
     }
 
@@ -620,6 +622,8 @@ public partial class WallpaperEditorWindow : Window
             _desktopCheckpoint = candidateCheckpoint;
             _checkpointPreviousWallpaperName = beforeSettings.CurrentWallpaperName;
             ToastManager.Show("应用成功", $"“{_currentWallpaper.Name}”已设为当前 Windows 桌面壁纸。", ToastType.Success);
+            TutorialEventHub.Publish(TutorialEvents.WallpaperApplied,
+                new Dictionary<string, string> { ["WallpaperName"] = _currentWallpaper.Name });
             UpdateWizardUi();
         }
         catch (Exception ex)
@@ -1559,6 +1563,11 @@ public partial class WallpaperEditorWindow : Window
     {
         string text = WallpaperTextRenderer.ResolveElementText(element, _previewRenderContext);
         TextBlock textBlock = WallpaperElementVisualFactory.CreateTextBlock(element, text);
+        if (string.Equals(element.DynamicType, "DataSource", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(element.DataSourceId))
+        {
+            TutorialTarget.SetId(textBlock, "wallpaper.element.dynamic");
+            TutorialTarget.SetContextId(textBlock, element.DataSourceId);
+        }
         LocalizationService.SetExclude(textBlock, true);
         return textBlock;
     }
@@ -2102,6 +2111,8 @@ public partial class WallpaperEditorWindow : Window
                     string.Equals(currentSettings.CurrentWallpaperName, _currentWallpaper.Name, StringComparison.Ordinal))
                     WallpaperService.StartAutoRefresh(_currentWallpaper);
                 ToastManager.Show("保存成功", "壁纸配置已保存！", ToastType.Success);
+                TutorialEventHub.Publish(TutorialEvents.WallpaperSaved,
+                    new Dictionary<string, string> { ["WallpaperName"] = _currentWallpaper?.Name ?? string.Empty });
                 return true;
             }
             throw res.Exception ?? new IOException(res.Message);
@@ -2153,6 +2164,8 @@ public partial class WallpaperEditorWindow : Window
                 SettingsService.SaveSettings(settings);
                 WallpaperService.StartAutoRefresh(_currentWallpaper);
                 ToastManager.Show("应用成功", $"“{_currentWallpaper.Name}”已成功设为当前 Windows 桌面壁纸。", ToastType.Success);
+                TutorialEventHub.Publish(TutorialEvents.WallpaperApplied,
+                    new Dictionary<string, string> { ["WallpaperName"] = _currentWallpaper.Name });
             }
             else
             {

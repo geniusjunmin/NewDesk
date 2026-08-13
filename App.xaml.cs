@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.Windows;
 using NewDesk.Services;
+using NewDesk.Services.Tutorials;
+using System.Windows.Input;
 
 namespace NewDesk;
 
@@ -50,6 +52,7 @@ public partial class App : System.Windows.Application
 
         // Listen for new windows to set their icon
         EventManager.RegisterClassHandler(typeof(Window), Window.LoadedEvent, new RoutedEventHandler(OnWindowLoaded));
+        EventManager.RegisterClassHandler(typeof(Window), Keyboard.PreviewKeyDownEvent, new KeyEventHandler(OnWindowPreviewKeyDown));
     }
 
     private void OnWindowLoaded(object sender, RoutedEventArgs e)
@@ -66,5 +69,12 @@ public partial class App : System.Windows.Application
                 // Ignore errors setting icon
             }
         }
+    }
+
+    private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || !TutorialCoordinator.Current.IsActive) return;
+        TutorialCoordinator.Current.Stop();
+        e.Handled = true;
     }
 }

@@ -8,14 +8,14 @@ namespace NewDesk.Tests;
 public sealed class Version240RegressionTests
 {
     [Fact]
-    public void ProductAndAssemblyVersions_AreSynchronizedAt240()
+    public void ProductAndAssemblyVersions_AreSynchronizedAt250()
     {
         string? assemblyVersion = typeof(AppVersionService).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
             .InformationalVersion.Split('+')[0];
 
-        Assert.Equal("2.4.0", AppVersionService.Current);
-        Assert.Equal("2.4.0", assemblyVersion);
+        Assert.Equal("2.5.0", AppVersionService.Current);
+        Assert.Equal("2.5.0", assemblyVersion);
     }
 
     [Fact]

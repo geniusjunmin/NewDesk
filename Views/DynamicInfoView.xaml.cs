@@ -10,6 +10,7 @@ using NewDesk.Models;
 using NewDesk.Models.DynamicData;
 using NewDesk.Services;
 using NewDesk.Services.DynamicData;
+using NewDesk.Services.Tutorials;
 
 namespace NewDesk.Views;
 
@@ -52,6 +53,12 @@ public partial class DynamicInfoView : UserControl
         var dialog = new AddDynamicDataDialog { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() == true)
             HandleAddChoice(dialog.SelectedChoice);
+    }
+
+    private void TutorialButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new TutorialCenterWindow { Owner = Window.GetWindow(this) };
+        window.ShowDialog();
     }
 
     private void EmptyWebSelectionButton_Click(object sender, RoutedEventArgs e) =>
@@ -251,6 +258,8 @@ public partial class DynamicInfoView : UserControl
             _sources.Remove(source);
             return;
         }
+        TutorialEventHub.Publish(TutorialEvents.DynamicSourceSaved,
+            new Dictionary<string, string> { ["SourceId"] = source.Id });
         if (review.AddToDesktop) AddSourceToDesktop(source);
     }
 
@@ -319,6 +328,13 @@ public partial class DynamicInfoView : UserControl
             ToastManager.Show("无法保存壁纸", saveResult.Message, ToastType.Error);
             return;
         }
+
+        TutorialEventHub.Publish(TutorialEvents.DynamicAddedToWallpaper, new Dictionary<string, string>
+        {
+            ["SourceId"] = source.Id,
+            ["WallpaperName"] = integration.Wallpaper.Name,
+            ["ElementId"] = integration.Element!.Id.ToString("N")
+        });
 
         ToastManager.Show("已添加到桌面", $"“{source.Name}”已绑定到当前壁纸。", ToastType.Success);
         var editor = new WallpaperEditorWindow(integration.Wallpaper)

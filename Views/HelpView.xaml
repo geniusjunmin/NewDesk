@@ -12,6 +12,23 @@
                 </StackPanel>
             </Grid>
 
+            <!-- Interactive tutorial center -->
+            <Border Style="{StaticResource CardStyle}" BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="📘 教程中心" Style="{StaticResource Header1TextStyle}"/>
+                        <TextBlock Text="在真实界面中一步一步学习 NewDesk。教程会等待实际操作成功后再继续。"
+                                   Style="{StaticResource BodyTextStyle}" TextWrapping="Wrap" Margin="0,8,20,10"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="TutorialProgressText" Style="{StaticResource CaptionTextStyle}" Margin="0,0,12,0"/>
+                            <ProgressBar x:Name="TutorialProgressBar" Width="180" Height="7" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="打开教程中心" Style="{StaticResource ModernButton}" Padding="18,10" VerticalAlignment="Center" Click="OpenTutorialCenterButton_Click"/>
+                </Grid>
+            </Border>
+
             <!-- Card 1: App Info -->
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel>

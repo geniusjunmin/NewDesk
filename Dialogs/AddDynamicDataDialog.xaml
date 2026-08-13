@@ -1,6 +1,7 @@
 <Window x:Class="NewDesk.Dialogs.AddDynamicDataDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:tutorial="clr-namespace:NewDesk.Services.Tutorials"
         Title="添加动态信息"
         Width="760" Height="650"
         MinWidth="680" MinHeight="560"
@@ -40,6 +41,7 @@
                 </Button>
 
                 <Button Tag="WebSelection" Click="ChoiceButton_Click" Margin="6" Padding="0"
+                        tutorial:TutorialTarget.Id="dynamic.add.web-selection"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                         Background="Transparent" BorderThickness="0">
                     <Border Style="{StaticResource CardStyle}" Padding="20" MinHeight="180">

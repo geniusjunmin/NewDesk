@@ -1,6 +1,7 @@
 <UserControl x:Class="NewDesk.Views.DynamicInfoView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:tutorial="clr-namespace:NewDesk.Services.Tutorials"
              Background="Transparent">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28">
         <StackPanel MaxWidth="1050" HorizontalAlignment="Stretch">
@@ -11,9 +12,11 @@
                                Style="{StaticResource SubHeaderTextStyle}" Margin="0,6,180,0"
                                TextWrapping="Wrap"/>
                 </StackPanel>
-                <Button Content="＋ 添加动态信息" HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Style="{StaticResource ModernButton}" Padding="18,10"
-                        Click="AddDynamicDataButton_Click"/>
+                <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="? 教程" Style="{StaticResource SecondaryButton}" Padding="12,8" Margin="0,0,8,0" Click="TutorialButton_Click"/>
+                    <Button Content="＋ 添加动态信息" Style="{StaticResource ModernButton}" Padding="18,10"
+                            tutorial:TutorialTarget.Id="dynamic.add" Click="AddDynamicDataButton_Click"/>
+                </WrapPanel>
             </Grid>
 
             <Border x:Name="EmptyStateBorder" Style="{StaticResource CardStyle}" Padding="48"
@@ -75,6 +78,8 @@
                                         <Button Content="刷新" Style="{StaticResource SecondaryButton}" Margin="3"
                                                 Tag="{Binding Source}" Click="RefreshSourceButton_Click"/>
                                         <Button Content="添加到桌面" Style="{StaticResource ModernButton}" Margin="3"
+                                                tutorial:TutorialTarget.Id="dynamic.source.add-to-desktop"
+                                                tutorial:TutorialTarget.ContextId="{Binding Source.Id}"
                                                 Tag="{Binding Source}" Click="AddToDesktopReviewButton_Click"/>
                                         <Button Content="{Binding PrimaryActionText}" Style="{StaticResource SecondaryButton}" Margin="3"
                                                 Tag="{Binding Source}" Click="EditAdvancedButton_Click"/>

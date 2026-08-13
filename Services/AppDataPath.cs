@@ -13,6 +13,7 @@ public static class AppDataPath
     public static string RemindersFile => Path.Combine(DataFolder, "reminders.json");
     public static string WallpapersFile => Path.Combine(DataFolder, "wallpapers.json");
     public static string DynamicDataFile => Path.Combine(DataFolder, "dynamic_sources.json");
+    public static string TutorialProgressFile => Path.Combine(DataFolder, "tutorial_progress.json");
     public static string LogFile => Path.Combine(LogFolder, "newdesk.log");
 
     public static string WallpapersAssetsFolder => Path.Combine(DataFolder, "Wallpapers", "Assets");
