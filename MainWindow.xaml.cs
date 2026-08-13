@@ -230,7 +230,7 @@ public partial class MainWindow : Window
         }
         else if (target == "Wallpaper")
         {
-            _wallpapersView.Value.LoadData();
+            _wallpapersView.Value.EnsureLoaded();
         }
     }
 

@@ -48,7 +48,7 @@ public sealed class WallpaperImageSourceConverterTests
         string gallery = File.ReadAllText(Path.Combine(root, "Views", "WallpapersView.xaml"));
 
         Assert.Contains("Source=\"{Binding Converter={StaticResource WallpaperImageSourceConverter}", editor, StringComparison.Ordinal);
-        Assert.Contains("Source=\"{Binding Wallpaper, Converter={StaticResource WallpaperImageSourceConverter}", gallery, StringComparison.Ordinal);
+        Assert.Contains("Source=\"{Binding PreviewImage}\"", gallery, StringComparison.Ordinal);
         Assert.DoesNotContain("Source=\"{Binding BackgroundImagePath}\"", editor, StringComparison.Ordinal);
         Assert.DoesNotContain("Source=\"{Binding PreviewImagePath}\"", gallery, StringComparison.Ordinal);
     }

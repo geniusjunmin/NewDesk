@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
 using NewDesk.Dialogs;
 using NewDesk.Models;
 using NewDesk.Services;
@@ -14,11 +16,14 @@ public partial class WallpapersView : UserControl
     private List<WallpaperState> _wallpapers = new();
     private AppSettings _settings = new();
     private bool _isInitializing = true;
+    private bool _hasLoaded;
+    private CancellationTokenSource? _thumbnailLoadCancellation;
+    private IReadOnlyList<WallpaperGalleryItem> _galleryItems = [];
 
     public WallpapersView()
     {
         InitializeComponent();
-        Loaded += (s, e) => LoadData();
+        Unloaded += (_, _) => CancelThumbnailLoading();
     }
 
     public void LoadData()
@@ -47,6 +52,7 @@ public partial class WallpapersView : UserControl
 
             _wallpapers = WallpaperService.LoadWallpapers();
             RefreshGallery();
+            _hasLoaded = true;
         }
         catch (Exception ex)
         {
@@ -58,13 +64,52 @@ public partial class WallpapersView : UserControl
         }
     }
 
+    public void EnsureLoaded()
+    {
+        if (!_hasLoaded)
+        {
+            LoadData();
+            return;
+        }
+
+        StartThumbnailLoading(_galleryItems.Where(item => item.PreviewImage == null).ToList());
+    }
+
     private void RefreshGallery()
     {
-        WallpaperGalleryItemsControl.ItemsSource = null;
-        WallpaperGalleryItemsControl.ItemsSource = WallpaperGalleryPresentationService.CreateItems(
+        _galleryItems = WallpaperGalleryPresentationService.CreateItems(
             _wallpapers,
             _settings.CurrentWallpaperName);
+        WallpaperGalleryItemsControl.ItemsSource = _galleryItems;
         EmptyStateBorder.Visibility = _wallpapers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        StartThumbnailLoading(_galleryItems);
+    }
+
+    private void StartThumbnailLoading(IReadOnlyList<WallpaperGalleryItem> items)
+    {
+        CancelThumbnailLoading();
+        _thumbnailLoadCancellation = new CancellationTokenSource();
+        CancellationToken token = _thumbnailLoadCancellation.Token;
+
+        Dispatcher.BeginInvoke(async () =>
+        {
+            try
+            {
+                await Task.WhenAll(items.Select(async item =>
+                {
+                    ImageSource? thumbnail = await WallpaperThumbnailService.GetAsync(item.PreviewImagePath, 640, token);
+                    if (!token.IsCancellationRequested) item.PreviewImage = thumbnail;
+                }));
+            }
+            catch (OperationCanceledException) { }
+        }, DispatcherPriority.Background);
+    }
+
+    private void CancelThumbnailLoading()
+    {
+        _thumbnailLoadCancellation?.Cancel();
+        _thumbnailLoadCancellation?.Dispose();
+        _thumbnailLoadCancellation = null;
     }
 
     private bool SaveWallpapers()
