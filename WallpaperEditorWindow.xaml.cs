@@ -2706,7 +2706,11 @@ public partial class WallpaperEditorWindow : Window
     {
         if (sender is Button btn && btn.Tag is WallpaperState targetState)
         {
-            var cm = new ContextMenu();
+            var cm = new ContextMenu
+            {
+                PlacementTarget = btn,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom
+            };
 
             var renameItem = new MenuItem { Header = "✏ 重命名" };
             renameItem.Click += (s, ev) =>

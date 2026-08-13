@@ -105,7 +105,19 @@
                 <Button x:Name="ImportImageButton" Grid.Row="1" Content="+ 导入图片" Style="{StaticResource ModernButton}" Margin="0,0,0,12" Click="ImportImageButton_Click"/>
 
                 <!-- Wallpaper Cards List -->
-                <ListBox x:Name="WallpaperListBox" Grid.Row="2" Background="Transparent" BorderThickness="0" SelectionChanged="WallpaperListBox_SelectionChanged">
+                <ListBox x:Name="WallpaperListBox"
+                         Grid.Row="2"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         HorizontalContentAlignment="Stretch"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         SelectionChanged="WallpaperListBox_SelectionChanged">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Border Style="{StaticResource CardStyle}" Padding="10" Margin="0,0,0,8" Cursor="Hand">
@@ -122,8 +134,12 @@
                                     </Border>
 
                                     <!-- Name & Info -->
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" Style="{StaticResource BodyTextStyle}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" MinWidth="0">
+                                        <TextBlock Text="{Binding Name}"
+                                                   Style="{StaticResource BodyTextStyle}"
+                                                   FontWeight="Bold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="NoWrap"/>
                                         <TextBlock Style="{StaticResource CaptionTextStyle}" Margin="0,2,0,0">
                                             <TextBlock.Text>
                                                 <MultiBinding StringFormat="{}{0}×{1}">
@@ -135,7 +151,18 @@
                                     </StackPanel>
 
                                     <!-- Actions Button (More Menu) -->
-                                    <Button Grid.Column="2" Content="•••" Style="{StaticResource SecondaryButton}" Padding="6,2" FontSize="11" VerticalAlignment="Center" Click="WallpaperMoreMenu_Click" Tag="{Binding}"/>
+                                    <Button Grid.Column="2"
+                                            Content="•••"
+                                            Style="{StaticResource SecondaryButton}"
+                                            Width="32"
+                                            Height="30"
+                                            Padding="0"
+                                            Margin="8,0,0,0"
+                                            FontSize="11"
+                                            VerticalAlignment="Center"
+                                            ToolTip="更多操作"
+                                            Click="WallpaperMoreMenu_Click"
+                                            Tag="{Binding}"/>
                                 </Grid>
                             </Border>
                         </DataTemplate>

@@ -72,6 +72,20 @@ public sealed class ThemeConsistencyTests
     }
 
     [Fact]
+    public void WallpaperList_DisablesHorizontalScrollingAndKeepsMoreMenuVisible()
+    {
+        string root = FindProjectRoot();
+        string editor = File.ReadAllText(Path.Combine(root, "WallpaperEditorWindow.xaml"));
+        string editorCode = File.ReadAllText(Path.Combine(root, "WallpaperEditorWindow.xaml.cs"));
+
+        Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Disabled\"", editor, StringComparison.Ordinal);
+        Assert.Contains("HorizontalContentAlignment=\"Stretch\"", editor, StringComparison.Ordinal);
+        Assert.Contains("Width=\"32\"", editor, StringComparison.Ordinal);
+        Assert.Contains("PlacementTarget = btn", editorCode, StringComparison.Ordinal);
+        Assert.Contains("PlacementMode.Bottom", editorCode, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LegacyDialogs_DoNotForceTheOldLightOnlyPalette()
     {
         string root = FindProjectRoot();
