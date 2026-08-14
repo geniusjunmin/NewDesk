@@ -209,6 +209,32 @@ public static class WallpaperService
         _rotationList.Clear();
     }
 
+    internal static void RemoveWallpaperFromRuntime(WallpaperState wallpaper)
+    {
+        _rotationList = _rotationList
+            .Where(item => !IsSameWallpaper(item, wallpaper))
+            .ToList();
+
+        string? currentName = SettingsService.LoadSettings().CurrentWallpaperName;
+        _currentRotationIndex = _rotationList.FindIndex(item =>
+            string.Equals(item.Name, currentName, StringComparison.Ordinal));
+
+        if (_currentState != null && IsSameWallpaper(_currentState, wallpaper))
+            StopAutoRefresh();
+    }
+
+    private static bool IsSameWallpaper(WallpaperState left, WallpaperState right)
+    {
+        if (!string.IsNullOrWhiteSpace(left.BuiltInId) &&
+            !string.IsNullOrWhiteSpace(right.BuiltInId))
+        {
+            return string.Equals(left.BuiltInId, right.BuiltInId, StringComparison.OrdinalIgnoreCase);
+        }
+
+        return ReferenceEquals(left, right) ||
+               string.Equals(left.Name, right.Name, StringComparison.Ordinal);
+    }
+
     public static Task<OperationResult<WallpaperState>> RotateNextAsync() => RotateNextCoreAsync(
         state => GenerateAndSetWallpaperAsync(state),
         SettingsService.LoadSettings,

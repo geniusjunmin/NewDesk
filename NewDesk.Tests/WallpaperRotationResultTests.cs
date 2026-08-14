@@ -72,9 +72,50 @@ public sealed class WallpaperRotationResultTests : IDisposable
         Assert.Equal("C", savedName);
     }
 
+    [Fact]
+    public async Task RemoveWallpaperFromRuntime_ExcludesDeletedWallpaperFromRotation()
+    {
+        var first = new WallpaperState { Name = "A" };
+        var deleted = new WallpaperState { Name = "B" };
+        var last = new WallpaperState { Name = "C" };
+        ConfigureRotation(first.Name, [first, deleted, last]);
+
+        WallpaperService.RemoveWallpaperFromRuntime(deleted);
+        WallpaperState? applied = null;
+        OperationResult<WallpaperState> result = await WallpaperService.RotateNextCoreAsync(
+            state =>
+            {
+                applied = state;
+                return Task.FromResult(OperationResult.Success());
+            },
+            SettingsService.LoadSettings,
+            SettingsService.SaveSettings);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.Same(last, applied);
+        Assert.NotSame(deleted, applied);
+    }
+
+    [Fact]
+    public void WallpaperDeletion_UpdatesTheRuntimeRotationSnapshot()
+    {
+        string viewPath = Path.Combine(FindRepositoryRoot(), "Views", "WallpapersView.xaml.cs");
+        string view = File.ReadAllText(viewPath);
+
+        Assert.Contains("WallpaperService.RemoveWallpaperFromRuntime(state);", view, StringComparison.Ordinal);
+    }
+
     private static void ConfigureRotation(string currentName, IEnumerable<WallpaperState> wallpapers)
     {
         SettingsService.SaveSettings(new AppSettings { CurrentWallpaperName = currentName });
         WallpaperService.StartRotation(wallpapers.ToList(), 60, WallpaperRotationMode.Sequential);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "NewDesk.csproj")))
+            directory = directory.Parent;
+        return directory?.FullName ?? throw new DirectoryNotFoundException("NewDesk repository root was not found.");
     }
 }
