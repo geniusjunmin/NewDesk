@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:NewDesk.Controls"
         xmlns:tutorial="clr-namespace:NewDesk.Services.Tutorials"
-        Title="NewDesk 桌面编辑器" Height="780" Width="1280"
-        MinHeight="650" MinWidth="1100"
+        Title="NewDesk 桌面编辑器" Height="820" Width="1380"
+        MinHeight="680" MinWidth="1120"
         WindowStartupLocation="CenterScreen"
         KeyDown="Window_KeyDown"
         Closing="Window_Closing"
@@ -79,14 +79,14 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="EditorLeftColumn" Width="240"/> <!-- Left Panel: Wallpapers & Rotation -->
+            <ColumnDefinition x:Name="EditorLeftColumn" Width="228"/> <!-- Left Panel: Wallpapers & Rotation -->
             <ColumnDefinition Width="*"/>   <!-- Middle Panel: Canvas & Toolbar -->
-            <ColumnDefinition x:Name="EditorRightColumn" Width="300"/> <!-- Right Panel: Properties / Layers -->
+            <ColumnDefinition x:Name="EditorRightColumn" Width="320"/> <!-- Right Panel: Properties / Layers -->
         </Grid.ColumnDefinitions>
 
         <!-- ==================== LEFT COLUMN: WALLPAPER LIBRARY ==================== -->
         <Border x:Name="AdvancedLeftPanel" Grid.Column="0" Background="{DynamicResource SidebarBackground}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="0,0,1,0">
-            <Grid Margin="16">
+            <Grid Margin="12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/> <!-- Title & Search -->
                     <RowDefinition Height="Auto"/> <!-- Import Button -->
@@ -98,16 +98,18 @@
 
                 <!-- Header & Search -->
                 <StackPanel Grid.Row="0" Margin="0,0,0,12">
-                    <TextBlock Text="壁纸列表" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,8"/>
-                    <TextBox x:Name="WallpaperSearchTextBox" Text="" TextChanged="WallpaperSearchTextBox_TextChanged"/>
+                    <TextBlock Text="壁纸库" Style="{StaticResource Header2TextStyle}"/>
+                    <TextBlock Text="选择要编辑的桌面" Style="{StaticResource CaptionTextStyle}" Margin="0,2,0,10"/>
+                    <TextBlock Text="搜索壁纸" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="WallpaperSearchTextBox" Text="" ToolTip="输入壁纸名称进行筛选" TextChanged="WallpaperSearchTextBox_TextChanged"/>
                 </StackPanel>
 
                 <!-- Import Image Primary Button -->
-                <Button x:Name="ImportImageButton" Grid.Row="1" Content="+ 导入图片" Style="{StaticResource ModernButton}" Margin="0,0,0,12" Click="ImportImageButton_Click"/>
+                <Button x:Name="ImportImageButton" Grid.Row="1" Content="＋ 添加壁纸" Style="{StaticResource ModernButton}" Margin="0,0,0,12" Click="ImportImageButton_Click"/>
 
                 <!-- Wallpaper Cards List -->
+                <Grid Grid.Row="2">
                 <ListBox x:Name="WallpaperListBox"
-                         Grid.Row="2"
                          Background="Transparent"
                          BorderThickness="0"
                          HorizontalContentAlignment="Stretch"
@@ -121,16 +123,16 @@
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Border Style="{StaticResource CardStyle}" Padding="10" Margin="0,0,0,8" Cursor="Hand">
+                            <Border Style="{StaticResource CardStyle}" Padding="8" Margin="0,0,0,6" Cursor="Hand">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="64"/>
+                                        <ColumnDefinition Width="56"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
 
                                     <!-- Thumbnail -->
-                                    <Border Grid.Column="0" Height="44" CornerRadius="6" Background="{DynamicResource SurfaceSecondaryBackground}" ClipToBounds="True" Margin="0,0,10,0">
+                                    <Border Grid.Column="0" Height="40" CornerRadius="6" Background="{DynamicResource SurfaceSecondaryBackground}" ClipToBounds="True" Margin="0,0,8,0">
                                         <Image Source="{Binding Converter={StaticResource WallpaperImageSourceConverter}, ConverterParameter=128}" Stretch="UniformToFill"/>
                                     </Border>
 
@@ -169,18 +171,24 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+                    <StackPanel x:Name="WallpaperSearchEmptyState" VerticalAlignment="Center" Visibility="Collapsed" Margin="12">
+                        <TextBlock Text="没有找到匹配的壁纸" Style="{StaticResource BodyTextStyle}" FontWeight="SemiBold" TextAlignment="Center"/>
+                        <TextBlock Text="请换个关键词，或清除搜索条件。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,5,0,10"/>
+                        <Button Content="清除搜索" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Click="ClearWallpaperSearchButton_Click"/>
+                    </StackPanel>
+                </Grid>
 
                 <!-- Footer Count -->
-                <StackPanel Grid.Row="3" Margin="0,8,0,12">
+                <StackPanel Grid.Row="3" Margin="0,6,0,8">
                     <TextBlock x:Name="WallpaperCountText" Text="共 0 张壁纸" Style="{StaticResource CaptionTextStyle}" HorizontalAlignment="Center"/>
-                    <Separator Margin="0,8,0,0" Background="{DynamicResource BorderBrushColor}"/>
                 </StackPanel>
 
                 <!-- Rotation Settings Section -->
-                <StackPanel Grid.Row="4" Margin="0,0,0,16">
-                    <TextBlock Text="壁纸轮换设置" Style="{StaticResource Header2TextStyle}" FontSize="13" Margin="0,0,0,8"/>
-                    
-                    <CheckBox x:Name="EnableRotationCheckBox" Content="启用自动轮换" Style="{StaticResource ToggleSwitchStyle}" Click="RotationSettings_Changed" Margin="0,0,0,8"/>
+                <Expander Grid.Row="4" Header="轮换与动态更新" Margin="0,0,0,10">
+                  <Border Background="{DynamicResource SurfaceBackground}" BorderBrush="{DynamicResource BorderBrushColor}"
+                          BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,6,0,0">
+                   <StackPanel>
+                    <CheckBox x:Name="EnableRotationCheckBox" Content="启用自动轮换" Style="{StaticResource ToggleSwitchStyle}" Click="RotationSettings_Changed" Margin="0,0,0,10"/>
 
                     <Grid Margin="0,0,0,6">
                         <Grid.ColumnDefinitions>
@@ -210,7 +218,7 @@
                         </ComboBox>
                     </Grid>
 
-                    <Separator x:Name="AdvancedDynamicRefreshSeparator" Margin="0,4,0,12" Background="{DynamicResource BorderBrushColor}" Visibility="Collapsed"/>
+                    <Separator x:Name="AdvancedDynamicRefreshSeparator" Margin="0,6,0,10" Background="{DynamicResource BorderBrushColor}" Visibility="Collapsed"/>
                     <StackPanel x:Name="AdvancedDynamicRefreshSection" Visibility="Collapsed">
                         <TextBlock Text="动态内容更新" Style="{StaticResource Header2TextStyle}" FontSize="13" Margin="0,0,0,8"/>
                         <CheckBox x:Name="AdvancedEnableDynamicRefreshCheckBox" Content="自动更新动态数据"
@@ -232,10 +240,12 @@
                             </ComboBox>
                         </Grid>
                     </StackPanel>
-                </StackPanel>
+                   </StackPanel>
+                  </Border>
+                </Expander>
 
                 <!-- Apply to Desktop Primary Button -->
-                <Button x:Name="ApplyToDesktopButton" Grid.Row="5" Content="↻ 应用到桌面" Style="{StaticResource ModernButton}"
+                <Button x:Name="ApplyToDesktopButton" Grid.Row="5" Content="✓ 保存并应用到桌面" Style="{StaticResource ModernButton}"
                         tutorial:TutorialTarget.Id="wallpaper.editor.apply" Click="ApplyToDesktopButton_Click"/>
             </Grid>
         </Border>
@@ -253,50 +263,57 @@
             </Grid.RowDefinitions>
 
             <!-- Top Toolbar Card -->
-            <Border x:Name="AdvancedTopToolbar" Grid.Row="0" Style="{StaticResource CardStyle}" Padding="10,8" Margin="0,0,0,12">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
+            <Border x:Name="AdvancedTopToolbar" Grid.Row="0" Style="{StaticResource CardStyle}" Padding="12,10" Margin="0,0,0,10">
+                <StackPanel>
+                    <!-- Clear context and mode switch -->
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="编辑壁纸" Style="{StaticResource Header2TextStyle}" FontSize="15"/>
+                                <TextBlock Text=" · " Style="{StaticResource Header2TextStyle}" FontSize="15" Margin="3,0"/>
+                                <TextBlock Text="{Binding SelectedItem.Name, ElementName=WallpaperListBox}"
+                                           Style="{StaticResource Header2TextStyle}" FontSize="15" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <TextBlock Text="添加内容 → 在画布中选择元素 → 在右侧调整样式"
+                                       Style="{StaticResource CaptionTextStyle}" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="引导编辑" ToolTip="按步骤完成壁纸设计" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" Click="WizardModeButton_Click"/>
+                            <RadioButton x:Name="EditTabRadio" Content="编辑元素" IsChecked="True" GroupName="EditorTabGroup" Style="{StaticResource TabRadioButtonStyle}" Margin="0,0,4,0" Checked="TabRadio_Checked"/>
+                            <RadioButton x:Name="LayerTabRadio" Content="图层" GroupName="EditorTabGroup" Style="{StaticResource TabRadioButtonStyle}" Checked="TabRadio_Checked"/>
+                        </StackPanel>
+                    </Grid>
 
-                    <!-- Left Mode Tabs -->
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Content="☰  向导模式" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,8,0" Click="WizardModeButton_Click"/>
-                        <RadioButton x:Name="EditTabRadio" Content="A  编辑文字" IsChecked="True" GroupName="EditorTabGroup" Style="{StaticResource TabRadioButtonStyle}" Margin="0,0,8,0" Checked="TabRadio_Checked"/>
-                        <RadioButton x:Name="LayerTabRadio" Content="☰  图层" GroupName="EditorTabGroup" Style="{StaticResource TabRadioButtonStyle}" Checked="TabRadio_Checked"/>
-                    </StackPanel>
+                    <Separator Margin="0,9,0,9" Background="{DynamicResource BorderBrushColor}"/>
 
-                    <!-- Right History & Save Actions -->
-                    <WrapPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" VerticalAlignment="Center" Margin="0,8,0,0">
-                        <TextBlock Text="排版风格" Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <ComboBox x:Name="AutoLayoutStyleComboBox" MinWidth="112" MaxWidth="190" SelectedIndex="0" Margin="0,0,6,0"
+                    <!-- Actions follow the actual editing flow: add, arrange, then save -->
+                    <WrapPanel VerticalAlignment="Center">
+                        <TextBlock Text="添加" Style="{StaticResource CaptionTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                        <Button Content="日期" ToolTip="添加公历日期" Style="{StaticResource SecondaryButton}" Padding="9,5" Margin="0,0,5,0" Click="AddGregorianDateButton_Click"/>
+                        <Button Content="农历" ToolTip="添加农历日期" Style="{StaticResource SecondaryButton}" Padding="9,5" Margin="0,0,5,0" Click="AddLunarDateButton_Click"/>
+                        <Button Content="星期" ToolTip="添加星期" Style="{StaticResource SecondaryButton}" Padding="9,5" Margin="0,0,5,0" Click="AddDayOfWeekButton_Click"/>
+                        <Button Content="动态数据" ToolTip="添加动态信息" Style="{StaticResource SecondaryButton}" Padding="9,5" Margin="0,0,5,0" Click="AddApiDataButton_Click"/>
+                        <Button Content="＋ 文字" ToolTip="添加自定义文字" Style="{StaticResource SecondaryButton}" Padding="9,5" Margin="0,0,14,0" Click="AddCustomTextButton_Click"/>
+
+                        <TextBlock Text="自动排版" Style="{StaticResource CaptionTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                        <ComboBox x:Name="AutoLayoutStyleComboBox" MinWidth="105" MaxWidth="150" SelectedIndex="0" Margin="0,0,5,0"
                                   ToolTip="选择一键排版使用的视觉风格">
-                            <ComboBoxItem Content="简约" Tag="Minimal"/>
-                            <ComboBoxItem Content="信息面板" Tag="Dashboard"/>
-                            <ComboBoxItem Content="酷炫" Tag="Cinematic"/>
-                            <ComboBoxItem Content="杂志" Tag="Editorial"/>
-                            <ComboBoxItem Content="均衡双栏" Tag="Balanced"/>
-                            <ComboBoxItem Content="紧凑" Tag="Compact"/>
-                            <ComboBoxItem Content="霓虹" Tag="Neon"/>
-                            <ComboBoxItem Content="玻璃卡片" Tag="Glass"/>
+                            <ComboBoxItem Content="简约" Tag="Minimal"/><ComboBoxItem Content="信息面板" Tag="Dashboard"/>
+                            <ComboBoxItem Content="酷炫" Tag="Cinematic"/><ComboBoxItem Content="杂志" Tag="Editorial"/>
+                            <ComboBoxItem Content="均衡双栏" Tag="Balanced"/><ComboBoxItem Content="紧凑" Tag="Compact"/>
+                            <ComboBoxItem Content="霓虹" Tag="Neon"/><ComboBoxItem Content="玻璃卡片" Tag="Glass"/>
                         </ComboBox>
-                        <Button x:Name="AutoLayoutButton" Content="✨ 一键排版" Style="{StaticResource ModernButton}"
-                                Padding="11,5" Margin="0,0,12,0" Click="AutoLayoutButton_Click"/>
+                        <Button x:Name="AutoLayoutButton" Content="一键排版" Style="{StaticResource ModernButton}"
+                                Padding="10,5" Margin="0,0,14,0" Click="AutoLayoutButton_Click"/>
 
-                        <Button x:Name="UndoButton" Content="↶ 撤销" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,6,0" Click="UndoButton_Click"/>
-                        <Button x:Name="RedoButton" Content="↷ 重做" Style="{StaticResource SecondaryButton}" Padding="10,5" Margin="0,0,12,0" Click="RedoButton_Click"/>
-
-                        <ToggleButton x:Name="PreviewButton" Content="👁 预览" Padding="10,5" Margin="0,0,12,0" Click="PreviewButton_Click"/>
-                        <Button x:Name="SaveButton" Content="保存壁纸" Style="{StaticResource ModernButton}" Padding="14,6"
+                        <Button x:Name="UndoButton" Content="↶" ToolTip="撤销" Style="{StaticResource SecondaryButton}" Width="34" Padding="0" Margin="0,0,4,0" Click="UndoButton_Click"/>
+                        <Button x:Name="RedoButton" Content="↷" ToolTip="重做" Style="{StaticResource SecondaryButton}" Width="34" Padding="0" Margin="0,0,6,0" Click="RedoButton_Click"/>
+                        <ToggleButton x:Name="PreviewButton" Content="预览" ToolTip="切换最终效果预览" Padding="10,5" Margin="0,0,6,0" Click="PreviewButton_Click"/>
+                        <Button x:Name="SaveButton" Content="保存" Style="{StaticResource SecondaryButton}" Padding="12,5"
                                 tutorial:TutorialTarget.Id="wallpaper.editor.save" Click="SaveButton_Click"/>
                     </WrapPanel>
-                </Grid>
+                </StackPanel>
             </Border>
 
             <Border x:Name="WizardTopToolbar" Grid.Row="0" Style="{StaticResource CardStyle}" Padding="12,8" Margin="0,0,0,12" Visibility="Collapsed">
@@ -328,7 +345,7 @@
             </Border>
 
             <!-- Wallpaper Canvas Preview Area -->
-            <Border Grid.Row="1" Background="{DynamicResource InputBackground}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="12" ClipToBounds="True" Margin="0,0,0,12">
+            <Border Grid.Row="1" Background="{DynamicResource InputBackground}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1" CornerRadius="12" ClipToBounds="True" Margin="0,0,0,10">
                 <Grid x:Name="CanvasContainerGrid" ClipToBounds="True" MouseLeftButtonDown="CanvasContainer_MouseLeftButtonDown">
                     <ScrollViewer x:Name="CanvasScrollViewer"
                                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
@@ -369,7 +386,7 @@
             <!-- Bottom Zoom Control Bar & Quick Insert Section -->
             <StackPanel Grid.Row="2">
                 <!-- Zoom Controls Bar -->
-                <Border Style="{StaticResource CardStyle}" Padding="10,6" Margin="0,0,0,12">
+                <Border Style="{StaticResource CardStyle}" Padding="10,6">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -378,9 +395,8 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel x:Name="AdvancedCanvasAlignmentTools" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="🖥 靠左" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="11" Margin="0,0,4,0" Click="AlignLeftCanvas_Click"/>
-                            <Button Content="🗔 居中" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="11" Margin="0,0,4,0" Click="AlignCenterCanvas_Click"/>
-                            <Button Content="🗖 靠右" Style="{StaticResource SecondaryButton}" Padding="8,4" FontSize="11" Margin="0,0,12,0" Click="AlignRightCanvas_Click"/>
+                            <TextBlock Text="提示：单击选择，拖动调整位置；双击文字可直接编辑"
+                                       Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center"/>
                         </StackPanel>
 
                         <StackPanel x:Name="WizardCanvasTools" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
@@ -400,32 +416,30 @@
                     </Grid>
                 </Border>
 
-                <!-- Quick Insert Toolbar -->
-                <Border x:Name="AdvancedQuickInsertToolbar" Style="{StaticResource CardStyle}" Padding="12,10">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="快速插入：" Style="{StaticResource Header2TextStyle}" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                        <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                            <Button Content="📅 公历日期" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="AddGregorianDateButton_Click"/>
-                            <Button Content="📅 农历日期" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="AddLunarDateButton_Click"/>
-                            <Button Content="📅 星期" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="AddDayOfWeekButton_Click"/>
-                            <Button Content="🔗 动态数据" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="AddApiDataButton_Click"/>
-                            <Button Content="Aa 自定义文本" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Click="AddCustomTextButton_Click"/>
-                        </WrapPanel>
-                    </Grid>
-                </Border>
+                <!-- Kept for mode switching compatibility; common insert actions now live in the top workflow bar. -->
+                <Border x:Name="AdvancedQuickInsertToolbar" Height="0" Padding="0" BorderThickness="0"/>
                 <controls:WallpaperWizardSuggestionCard x:Name="WizardSuggestionCard" Visibility="Collapsed" Margin="0,10,0,0"/>
             </StackPanel>
         </Grid>
 
         <!-- ==================== RIGHT COLUMN: PROPERTIES / LAYERS PANEL ==================== -->
         <Border x:Name="AdvancedRightPanel" Grid.Column="2" Background="{DynamicResource SidebarBackground}" BorderBrush="{DynamicResource BorderBrushColor}" BorderThickness="1,0,0,0">
-            <Grid Margin="16">
+            <Grid Margin="14">
+                <Border x:Name="EmptyPropertiesState" VerticalAlignment="Center" Padding="18">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource SurfaceBackground}" Margin="0,0,0,14">
+                            <TextBlock Text="A" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="选择一个元素" Style="{StaticResource Header2TextStyle}" HorizontalAlignment="Center"/>
+                        <TextBlock Text="单击画布中的文字，或从顶部添加新内容。"
+                                   Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,14"/>
+                        <Button Content="＋ 添加文字" Style="{StaticResource ModernButton}" HorizontalAlignment="Center"
+                                Padding="14,6" Click="AddCustomTextButton_Click"/>
+                    </StackPanel>
+                </Border>
                 <!-- Properties Mode Panel -->
-                <ScrollViewer x:Name="PropertiesScrollViewer" VerticalScrollBarVisibility="Auto"
+                <ScrollViewer x:Name="PropertiesScrollViewer" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"
                               tutorial:TutorialTarget.Id="wallpaper.element.style">
                     <StackPanel x:Name="PropertiesPanelContainer">
                         <!-- Panel Header & Active Tag -->
@@ -435,16 +449,25 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <TextBlock Text="文字属性" Style="{StaticResource Header2TextStyle}"/>
+                                <TextBlock Text="编辑元素" Style="{StaticResource Header2TextStyle}"/>
                                 <TextBlock x:Name="SelectedElementTag" Text="● 未选中任何元素" Style="{StaticResource CaptionTextStyle}" Foreground="{DynamicResource PrimaryBrush}" Margin="0,2,0,0"/>
                             </StackPanel>
-                            <Button x:Name="DeleteElementButton" Grid.Column="1" Content="🗑" Style="{StaticResource DangerButton}" Padding="8,4" FontSize="14" Click="DeleteElementButton_Click"/>
+                            <Button x:Name="DeleteElementButton" Grid.Column="1" Content="删除" Style="{StaticResource DangerButton}" Padding="10,5" Click="DeleteElementButton_Click"/>
                         </Grid>
 
-                        <!-- Group 1: Typography -->
-                        <Border Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,12">
+                        <!-- Most common operation first: edit the actual content. -->
+                        <Border Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="字体设置" Style="{StaticResource Header2TextStyle}" FontSize="13" Margin="0,0,0,8"/>
+                                <TextBlock Text="1  内容" Style="{StaticResource Header2TextStyle}" FontSize="13" Margin="0,0,0,8"/>
+                                <TextBox x:Name="ContentTextBox" AcceptsReturn="True" TextWrapping="Wrap" Height="68" TextChanged="ContentTextBox_TextChanged"/>
+                                <TextBlock Text="可输入普通文字，也可保留日期或动态数据占位符。" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Group 1: Typography -->
+                        <Border Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="2  字体与颜色" Style="{StaticResource Header2TextStyle}" FontSize="13" Margin="0,0,0,8"/>
 
                                 <TextBlock Text="字体：" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4"/>
                                 <ComboBox x:Name="FontFamilyComboBox" Margin="0,0,0,8" SelectionChanged="FontProperty_Changed"/>
@@ -470,9 +493,9 @@
                         </Border>
 
                         <!-- Group 2: Position & Alignment -->
-                        <Border Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,12">
+                        <Border Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="位置与布局" Style="{StaticResource Header2TextStyle}" FontSize="13" Margin="0,0,0,8"/>
+                                <TextBlock Text="3  位置与对齐" Style="{StaticResource Header2TextStyle}" FontSize="13" Margin="0,0,0,8"/>
 
                                 <TextBlock Text="对齐方式：" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4"/>
                                 <UniformGrid Columns="3" Margin="0,0,0,8">
@@ -545,24 +568,15 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Group 3: Text Effects -->
-                        <Border Style="{StaticResource CardStyle}" Padding="12" Margin="0,0,0,12">
-                            <StackPanel>
-                                <TextBlock Text="文字效果" Style="{StaticResource Header2TextStyle}" FontSize="13" Margin="0,0,0,8"/>
-
-                                <CheckBox x:Name="ShadowCheckBox" Content="阴影" Style="{StaticResource ToggleSwitchStyle}" Click="EffectCheckBox_Click" Margin="0,0,0,6"/>
-                                <CheckBox x:Name="StrokeCheckBox" Content="描边" Style="{StaticResource ToggleSwitchStyle}" Click="EffectCheckBox_Click" Margin="0,0,0,6"/>
-                                <CheckBox x:Name="BackgroundCheckBox" Content="背景底色" Style="{StaticResource ToggleSwitchStyle}" Click="EffectCheckBox_Click"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Group 4: Text Content -->
+                        <!-- Less common visual effects stay collapsed until needed. -->
                         <Border Style="{StaticResource CardStyle}" Padding="12">
-                            <StackPanel>
-                                <TextBlock Text="文字内容" Style="{StaticResource Header2TextStyle}" FontSize="13" Margin="0,0,0,8"/>
-                                <TextBox x:Name="ContentTextBox" AcceptsReturn="True" TextWrapping="Wrap" Height="60" TextChanged="ContentTextBox_TextChanged"/>
-                                <TextBlock Text="支持占位符: {公历日期} {农历日期} {星期} {API数据}" Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,0"/>
-                            </StackPanel>
+                            <Expander Header="4  文字效果（可选）">
+                                <StackPanel Margin="0,10,0,0">
+                                    <CheckBox x:Name="ShadowCheckBox" Content="阴影" Style="{StaticResource ToggleSwitchStyle}" Click="EffectCheckBox_Click" Margin="0,0,0,7"/>
+                                    <CheckBox x:Name="StrokeCheckBox" Content="描边" Style="{StaticResource ToggleSwitchStyle}" Click="EffectCheckBox_Click" Margin="0,0,0,7"/>
+                                    <CheckBox x:Name="BackgroundCheckBox" Content="背景底色" Style="{StaticResource ToggleSwitchStyle}" Click="EffectCheckBox_Click"/>
+                                </StackPanel>
+                            </Expander>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>

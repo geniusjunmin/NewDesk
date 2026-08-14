@@ -204,7 +204,13 @@ public partial class WallpaperEditorWindow : Window
 
         WallpaperListBox.ItemsSource = null;
         WallpaperListBox.ItemsSource = filtered;
-        WallpaperCountText.Text = $"共 {_wallpapers.Count} 张壁纸";
+        bool hasSearch = !string.IsNullOrEmpty(search);
+        WallpaperSearchEmptyState.Visibility = hasSearch && filtered.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        WallpaperCountText.Text = hasSearch
+            ? $"找到 {filtered.Count} 张，共 {_wallpapers.Count} 张"
+            : $"共 {_wallpapers.Count} 张壁纸";
 
         UpdateEmptyState();
     }
@@ -318,7 +324,7 @@ public partial class WallpaperEditorWindow : Window
         AdvancedCanvasAlignmentTools.Visibility = wizard ? Visibility.Collapsed : Visibility.Visible;
         WizardCanvasTools.Visibility = wizard ? Visibility.Visible : Visibility.Collapsed;
         if (wizard) SetWizardRightPanelCollapsed(_isWizardRightPanelCollapsed);
-        else EditorRightColumn.Width = new GridLength(300);
+        else EditorRightColumn.Width = new GridLength(320);
         if (!wizard)
         {
             WizardSuggestionCard.Visibility = Visibility.Collapsed;
@@ -726,7 +732,7 @@ public partial class WallpaperEditorWindow : Window
     {
         _isWizardRightPanelCollapsed = collapsed;
         bool wizard = _editorSession?.Mode == WallpaperEditorMode.Wizard;
-        EditorRightColumn.Width = collapsed && wizard ? new GridLength(0) : new GridLength(300);
+        EditorRightColumn.Width = collapsed && wizard ? new GridLength(0) : new GridLength(320);
         WizardRightPanel.Visibility = wizard && !collapsed ? Visibility.Visible : Visibility.Collapsed;
         if (collapsed) WizardLayerDrawer.Visibility = Visibility.Collapsed;
         WizardRightPanelToggleButton.Content = collapsed ? "展开设置" : "收起设置";
@@ -1764,13 +1770,22 @@ public partial class WallpaperEditorWindow : Window
             if (_selectedElement == null)
             {
                 SelectedElementTag.Text = "● 未选中任何元素";
+                DeleteElementButton.IsEnabled = false;
                 ContentTextBox.Text = "";
                 PositionXTextBox.Text = "0";
                 PositionYTextBox.Text = "0";
                 DynamicDataPropertiesCard.Visibility = Visibility.Collapsed;
+                bool editMode = EditTabRadio?.IsChecked != false;
+                PropertiesScrollViewer.Visibility = Visibility.Collapsed;
+                EmptyPropertiesState.Visibility = editMode ? Visibility.Visible : Visibility.Collapsed;
                 return;
             }
 
+            DeleteElementButton.IsEnabled = true;
+            EmptyPropertiesState.Visibility = Visibility.Collapsed;
+            PropertiesScrollViewer.Visibility = EditTabRadio?.IsChecked != false
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             SelectedElementTag.Text = $"● {_selectedElement.Text}";
 
             FontFamilyComboBox.SelectedItem = _selectedElement.FontFamily;
@@ -2465,15 +2480,17 @@ public partial class WallpaperEditorWindow : Window
 
     private void TabRadio_Checked(object sender, RoutedEventArgs e)
     {
-        if (PropertiesScrollViewer == null || LayersPanelContainer == null) return;
+        if (PropertiesScrollViewer == null || LayersPanelContainer == null || EmptyPropertiesState == null) return;
         if (EditTabRadio.IsChecked == true)
         {
-            PropertiesScrollViewer.Visibility = Visibility.Visible;
+            PropertiesScrollViewer.Visibility = _selectedElement == null ? Visibility.Collapsed : Visibility.Visible;
+            EmptyPropertiesState.Visibility = _selectedElement == null ? Visibility.Visible : Visibility.Collapsed;
             LayersPanelContainer.Visibility = Visibility.Collapsed;
         }
         else
         {
             PropertiesScrollViewer.Visibility = Visibility.Collapsed;
+            EmptyPropertiesState.Visibility = Visibility.Collapsed;
             LayersPanelContainer.Visibility = Visibility.Visible;
             UpdateLayersList();
         }
@@ -2653,6 +2670,12 @@ public partial class WallpaperEditorWindow : Window
     private void WallpaperSearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         FilterWallpaperList();
+    }
+
+    private void ClearWallpaperSearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        WallpaperSearchTextBox.Clear();
+        WallpaperSearchTextBox.Focus();
     }
 
     private void RotationSettings_Changed(object sender, RoutedEventArgs e)
