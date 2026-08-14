@@ -20,6 +20,7 @@ public partial class MainWindow : Window
 {
     private AppSettings _settings = new();
     private DispatcherTimer? _autoLockTimer;
+    private CommandPaletteWindow? _commandPaletteWindow;
     private readonly IHotkeyRegistrationBackend _hotkeyBackend = new MultiGlobalHotkeyRegistrationBackend();
 
     // Phase 49: Lazy View Instantiation for view loading optimization
@@ -435,8 +436,20 @@ public partial class MainWindow : Window
 
     public void ShowCommandPalette()
     {
-        var win = new CommandPaletteWindow(this);
-        win.ShowDialog();
+        if (_commandPaletteWindow is { IsVisible: true })
+        {
+            _commandPaletteWindow.Close();
+            return;
+        }
+
+        var window = new CommandPaletteWindow(this);
+        _commandPaletteWindow = window;
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_commandPaletteWindow, window))
+                _commandPaletteWindow = null;
+        };
+        window.ShowDialog();
     }
 
     private void ShowWindow_Click(object sender, RoutedEventArgs e)
