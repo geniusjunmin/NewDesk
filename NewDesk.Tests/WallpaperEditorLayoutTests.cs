@@ -42,6 +42,18 @@ public sealed class WallpaperEditorLayoutTests
         Assert.Contains("找到 {filtered.Count} 张，共 {_wallpapers.Count} 张", code);
     }
 
+    [Fact]
+    public void LayerList_UsesFullWidthTwoRowCardsWithoutHorizontalScrolling()
+    {
+        string xaml = ReadProjectFile("WallpaperEditorWindow.xaml");
+
+        Assert.Contains("x:Name=\"LayersListBox\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Disabled\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("HorizontalContentAlignment=\"Stretch\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("<UniformGrid Grid.Row=\"1\" Columns=\"4\">", xaml, StringComparison.Ordinal);
+        Assert.Contains("TextTrimming=\"CharacterEllipsis\"", xaml, StringComparison.Ordinal);
+    }
+
     private static int Count(string value, string token, string? before = null)
     {
         if (before != null)

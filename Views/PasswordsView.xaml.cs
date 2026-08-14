@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Windows;
@@ -94,16 +93,6 @@ public partial class PasswordsView : UserControl
         {
             _allPasswords = DataService.LoadPasswords();
 
-            // If passwords file exists but loaded empty, check if legacy allpaw exists to import
-            if (_allPasswords.Count == 0 && (File.Exists(Path.Combine(AppContext.BaseDirectory, "allpaw")) || File.Exists(Path.Combine(AppDataPath.DataFolder, "allpaw"))))
-            {
-                int count = DataService.ImportLegacyPasswords();
-                if (count > 0)
-                {
-                    _allPasswords = DataService.LoadPasswords();
-                }
-            }
-
             LockedPanel.Visibility = Visibility.Collapsed;
             UnlockedVaultGrid.Visibility = Visibility.Visible;
             ApplySearchFilter();
@@ -111,28 +100,6 @@ public partial class PasswordsView : UserControl
         }
         catch (CryptographicException)
         {
-            // If decryption of passwords.json fails (e.g. overwritten by test data), attempt legacy allpaw recovery
-            if (File.Exists(Path.Combine(AppContext.BaseDirectory, "allpaw")) || File.Exists(Path.Combine(AppDataPath.DataFolder, "allpaw")))
-            {
-                int count = DataService.ImportLegacyPasswords();
-                if (count > 0)
-                {
-                    try
-                    {
-                        _allPasswords = DataService.LoadPasswords();
-                        LockedPanel.Visibility = Visibility.Collapsed;
-                        UnlockedVaultGrid.Visibility = Visibility.Visible;
-                        ApplySearchFilter();
-                        ToastManager.Show("密码库已恢复", $"主密码“{pwd}”验证成功，已从本地 allpaw 数据库恢复 {count} 条密码！", ToastType.Success);
-                        return;
-                    }
-                    catch
-                    {
-                        // Fallthrough
-                    }
-                }
-            }
-
             DataService.MasterPassword = null;
             UnlockErrorText.Text = "主密码错误，无法解锁。";
             UnlockErrorText.Visibility = Visibility.Visible;
@@ -327,25 +294,6 @@ public partial class PasswordsView : UserControl
             {
                 ToastManager.Show("复制失败", ex.Message, ToastType.Error);
             }
-        }
-    }
-
-    private void ImportLegacyButton_Click(object sender, RoutedEventArgs e)
-    {
-        int imported = DataService.ImportLegacyPasswords();
-        if (imported > 0)
-        {
-            _allPasswords = DataService.LoadPasswords();
-            ApplySearchFilter();
-            ToastManager.Show("导入成功", $"成功从本地 allpaw 导入 {imported} 条记录！", ToastType.Success);
-        }
-        else if (imported == -1)
-        {
-            ToastManager.Show("未找到文件", "未检测到本地 allpaw 数据库文件。", ToastType.Warning);
-        }
-        else
-        {
-            ToastManager.Show("导入提示", "未找到可导入的数据记录。", ToastType.Info);
         }
     }
 

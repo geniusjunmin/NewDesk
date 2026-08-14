@@ -75,6 +75,11 @@ public partial class WallpapersView : UserControl
         StartThumbnailLoading(_galleryItems.Where(item => item.PreviewImage == null).ToList());
     }
 
+    public void RefreshData()
+    {
+        LoadData();
+    }
+
     private void RefreshGallery()
     {
         _galleryItems = WallpaperGalleryPresentationService.CreateItems(
@@ -187,11 +192,11 @@ public partial class WallpapersView : UserControl
         };
 
         var editor = new WallpaperEditorWindow(newState) { Owner = Window.GetWindow(this) };
-        if (editor.ShowDialog() == true)
+        editor.ShowDialog();
+        RefreshData();
+        if (editor.HasSavedChanges && _wallpapers.Any(item =>
+                string.Equals(item.Name, newState.Name, StringComparison.Ordinal)))
         {
-            if (!_wallpapers.Contains(newState)) _wallpapers.Add(newState);
-            if (!SaveWallpapers()) return;
-            LoadData();
             ToastManager.Show("成功", "新壁纸模板创建成功。", ToastType.Success);
         }
     }
@@ -225,12 +230,8 @@ public partial class WallpapersView : UserControl
         if (sender is Button btn && btn.Tag is WallpaperState state)
         {
             var editor = new WallpaperEditorWindow(state) { Owner = Window.GetWindow(this) };
-            if (editor.ShowDialog() == true)
-            {
-                if (!SaveWallpapers()) return;
-                LoadData();
-                ToastManager.Show("成功", "壁纸配置更新成功。", ToastType.Success);
-            }
+            editor.ShowDialog();
+            RefreshData();
         }
     }
 

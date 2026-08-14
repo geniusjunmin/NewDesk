@@ -417,6 +417,7 @@
     "解锁成功":  "Unlocked successfully",
     "解锁密码库":  "Unlock password vault",
     "解锁失败: {0}":  "Unlock failed: {0}",
+    "主密码错误，无法解锁。":  "The master password is incorrect. The vault could not be unlocked.",
     "界面语言":  "interface language",
     "今日待办":  "Today\u0027s to-do",
     "今天":  "today",

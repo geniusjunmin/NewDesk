@@ -27,6 +27,8 @@ namespace NewDesk;
 
 public partial class WallpaperEditorWindow : Window
 {
+    public bool HasSavedChanges { get; private set; }
+
     private List<WallpaperState> _wallpapers = new();
     private WallpaperState? _currentWallpaper;
     private TextElementState? _selectedElement;
@@ -2119,6 +2121,7 @@ public partial class WallpaperEditorWindow : Window
             var res = WallpaperService.SaveWallpapers(_wallpapers);
             if (res.IsSuccess)
             {
+                HasSavedChanges = true;
                 Guid? selectedId = _selectedElement?.Id;
                 if (_editorSession != null)
                 {

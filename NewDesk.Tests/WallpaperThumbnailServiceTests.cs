@@ -39,13 +39,16 @@ public sealed class WallpaperThumbnailServiceTests
     }
 
     [Fact]
-    public void NavigationUsesSingleLazyLoadEntryPoint()
+    public void NavigationRefreshesWallpaperDataAndKeepsThumbnailLoadingLazy()
     {
         string root = FindRepositoryRoot();
         string mainWindow = File.ReadAllText(Path.Combine(root, "MainWindow.xaml.cs"));
         string wallpaperView = File.ReadAllText(Path.Combine(root, "Views", "WallpapersView.xaml.cs"));
 
-        Assert.Contains("_wallpapersView.Value.EnsureLoaded();", mainWindow, StringComparison.Ordinal);
+        Assert.Contains("_wallpapersView.Value.RefreshData();", mainWindow, StringComparison.Ordinal);
+        Assert.Contains("public void RefreshData()", wallpaperView, StringComparison.Ordinal);
+        Assert.Contains("editor.ShowDialog();", wallpaperView, StringComparison.Ordinal);
+        Assert.Contains("RefreshData();", wallpaperView, StringComparison.Ordinal);
         Assert.DoesNotContain("Loaded +=", wallpaperView, StringComparison.Ordinal);
         Assert.Contains("item.PreviewImage == null", wallpaperView, StringComparison.Ordinal);
     }

@@ -141,6 +141,7 @@ public sealed class ThemeConsistencyTests
         string root = FindProjectRoot();
         string view = File.ReadAllText(Path.Combine(root, "Views", "PasswordsView.xaml"));
         string code = File.ReadAllText(Path.Combine(root, "Views", "PasswordsView.xaml.cs"));
+        string editor = File.ReadAllText(Path.Combine(root, "PasswordEditorWindow.xaml"));
 
         Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Disabled\"", view, StringComparison.Ordinal);
         Assert.Contains("VirtualizingPanel.VirtualizationMode=\"Recycling\"", view, StringComparison.Ordinal);
@@ -150,6 +151,9 @@ public sealed class ThemeConsistencyTests
         Assert.Contains("new PasswordEditorWindow(entry)", code, StringComparison.Ordinal);
         Assert.DoesNotContain("new InputDialog(\"添加新密码\"", code, StringComparison.Ordinal);
         Assert.Contains("Clipboard.GetText() == _copiedPasswordText", code, StringComparison.Ordinal);
+        Assert.Contains("Height=\"700\" MinHeight=\"680\"", editor, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImportLegacyButton", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImportLegacyPasswords", code, StringComparison.Ordinal);
     }
 
     [Fact]

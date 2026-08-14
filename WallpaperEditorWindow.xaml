@@ -588,18 +588,36 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <TextBlock Grid.Row="0" Text="☰ 元素图层" Style="{StaticResource Header2TextStyle}" Margin="0,0,0,12"/>
-                    <ListBox x:Name="LayersListBox" Grid.Row="1" Background="Transparent" BorderThickness="0" SelectionChanged="LayersListBox_SelectionChanged">
+                    <ListBox x:Name="LayersListBox"
+                             Grid.Row="1"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             HorizontalContentAlignment="Stretch"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             SelectionChanged="LayersListBox_SelectionChanged">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="0"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Border Style="{StaticResource CardStyle}" Padding="10,8" Margin="0,0,0,6">
                                     <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Text}" Style="{StaticResource BodyTextStyle}" FontWeight="SemiBold"/>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                            <Button Style="{StaticResource SecondaryButton}" Padding="4,2" FontSize="10" Margin="2,0" Click="ToggleLayerVisibility_Click" Tag="{Binding}">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="{Binding Text}"
+                                                   ToolTip="{Binding Text}"
+                                                   Style="{StaticResource BodyTextStyle}"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="2,0,2,8"/>
+                                        <UniformGrid Grid.Row="1" Columns="4">
+                                            <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="2" FontSize="11" Margin="2,0" Click="ToggleLayerVisibility_Click" Tag="{Binding}">
                                                 <Button.Content>
                                                     <TextBlock>
                                                         <TextBlock.Style>
@@ -616,7 +634,7 @@
                                                 </Button.Content>
                                                 <Button.ToolTip><TextBlock Text="显示/隐藏图层"/></Button.ToolTip>
                                             </Button>
-                                            <Button Style="{StaticResource SecondaryButton}" Padding="4,2" FontSize="10" Margin="2,0" Click="ToggleLayerLock_Click" Tag="{Binding}">
+                                            <Button Style="{StaticResource SecondaryButton}" Height="30" Padding="2" FontSize="11" Margin="2,0" Click="ToggleLayerLock_Click" Tag="{Binding}">
                                                 <Button.Content>
                                                     <TextBlock>
                                                         <TextBlock.Style>
@@ -633,9 +651,9 @@
                                                 </Button.Content>
                                                 <Button.ToolTip><TextBlock Text="锁定/解锁位置"/></Button.ToolTip>
                                             </Button>
-                                            <Button Content="▲" Style="{StaticResource SecondaryButton}" Padding="4,2" FontSize="10" Margin="2,0" Click="MoveLayerUp_Click" Tag="{Binding}"/>
-                                            <Button Content="▼" Style="{StaticResource SecondaryButton}" Padding="4,2" FontSize="10" Margin="2,0" Click="MoveLayerDown_Click" Tag="{Binding}"/>
-                                        </StackPanel>
+                                            <Button Content="▲" Style="{StaticResource SecondaryButton}" Height="30" Padding="2" FontSize="11" Margin="2,0" Click="MoveLayerUp_Click" Tag="{Binding}"/>
+                                            <Button Content="▼" Style="{StaticResource SecondaryButton}" Height="30" Padding="2" FontSize="11" Margin="2,0" Click="MoveLayerDown_Click" Tag="{Binding}"/>
+                                        </UniformGrid>
                                     </Grid>
                                 </Border>
                             </DataTemplate>

@@ -231,7 +231,7 @@ public partial class MainWindow : Window
         }
         else if (target == "Wallpaper")
         {
-            _wallpapersView.Value.EnsureLoaded();
+            _wallpapersView.Value.RefreshData();
         }
     }
 

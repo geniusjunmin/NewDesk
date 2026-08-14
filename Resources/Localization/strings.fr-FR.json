@@ -417,6 +417,7 @@
     "解锁成功":  "Débloqué avec succès",
     "解锁密码库":  "Déverrouiller le coffre-fort de mots de passe",
     "解锁失败: {0}":  "Échec du déverrouillage : {0}",
+    "主密码错误，无法解锁。":  "Le mot de passe principal est incorrect. Impossible de déverrouiller le coffre.",
     "界面语言":  "langue de l\u0027interface",
     "今日待办":  "La chose à faire aujourd\u0027hui",
     "今天":  "aujourd\u0027hui",

@@ -417,6 +417,7 @@
     "解锁成功":  "Erfolgreich entsperrt",
     "解锁密码库":  "Passwort-Tresor entsperren",
     "解锁失败: {0}":  "Entsperren fehlgeschlagen: {0}",
+    "主密码错误，无法解锁。":  "Das Hauptpasswort ist falsch. Der Tresor konnte nicht entsperrt werden.",
     "界面语言":  "Schnittstellensprache",
     "今日待办":  "Die heutige Aufgabe",
     "今天":  "heute",

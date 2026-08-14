@@ -417,6 +417,7 @@
     "解锁成功":  "Desbloqueado con éxito",
     "解锁密码库":  "Desbloquear bóveda de contraseñas",
     "解锁失败: {0}":  "Error de desbloqueo: {0}",
+    "主密码错误，无法解锁。":  "La contraseña maestra es incorrecta. No se pudo desbloquear la bóveda.",
     "界面语言":  "idioma de la interfaz",
     "今日待办":  "La tarea de hoy",
     "今天":  "hoy",
