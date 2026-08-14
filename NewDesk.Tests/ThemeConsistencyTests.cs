@@ -1,4 +1,7 @@
 using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using NewDesk.Services;
 using Xunit;
 
@@ -43,7 +46,8 @@ public sealed class ThemeConsistencyTests
         string[] controlsThatMustBeStyled =
         [
             "Button", "CheckBox", "RadioButton", "ListView", "ListViewItem", "GridViewColumnHeader",
-            "TabControl", "TabItem", "ContextMenu", "MenuItem", "DatePicker",
+            "TabControl", "TabItem", "ContextMenu", "MenuItem", "DatePicker", "DatePickerTextBox",
+            "Calendar", "CalendarItem", "CalendarButton", "CalendarDayButton",
             "Slider", "ProgressBar", "ScrollViewer", "ScrollBar", "ToolTip"
         ];
 
@@ -55,6 +59,12 @@ public sealed class ThemeConsistencyTests
         Assert.Contains("<Setter Property=\"MinHeight\" Value=\"34\"/>", controls, StringComparison.Ordinal);
         Assert.Contains("<ControlTemplate TargetType=\"ContextMenu\">", controls, StringComparison.Ordinal);
         Assert.Contains("<ControlTemplate TargetType=\"MenuItem\">", controls, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"PART_Calendar\"", controls, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"PART_MonthView\"", controls, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"PART_YearView\"", controls, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"PART_Watermark\"", controls, StringComparison.Ordinal);
+        Assert.Contains("DynamicResource InputBackground", controls, StringComparison.Ordinal);
+        Assert.Contains("DynamicResource SurfaceBackground", controls, StringComparison.Ordinal);
         Assert.Contains("CornerRadius=\"10\"", controls, StringComparison.Ordinal);
     }
 
@@ -69,6 +79,46 @@ public sealed class ThemeConsistencyTests
         Assert.Contains("DwmUseImmersiveDarkMode", manager, StringComparison.Ordinal);
         Assert.Contains("ApplyWindowChromeToOpenWindows", manager, StringComparison.Ordinal);
         Assert.Contains("ThemeManager.ApplyWindowChrome(window)", app, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DatePickerTemplate_ProvidesAllInteractiveCalendarParts()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var dictionary = (ResourceDictionary)Application.LoadComponent(
+                    new Uri("/NewDesk;component/Themes/Controls.xaml", UriKind.Relative));
+                var picker = new DatePicker { Style = Assert.IsType<Style>(dictionary[typeof(DatePicker)]) };
+                picker.ApplyTemplate();
+
+                Assert.IsType<DatePickerTextBox>(picker.Template.FindName("PART_TextBox", picker));
+                Button openButton = Assert.IsType<Button>(picker.Template.FindName("PART_Button", picker));
+                Calendar calendar = Assert.IsType<Calendar>(picker.Template.FindName("PART_Calendar", picker));
+                calendar.ApplyTemplate();
+                CalendarItem item = Assert.IsType<CalendarItem>(calendar.Template.FindName("PART_CalendarItem", calendar));
+                item.ApplyTemplate();
+
+                Assert.NotNull(item.Template.FindName("PART_PreviousButton", item));
+                Assert.NotNull(item.Template.FindName("PART_HeaderButton", item));
+                Assert.NotNull(item.Template.FindName("PART_NextButton", item));
+                Assert.NotNull(item.Template.FindName("PART_MonthView", item));
+                Assert.NotNull(item.Template.FindName("PART_YearView", item));
+
+                openButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.True(picker.IsDropDownOpen);
+                DateTime selected = new(2026, 8, 15);
+                calendar.SelectedDate = selected;
+                Assert.Equal(selected, picker.SelectedDate);
+            }
+            catch (Exception ex) { failure = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
     }
 
     [Fact]
