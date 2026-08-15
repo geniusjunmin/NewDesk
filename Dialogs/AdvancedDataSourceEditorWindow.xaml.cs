@@ -1,4 +1,5 @@
 using System.Text;
+using System.Windows.Input;
 using System.Windows;
 using System.Windows.Controls;
 using NewDesk.Models;
@@ -11,6 +12,7 @@ namespace NewDesk.Dialogs;
 public partial class AdvancedDataSourceEditorWindow : Window
 {
     private readonly DynamicDataSource _original;
+    private CancellationTokenSource? _analysisCancellation;
     public DynamicDataSource? ResultSource { get; private set; }
 
     public AdvancedDataSourceEditorWindow(DynamicDataSource? source = null)
@@ -32,6 +34,7 @@ public partial class AdvancedDataSourceEditorWindow : Window
         RuleTextBox.Text = recipe.ExtractionKind switch
         {
             DynamicDataExtractionKind.JsonPath => recipe.JsonPath,
+            DynamicDataExtractionKind.XmlPath => recipe.XmlPath,
             DynamicDataExtractionKind.Regex => recipe.RegexPattern,
             DynamicDataExtractionKind.CssText or DynamicDataExtractionKind.CssAttribute => string.Join(Environment.NewLine, recipe.CssSelectors),
             _ => string.Empty
@@ -45,6 +48,7 @@ public partial class AdvancedDataSourceEditorWindow : Window
         RefreshTextBox.Text = source.RefreshIntervalMinutes.ToString();
         CacheTextBox.Text = source.CacheTtlMinutes.ToString();
         UpdateAcquisitionPanels(recipe.AcquisitionKind);
+        UpdateExtractionPanels(recipe.ExtractionKind);
     }
 
     private void AcquisitionComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -56,6 +60,114 @@ public partial class AdvancedDataSourceEditorWindow : Window
     private void UpdateAcquisitionPanels(DynamicDataAcquisitionKind kind)
     {
         RequestPanel.Visibility = Visibility.Visible;
+    }
+
+    private void ExtractionComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        UpdateExtractionPanels(ReadEnumTag(ExtractionComboBox, DynamicDataExtractionKind.Raw));
+    }
+
+    private void UpdateExtractionPanels(DynamicDataExtractionKind kind)
+    {
+        AttributePanel.Visibility = kind == DynamicDataExtractionKind.CssAttribute
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private async void AnalyzeButton_Click(object sender, RoutedEventArgs e) => await AnalyzeResponseAsync();
+
+    private async void UrlTextBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        await AnalyzeResponseAsync();
+    }
+
+    private async Task AnalyzeResponseAsync()
+    {
+        ErrorBorder.Visibility = Visibility.Collapsed;
+        AnalysisPanel.Visibility = Visibility.Collapsed;
+        if (!Uri.TryCreate(UrlTextBox.Text.Trim(), UriKind.Absolute, out Uri? uri) ||
+            uri.Scheme is not ("http" or "https"))
+        {
+            ShowError("请先输入有效的 HTTP 或 HTTPS 数据链接。");
+            return;
+        }
+
+        _analysisCancellation?.Cancel();
+        _analysisCancellation?.Dispose();
+        _analysisCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        AnalyzeButton.IsEnabled = false;
+        AnalyzeButton.Content = LocalizationService.Translate("正在分析…");
+        try
+        {
+            DynamicDataSource source = BuildRequestSource();
+            OperationResult<ApiResponseInspectionResult> result = await DynamicDataService.InspectHttpResponseAsync(
+                source,
+                _analysisCancellation.Token);
+            if (!result.IsSuccess || result.Value == null)
+            {
+                ShowError($"分析失败：{result.Message}");
+                return;
+            }
+
+            ApiResponseInspectionResult inspection = result.Value;
+            ResponseTypeText.Text = inspection.FormatName;
+            ResponseTree.ItemsSource = inspection.Fields;
+            RawPreviewTextBox.Text = inspection.RawPreview;
+            SelectedFieldBorder.Visibility = Visibility.Collapsed;
+            AnalysisHintText.Text = inspection.Fields.Count == 0
+                ? LocalizationService.Translate("没有发现可点选字段，可使用原始响应或手动规则。")
+                : LocalizationService.Translate("单击一个字段即可使用");
+            AnalysisPanel.Visibility = Visibility.Visible;
+        }
+        catch (OperationCanceledException)
+        {
+            ShowError("分析超时，请检查链接或网络后重试。");
+        }
+        catch (FormatException ex)
+        {
+            ShowError(ex.Message);
+        }
+        finally
+        {
+            AnalyzeButton.IsEnabled = true;
+            AnalyzeButton.Content = LocalizationService.Translate("分析并选择字段");
+        }
+    }
+
+    private DynamicDataSource BuildRequestSource()
+    {
+        Dictionary<string, string> headers = ParseMap(HeadersTextBox.Text, "普通 Header");
+        Dictionary<string, string> secretHeaders = ParseMap(SecretHeadersTextBox.Text, "秘密 Header 引用");
+        return new DynamicDataSource
+        {
+            Name = NameTextBox.Text.Trim(),
+            Url = UrlTextBox.Text.Trim(),
+            Method = "GET",
+            Headers = headers,
+            SecretHeaders = secretHeaders,
+            Recipe = new DynamicExtractionRecipe
+            {
+                AcquisitionKind = DynamicDataAcquisitionKind.HttpApi,
+                ExtractionKind = DynamicDataExtractionKind.Raw,
+                RequestUrl = UrlTextBox.Text.Trim(),
+                Method = "GET"
+            }
+        };
+    }
+
+    private void ResponseTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (e.NewValue is not ApiResponseField { IsSelectable: true } field) return;
+        SelectTag(AcquisitionComboBox, DynamicDataAcquisitionKind.HttpApi.ToString());
+        SelectTag(ExtractionComboBox, field.ExtractionKind.ToString());
+        RuleTextBox.Text = field.Rule;
+        UpdateExtractionPanels(field.ExtractionKind);
+        SelectedFieldText.Text = $"{LocalizationService.Translate("已选择")}：{field.Name} = {field.Preview}";
+        SelectedRuleText.Text = $"{LocalizationService.Translate("提取规则")}：{field.Rule}";
+        SelectedFieldBorder.Visibility = Visibility.Visible;
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
@@ -74,6 +186,7 @@ public partial class AdvancedDataSourceEditorWindow : Window
                 RequestUrl = UrlTextBox.Text.Trim(),
                 Method = "GET",
                 JsonPath = extraction == DynamicDataExtractionKind.JsonPath ? RuleTextBox.Text.Trim() : null,
+                XmlPath = extraction == DynamicDataExtractionKind.XmlPath ? RuleTextBox.Text.Trim() : null,
                 RegexPattern = extraction == DynamicDataExtractionKind.Regex ? RuleTextBox.Text.Trim() : null,
                 CssSelectors = extraction is DynamicDataExtractionKind.CssText or DynamicDataExtractionKind.CssAttribute
                     ? Lines(RuleTextBox.Text)
@@ -166,5 +279,11 @@ public partial class AdvancedDataSourceEditorWindow : Window
             result[line[..separator].Trim()] = line[(separator + 1)..].Trim();
         }
         return result;
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorText.Text = message;
+        ErrorBorder.Visibility = Visibility.Visible;
     }
 }

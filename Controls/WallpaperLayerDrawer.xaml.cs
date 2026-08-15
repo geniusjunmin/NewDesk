@@ -94,6 +94,7 @@ public partial class WallpaperLayerDrawer : UserControl
         "LunarDate" => "农历",
         "DayOfWeek" => "星期",
         "DataSource" => string.IsNullOrWhiteSpace(element.Text) ? "动态信息" : FriendlyText(element.Text),
+        "Api" => "旧版 API · " + FriendlyText(element.Text),
         _ => string.IsNullOrWhiteSpace(element.Text) ? "文字" : element.Text
     };
 

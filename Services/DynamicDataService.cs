@@ -76,6 +76,7 @@ public static class DynamicDataService
             {
                 string json = File.ReadAllText(path);
                 _sources = JsonSerializer.Deserialize<List<DynamicDataSource>>(json) ?? GetDefaultPresets();
+                bool requiresSave = false;
                 // Generated-text sources from older releases are intentionally ignored.
                 // Numeric checks preserve compatibility without retaining the removed
                 // enum members or network implementation.
@@ -83,8 +84,11 @@ public static class DynamicDataService
                         (int)source.Type == 1 ||
                         source.Recipe != null && (int)source.Recipe.AcquisitionKind == 3) > 0)
                 {
-                    SaveSources(_sources);
+                    requiresSave = true;
                 }
+                foreach (DynamicDataSource source in _sources)
+                    requiresSave |= DynamicValuePresentationService.EnsureCachedPreviewHasAffixes(source);
+                if (requiresSave) SaveSources(_sources);
             }
             else
             {
@@ -141,6 +145,7 @@ public static class DynamicDataService
         {
             foreach (var src in sources)
             {
+                DynamicValuePresentationService.EnsureCachedPreviewHasAffixes(src);
                 var keysToMove = src.Headers.Keys.Where(k => SensitiveHeaders.Contains(k)).ToList();
                 foreach (var k in keysToMove)
                 {
@@ -234,6 +239,50 @@ public static class DynamicDataService
             return DynamicFetchResult.Failed(testResult.Error, rawContent: testResult.RawContent);
 
         return DynamicFetchResult.Succeeded(testResult.Value, testResult.RawContent);
+    }
+
+    public static async Task<OperationResult<ApiResponseInspectionResult>> InspectHttpResponseAsync(
+        DynamicDataSource source,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            DynamicExtractionRecipe configured = LegacyDynamicDataRecipeAdapter.Resolve(source);
+            var requestRecipe = new DynamicExtractionRecipe
+            {
+                AcquisitionKind = DynamicDataAcquisitionKind.HttpApi,
+                ExtractionKind = DynamicDataExtractionKind.Raw,
+                RequestUrl = configured.RequestUrl,
+                Method = configured.Method
+            };
+            DynamicExtractionRecipeValidationResult validation = DynamicExtractionRecipeValidator.Validate(
+                requestRecipe,
+                allowLegacyPost: source.Recipe == null);
+            if (!validation.IsValid)
+                return OperationResult<ApiResponseInspectionResult>.Fail(string.Join(" ", validation.Errors));
+
+            EndpointSecurityPolicy.ValidateEndpoint(requestRecipe.RequestUrl, source.SecretHeaders.Count > 0);
+            using var request = CreateHttpRequest(source, requestRecipe);
+            using HttpResponseMessage response = HttpSenderOverride != null
+                ? await HttpSenderOverride(request)
+                : await HttpClient.SendAsync(request, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength > 4 * 1024 * 1024L)
+                return OperationResult<ApiResponseInspectionResult>.Fail("响应内容超过 4 MB，无法安全预览。");
+            string content = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (content.Length > 4 * 1024 * 1024)
+                return OperationResult<ApiResponseInspectionResult>.Fail("响应内容超过 4 MB，无法安全预览。");
+            return OperationResult<ApiResponseInspectionResult>.Success(
+                ApiResponseInspector.Inspect(content, response.Content.Headers.ContentType?.MediaType));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return OperationResult<ApiResponseInspectionResult>.Fail(ex.Message, ex);
+        }
     }
 
     public static async Task<DynamicDataTestResult> TestSourceAsync(
@@ -332,6 +381,13 @@ public static class DynamicDataService
             return ExtractionResult.Fail($"JsonPath extraction failed for rule '{rule}'.");
         }
 
+        if (extractionType is "XmlPath" or "XPath" or "Xml")
+        {
+            return ApiResponseInspector.TryExtractXml(rawContent, rule, out string val)
+                ? ExtractionResult.Success(val)
+                : ExtractionResult.Fail($"XPath extraction failed for rule '{rule}'.");
+        }
+
         if (extractionType == "Regex")
         {
             try
@@ -360,7 +416,14 @@ public static class DynamicDataService
         {
             DynamicDataExtractionKind.Raw => ExtractionResult.Success(rawContent),
             DynamicDataExtractionKind.JsonPath => Extract(rawContent, "JsonPath", recipe.JsonPath ?? string.Empty),
+            DynamicDataExtractionKind.XmlPath => Extract(rawContent, "XmlPath", recipe.XmlPath ?? string.Empty),
             DynamicDataExtractionKind.Regex => Extract(rawContent, "Regex", recipe.RegexPattern ?? string.Empty),
+            DynamicDataExtractionKind.CssText => ApiResponseInspector.TryExtractHtml(rawContent, recipe.CssSelectors, null, out string text)
+                ? ExtractionResult.Success(text)
+                : ExtractionResult.Fail("CSS 选择器未找到可用文字。"),
+            DynamicDataExtractionKind.CssAttribute => ApiResponseInspector.TryExtractHtml(rawContent, recipe.CssSelectors, recipe.AttributeName, out string attribute)
+                ? ExtractionResult.Success(attribute)
+                : ExtractionResult.Fail("CSS 选择器未找到可用属性。"),
             _ => ExtractionResult.Fail($"{recipe.ExtractionKind} 不能用于 HTTP API 响应提取。")
         };
     }

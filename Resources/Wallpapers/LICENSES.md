@@ -21,10 +21,10 @@ NASA names, identifiers, insignia, and logotypes are not used by these assets an
 
 ## Original generated wallpapers
 
-The following images were generated specifically for the NewDesk project on 2026-08-12 and are released by the project owner under CC0 1.0 to the extent permitted by law:
+The following images were generated specifically for the NewDesk project on 2026-08-12 and 2026-08-14 and are released by the project owner under CC0 1.0 to the extent permitted by law:
 
 - `anime-sky-city.jpg`: original anime-inspired traveler and futuristic valley; no existing character, franchise, logo, or trademark was requested.
-- `person-alpine-dawn.jpg`: fictional, non-identifiable adult seen from behind at an alpine lake; no real person, celebrity, brand, or landmark was requested.
+- `person-alpine-dawn.jpg`: regenerated on 2026-08-14 as a cinematic alpine-lake sunrise with a fictional, non-identifiable adult in subtle profile; no real person, celebrity, brand, text, or landmark was requested.
 - `abstract-neon-flow.jpg`: original abstract translucent ribbons over a navy background; no logo, text, or brand language was requested.
 - `ink-mountain-dawn.jpg`: original contemporary ink-wash mountain scene; no named artist, existing artwork, calligraphy, seal, or text was requested.
 

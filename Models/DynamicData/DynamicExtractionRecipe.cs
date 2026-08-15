@@ -14,6 +14,7 @@ public enum DynamicDataExtractionKind
 {
     Raw,
     JsonPath,
+    XmlPath,
     CssText,
     CssAttribute,
     Regex
@@ -44,6 +45,7 @@ public sealed class DynamicExtractionRecipe
     public string RequestUrl { get; set; } = string.Empty;
     public string Method { get; set; } = "GET";
     public string? JsonPath { get; set; }
+    public string? XmlPath { get; set; }
     public List<string> CssSelectors { get; set; } = [];
     public string? AttributeName { get; set; }
     public string? RegexPattern { get; set; }

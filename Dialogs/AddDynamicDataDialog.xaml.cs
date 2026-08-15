@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using NewDesk.Services.Tutorials;
 
 namespace NewDesk.Dialogs;
 
@@ -18,6 +19,7 @@ public partial class AddDynamicDataDialog : Window
     public AddDynamicDataDialog()
     {
         InitializeComponent();
+        Loaded += (_, _) => TutorialEventHub.Publish(TutorialEvents.DynamicAddDialogOpened);
     }
 
     private void ChoiceButton_Click(object sender, RoutedEventArgs e)
@@ -27,6 +29,8 @@ public partial class AddDynamicDataDialog : Window
             return;
 
         SelectedChoice = choice;
+        if (choice == AddDynamicDataChoice.WebSelection)
+            TutorialEventHub.Publish(TutorialEvents.DynamicWebSelectionChosen);
         DialogResult = true;
         Close();
     }

@@ -19,6 +19,7 @@ using NewDesk.Controls;
 using NewDesk.Models;
 using NewDesk.Models.DynamicData;
 using NewDesk.Services;
+using NewDesk.Services.Tutorials;
 using NewDesk.Services.DynamicData;
 using NewDesk.Views;
 
@@ -26,6 +27,8 @@ namespace NewDesk;
 
 public partial class WallpaperEditorWindow : Window
 {
+    public bool HasSavedChanges { get; private set; }
+
     private List<WallpaperState> _wallpapers = new();
     private WallpaperState? _currentWallpaper;
     private TextElementState? _selectedElement;
@@ -70,16 +73,18 @@ public partial class WallpaperEditorWindow : Window
     private TextBox? _inlineTextEditor;
     private TextElementState? _inlineEditingElement;
     private bool _endingInlineTextEdit;
+    private readonly Guid? _initialElementId;
     internal int RenderCanvasCallCount { get; private set; }
 
-    public WallpaperEditorWindow() : this(null)
+    public WallpaperEditorWindow() : this(null, null)
     {
     }
 
-    public WallpaperEditorWindow(WallpaperState? wallpaperState = null)
+    public WallpaperEditorWindow(WallpaperState? wallpaperState = null, Guid? initialElementId = null)
     {
         InitializeComponent();
         _currentWallpaper = wallpaperState;
+        _initialElementId = initialElementId;
 
         _undoManager.StateChanged += UndoManager_StateChanged;
 
@@ -152,6 +157,17 @@ public partial class WallpaperEditorWindow : Window
             {
                 UpdateEmptyState();
             }
+            if (_initialElementId.HasValue && _currentWallpaper != null)
+            {
+                TextElementState? initialElement = _currentWallpaper.TextElements.FirstOrDefault(element => element.Id == _initialElementId.Value);
+                if (initialElement != null)
+                {
+                    SelectElement(initialElement);
+                    _editorSession?.GoToStep(WallpaperWizardStep.Style);
+                    _showWizardQuickStyle = false;
+                    UpdateWizardUi();
+                }
+            }
         }
         catch (Exception ex)
         {
@@ -160,6 +176,7 @@ public partial class WallpaperEditorWindow : Window
         finally
         {
             _isInitializing = false;
+            TutorialEventHub.Publish(TutorialEvents.WallpaperEditorOpened);
         }
     }
 
@@ -189,7 +206,13 @@ public partial class WallpaperEditorWindow : Window
 
         WallpaperListBox.ItemsSource = null;
         WallpaperListBox.ItemsSource = filtered;
-        WallpaperCountText.Text = $"共 {_wallpapers.Count} 张壁纸";
+        bool hasSearch = !string.IsNullOrEmpty(search);
+        WallpaperSearchEmptyState.Visibility = hasSearch && filtered.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        WallpaperCountText.Text = hasSearch
+            ? $"找到 {filtered.Count} 张，共 {_wallpapers.Count} 张"
+            : $"共 {_wallpapers.Count} 张壁纸";
 
         UpdateEmptyState();
     }
@@ -303,7 +326,7 @@ public partial class WallpaperEditorWindow : Window
         AdvancedCanvasAlignmentTools.Visibility = wizard ? Visibility.Collapsed : Visibility.Visible;
         WizardCanvasTools.Visibility = wizard ? Visibility.Visible : Visibility.Collapsed;
         if (wizard) SetWizardRightPanelCollapsed(_isWizardRightPanelCollapsed);
-        else EditorRightColumn.Width = new GridLength(300);
+        else EditorRightColumn.Width = new GridLength(320);
         if (!wizard)
         {
             WizardSuggestionCard.Visibility = Visibility.Collapsed;
@@ -620,6 +643,8 @@ public partial class WallpaperEditorWindow : Window
             _desktopCheckpoint = candidateCheckpoint;
             _checkpointPreviousWallpaperName = beforeSettings.CurrentWallpaperName;
             ToastManager.Show("应用成功", $"“{_currentWallpaper.Name}”已设为当前 Windows 桌面壁纸。", ToastType.Success);
+            TutorialEventHub.Publish(TutorialEvents.WallpaperApplied,
+                new Dictionary<string, string> { ["WallpaperName"] = _currentWallpaper.Name });
             UpdateWizardUi();
         }
         catch (Exception ex)
@@ -709,7 +734,7 @@ public partial class WallpaperEditorWindow : Window
     {
         _isWizardRightPanelCollapsed = collapsed;
         bool wizard = _editorSession?.Mode == WallpaperEditorMode.Wizard;
-        EditorRightColumn.Width = collapsed && wizard ? new GridLength(0) : new GridLength(300);
+        EditorRightColumn.Width = collapsed && wizard ? new GridLength(0) : new GridLength(320);
         WizardRightPanel.Visibility = wizard && !collapsed ? Visibility.Visible : Visibility.Collapsed;
         if (collapsed) WizardLayerDrawer.Visibility = Visibility.Collapsed;
         WizardRightPanelToggleButton.Content = collapsed ? "展开设置" : "收起设置";
@@ -1270,6 +1295,11 @@ public partial class WallpaperEditorWindow : Window
     private void WizardElementContextPanel_ChangeDynamicRequested(object? sender, EventArgs e)
     {
         if (_selectedElement == null) return;
+        if (LegacyWallpaperApiService.IsLegacyApi(_selectedElement))
+        {
+            ConfigureDynamicElementButton_Click(sender ?? WizardElementContextPanel, new RoutedEventArgs());
+            return;
+        }
         var dialog = new DynamicDataSourcePickerDialog { Owner = this };
         if (dialog.ShowDialog() != true || dialog.SelectedDataSource == null) return;
         PushUndoSnapshot();
@@ -1559,6 +1589,11 @@ public partial class WallpaperEditorWindow : Window
     {
         string text = WallpaperTextRenderer.ResolveElementText(element, _previewRenderContext);
         TextBlock textBlock = WallpaperElementVisualFactory.CreateTextBlock(element, text);
+        if (string.Equals(element.DynamicType, "DataSource", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(element.DataSourceId))
+        {
+            TutorialTarget.SetId(textBlock, "wallpaper.element.dynamic");
+            TutorialTarget.SetContextId(textBlock, element.DataSourceId);
+        }
         LocalizationService.SetExclude(textBlock, true);
         return textBlock;
     }
@@ -1737,13 +1772,22 @@ public partial class WallpaperEditorWindow : Window
             if (_selectedElement == null)
             {
                 SelectedElementTag.Text = "● 未选中任何元素";
+                DeleteElementButton.IsEnabled = false;
                 ContentTextBox.Text = "";
                 PositionXTextBox.Text = "0";
                 PositionYTextBox.Text = "0";
                 DynamicDataPropertiesCard.Visibility = Visibility.Collapsed;
+                bool editMode = EditTabRadio?.IsChecked != false;
+                PropertiesScrollViewer.Visibility = Visibility.Collapsed;
+                EmptyPropertiesState.Visibility = editMode ? Visibility.Visible : Visibility.Collapsed;
                 return;
             }
 
+            DeleteElementButton.IsEnabled = true;
+            EmptyPropertiesState.Visibility = Visibility.Collapsed;
+            PropertiesScrollViewer.Visibility = EditTabRadio?.IsChecked != false
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             SelectedElementTag.Text = $"● {_selectedElement.Text}";
 
             FontFamilyComboBox.SelectedItem = _selectedElement.FontFamily;
@@ -2077,6 +2121,7 @@ public partial class WallpaperEditorWindow : Window
             var res = WallpaperService.SaveWallpapers(_wallpapers);
             if (res.IsSuccess)
             {
+                HasSavedChanges = true;
                 Guid? selectedId = _selectedElement?.Id;
                 if (_editorSession != null)
                 {
@@ -2102,6 +2147,8 @@ public partial class WallpaperEditorWindow : Window
                     string.Equals(currentSettings.CurrentWallpaperName, _currentWallpaper.Name, StringComparison.Ordinal))
                     WallpaperService.StartAutoRefresh(_currentWallpaper);
                 ToastManager.Show("保存成功", "壁纸配置已保存！", ToastType.Success);
+                TutorialEventHub.Publish(TutorialEvents.WallpaperSaved,
+                    new Dictionary<string, string> { ["WallpaperName"] = _currentWallpaper?.Name ?? string.Empty });
                 return true;
             }
             throw res.Exception ?? new IOException(res.Message);
@@ -2153,6 +2200,8 @@ public partial class WallpaperEditorWindow : Window
                 SettingsService.SaveSettings(settings);
                 WallpaperService.StartAutoRefresh(_currentWallpaper);
                 ToastManager.Show("应用成功", $"“{_currentWallpaper.Name}”已成功设为当前 Windows 桌面壁纸。", ToastType.Success);
+                TutorialEventHub.Publish(TutorialEvents.WallpaperApplied,
+                    new Dictionary<string, string> { ["WallpaperName"] = _currentWallpaper.Name });
             }
             else
             {
@@ -2434,15 +2483,17 @@ public partial class WallpaperEditorWindow : Window
 
     private void TabRadio_Checked(object sender, RoutedEventArgs e)
     {
-        if (PropertiesScrollViewer == null || LayersPanelContainer == null) return;
+        if (PropertiesScrollViewer == null || LayersPanelContainer == null || EmptyPropertiesState == null) return;
         if (EditTabRadio.IsChecked == true)
         {
-            PropertiesScrollViewer.Visibility = Visibility.Visible;
+            PropertiesScrollViewer.Visibility = _selectedElement == null ? Visibility.Collapsed : Visibility.Visible;
+            EmptyPropertiesState.Visibility = _selectedElement == null ? Visibility.Visible : Visibility.Collapsed;
             LayersPanelContainer.Visibility = Visibility.Collapsed;
         }
         else
         {
             PropertiesScrollViewer.Visibility = Visibility.Collapsed;
+            EmptyPropertiesState.Visibility = Visibility.Collapsed;
             LayersPanelContainer.Visibility = Visibility.Visible;
             UpdateLayersList();
         }
@@ -2622,6 +2673,12 @@ public partial class WallpaperEditorWindow : Window
     private void WallpaperSearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         FilterWallpaperList();
+    }
+
+    private void ClearWallpaperSearchButton_Click(object sender, RoutedEventArgs e)
+    {
+        WallpaperSearchTextBox.Clear();
+        WallpaperSearchTextBox.Focus();
     }
 
     private void RotationSettings_Changed(object sender, RoutedEventArgs e)

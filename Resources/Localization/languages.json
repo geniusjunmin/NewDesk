@@ -1,0 +1,10 @@
+[
+  { "culture": "zh-CN", "nativeName": "简体中文", "flowDirection": "LTR" },
+  { "culture": "zh-TW", "nativeName": "繁體中文", "flowDirection": "LTR" },
+  { "culture": "en-US", "nativeName": "English", "flowDirection": "LTR" },
+  { "culture": "ja-JP", "nativeName": "日本語", "flowDirection": "LTR" },
+  { "culture": "ko-KR", "nativeName": "한국어", "flowDirection": "LTR" },
+  { "culture": "fr-FR", "nativeName": "Français", "flowDirection": "LTR" },
+  { "culture": "de-DE", "nativeName": "Deutsch", "flowDirection": "LTR" },
+  { "culture": "es-ES", "nativeName": "Español", "flowDirection": "LTR" }
+]

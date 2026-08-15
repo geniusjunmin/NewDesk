@@ -43,6 +43,14 @@ public sealed class WallpaperWizardTests
     }
 
     [Fact]
+    public void DataSourcePickerKeepsAnExplicitlyEmptySourceListEmpty()
+    {
+        List<DynamicDataSourcePickerItem> items = DynamicDataSourcePickerDialog.CreateItems([]);
+
+        Assert.Empty(items);
+    }
+
+    [Fact]
     public void WizardAndAdvancedUseSameElementCollection()
     {
         var session = new WallpaperEditorSession(new WallpaperState());

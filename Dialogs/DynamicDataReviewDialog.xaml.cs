@@ -4,6 +4,7 @@ using NewDesk.Models;
 using NewDesk.Models.DynamicData;
 using NewDesk.Services;
 using NewDesk.Services.DynamicData;
+using NewDesk.Services.Tutorials;
 
 namespace NewDesk.Dialogs;
 
@@ -68,11 +69,23 @@ public partial class DynamicDataReviewDialog : Window
         if (!_initialized) return;
         _formatEdited = true;
         UpdatePreview();
+        string value = (FormatComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? string.Empty;
+        TutorialEventHub.Publish(TutorialEvents.ReviewFormatChanged,
+            new Dictionary<string, string> { ["Value"] = value });
+        if (ReferenceEquals(sender, PrefixTextBox))
+            TutorialEventHub.Publish(TutorialEvents.ReviewPrefixChanged,
+                new Dictionary<string, string> { ["Prefix"] = PrefixTextBox.Text ?? string.Empty });
     }
 
     private void RefreshComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_initialized) _refreshEdited = true;
+        if (_initialized)
+        {
+            _refreshEdited = true;
+            string minutes = (RefreshComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? string.Empty;
+            TutorialEventHub.Publish(TutorialEvents.ReviewRefreshChanged,
+                new Dictionary<string, string> { ["Minutes"] = minutes });
+        }
     }
 
     private void UpdateCandidate()
@@ -184,6 +197,7 @@ public partial class DynamicDataReviewDialog : Window
                 source.TransformScript = string.Empty;
                 FormattingFallbackApplied = true;
             }
+            DynamicValuePresentationService.RefreshCachedPreview(source, candidate.DisplayValue);
         }
         else
         {
@@ -191,6 +205,7 @@ public partial class DynamicDataReviewDialog : Window
         }
         ResultSource = source;
         AddToDesktop = addToDesktop;
+        TutorialEventHub.Publish(TutorialEvents.ReviewSaved);
         DialogResult = true;
         Close();
     }

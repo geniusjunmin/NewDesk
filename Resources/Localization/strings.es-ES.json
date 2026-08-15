@@ -372,6 +372,7 @@
     "关闭图层":  "Desactivar capa",
     "关闭主窗口时":  "Al cerrar la ventana principal",
     "关于 NewDesk、快捷键指南与开发者反馈":  "Acerca de NewDesk, guías de acceso directo y comentarios de los desarrolladores",
+    "关于 NewDesk、快捷键指南与教程中心":  "Acerca de NewDesk, atajos de teclado y tutoriales",
     "管理":  "gestión",
     "管理壁纸图库，添加自定义桌面元素，并开启动态轮播":  "Administre la galería de fondos de pantalla, agregue elementos de escritorio personalizados y habilite carruseles dinámicos",
     "管理并自动轮播高清壁纸":  "Administra y rota automáticamente fondos de pantalla HD",
@@ -417,6 +418,7 @@
     "解锁成功":  "Desbloqueado con éxito",
     "解锁密码库":  "Desbloquear bóveda de contraseñas",
     "解锁失败: {0}":  "Error de desbloqueo: {0}",
+    "主密码错误，无法解锁。":  "La contraseña maestra es incorrecta. No se pudo desbloquear la bóveda.",
     "界面语言":  "idioma de la interfaz",
     "今日待办":  "La tarea de hoy",
     "今天":  "hoy",
@@ -950,5 +952,11 @@
     "找不到匹配的密码":  "No se encontraron contraseñas",
     "尝试其他关键词或清除搜索条件。":  "Prueba otra palabra clave o borra la búsqueda.",
     "清除搜索":  "Borrar búsqueda",
-    "双击任意记录可快速编辑":  "Haz doble clic en cualquier entrada para editarla"
+    "双击任意记录可快速编辑":  "Haz doble clic en cualquier entrada para editarla",
+    "? 教程":"? Tutorial","{0} / {1} 个教程完成":"{0} de {1} tutoriales completados","📘 教程中心":"📘 Centro de tutoriales","查看步骤":"Ver pasos","从基础操作开始，在真实界面中逐步学习 NewDesk。":"Aprende NewDesk paso a paso en la interfaz real.","打开教程中心":"Abrir centro de tutoriales","教程步骤":"Pasos del tutorial","教程中心":"Centro de tutoriales","上一步":"Anterior","搜索教程":"Buscar tutoriales","跳过":"Omitir","退出教程":"Salir del tutorial","完成上面的操作后自动继续":"Completa la acción anterior para continuar automáticamente","在真实界面中一步一步学习 NewDesk。教程会等待实际操作成功后再继续。":"Aprende NewDesk paso a paso en la interfaz real. El tutorial espera a que cada acción se complete.","重试":"Reintentar","还没有动态信息":"Aún no hay información dinámica","请先添加动态信息，再将它添加到壁纸。":"Primero añade información dinámica y después agrégala al fondo de pantalla.","·  来源：":"·  Fuente: ","{API数据}":"{Datos API}","壁纸中的旧版 API":"API heredadas en fondos de pantalla","地址未配置":"Dirección no configurada","旧版 API":"API heredada","旧版 API ·":"API heredada ·","迁移 / 编辑":"Migrar / Editar","确定从壁纸“{0}”中删除“{1}”吗？":"¿Eliminar \"{1}\" del fondo \"{0}\"?","删除旧 API":"Eliminar API heredada","删除旧版 API 元素":"Eliminar elemento API heredado","所在壁纸：":"Fondo: ","这些 API 配置直接保存在壁纸元素中，不属于上方的动态信息列表。可以迁移或删除。":"Estas configuraciones API se guardan directamente en elementos del fondo y no pertenecen a la lista anterior. Puede migrarlas o eliminarlas.","API 数据":"Datos API"
+,"{0} 项":"{0} elementos","单击一个字段即可使用":"Haz clic en un campo para usarlo","分析并选择字段":"Analizar y seleccionar campo","分析失败：{0}":"Error de análisis: {0}","高级请求和提取设置":"Configuración avanzada de solicitud y extracción","秘密 Header 引用（每行 名称=secretId）":"Referencias de cabeceras secretas (un nombre=secretId por línea)","请先输入有效的 HTTP 或 HTTPS 数据链接。":"Introduce primero una URL de datos HTTP o HTTPS válida.","输入链接并分析响应，然后直接点选要显示的数据。JSON、XML、HTML 和纯文本均可识别。":"Introduce una URL, analiza la respuesta y haz clic en los datos que quieras mostrar. Se admiten JSON, XML, HTML y texto sin formato.","数据链接":"URL de datos","提取规则":"Regla de extracción","提取规则（可由上方字段选择自动填写）":"Regla de extracción (se completa desde el campo seleccionado)","响应类型：":"Tipo de respuesta: ","响应预览":"Vista previa de respuesta","已选择":"Seleccionado","正在分析…":"Analizando…"
+,"＋ 添加壁纸":"＋ Añadir fondo","＋ 添加文字":"＋ Añadir texto","＋ 文字":"＋ Texto","✓ 保存并应用到桌面":"✓ Guardar y aplicar al escritorio","1  内容":"1  Contenido","2  字体与颜色":"2  Fuente y color","3  位置与对齐":"3  Posición y alineación","4  文字效果（可选）":"4  Efectos de texto (opcional)","按步骤完成壁纸设计":"Completa el diseño del fondo paso a paso","壁纸库":"Biblioteca de fondos","编辑元素":"Editar elemento","单击画布中的文字，或从顶部添加新内容。":"Haz clic en el texto del lienzo o añade contenido desde la parte superior.","动态数据":"Datos dinámicos","可输入普通文字，也可保留日期或动态数据占位符。":"Escribe texto normal o conserva los marcadores de fecha y datos dinámicos.","轮换与动态更新":"Rotación y actualizaciones dinámicas","切换最终效果预览":"Alternar vista previa final","输入壁纸名称进行筛选":"Introduce un nombre de fondo para filtrar","搜索壁纸":"Buscar fondos","提示：单击选择，拖动调整位置；双击文字可直接编辑":"Consejo: haz clic para seleccionar, arrastra para mover y haz doble clic para editar","添加":"Añadir","添加公历日期":"Añadir fecha","添加内容 → 在画布中选择元素 → 在右侧调整样式":"Añade contenido → selecciónalo en el lienzo → ajusta el estilo a la derecha","添加农历日期":"Añadir fecha lunar","添加星期":"Añadir día de la semana","添加自定义文字":"Añadir texto personalizado","选择要编辑的桌面":"Elige un escritorio para editar","选择一个元素":"Selecciona un elemento","一键排版":"Diseño automático","引导编辑":"Edición guiada","编辑壁纸":"Editar fondo"
+,"预览":"Vista previa","自动排版":"Diseño automático"
+,"没有找到匹配的壁纸":"No hay fondos coincidentes","请换个关键词，或清除搜索条件。":"Prueba otra palabra o borra la búsqueda.","找到 {0} 张，共 {1} 张":"{0} encontrados de {1}"
+,"选择日期":"Elegir fecha"
 }

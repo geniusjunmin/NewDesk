@@ -10,6 +10,7 @@ using NewDesk.Models;
 using NewDesk.Models.DynamicData;
 using NewDesk.Services;
 using NewDesk.Services.DynamicData;
+using NewDesk.Services.Tutorials;
 
 namespace NewDesk.Views;
 
@@ -33,6 +34,67 @@ public partial class DynamicInfoView : UserControl
     {
         _sources = DynamicDataService.LoadSources();
         RefreshCards();
+        RefreshLegacyApiReferences();
+    }
+
+    private void RefreshLegacyApiReferences()
+    {
+        List<LegacyApiCardViewModel> cards = LegacyWallpaperApiService.Find(WallpaperService.LoadWallpapers())
+            .Select(reference => new LegacyApiCardViewModel(
+                reference.Wallpaper.Name,
+                reference.Element.Id,
+                reference.DisplayText,
+                reference.EndpointHost))
+            .ToList();
+        LegacyApiItemsControl.ItemsSource = cards;
+        LegacyApiPanel.Visibility = cards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateEmptyStateVisibility(cards.Count > 0);
+    }
+
+    private void EditLegacyApiButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: LegacyApiCardViewModel card }) return;
+        WallpaperState? wallpaper = WallpaperService.LoadWallpapers().FirstOrDefault(item =>
+            string.Equals(item.Name, card.WallpaperName, StringComparison.Ordinal));
+        if (wallpaper == null) return;
+        new WallpaperEditorWindow(wallpaper, card.ElementId) { Owner = Window.GetWindow(this) }.ShowDialog();
+        LoadSources();
+    }
+
+    private async void DeleteLegacyApiButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: LegacyApiCardViewModel card }) return;
+        var confirm = new ConfirmDialog(
+            "删除旧版 API 元素",
+            $"确定从壁纸“{card.WallpaperName}”中删除“{card.DisplayText}”吗？",
+            isDanger: true) { Owner = Window.GetWindow(this) };
+        if (confirm.ShowDialog() != true) return;
+
+        List<WallpaperState> wallpapers = WallpaperService.LoadWallpapers();
+        if (!LegacyWallpaperApiService.Remove(wallpapers, card.WallpaperName, card.ElementId))
+        {
+            RefreshLegacyApiReferences();
+            return;
+        }
+        OperationResult save = WallpaperService.SaveWallpapers(wallpapers);
+        if (!save.IsSuccess)
+        {
+            ToastManager.Show("删除失败", save.Message, ToastType.Error);
+            return;
+        }
+
+        AppSettings settings = SettingsService.LoadSettings();
+        if (string.Equals(settings.CurrentWallpaperName, card.WallpaperName, StringComparison.Ordinal))
+        {
+            WallpaperState updated = wallpapers.First(item => string.Equals(item.Name, card.WallpaperName, StringComparison.Ordinal));
+            OperationResult applied = await WallpaperService.GenerateAndSetWallpaperAsync(updated);
+            if (!applied.IsSuccess)
+                ToastManager.Show("壁纸刷新失败", applied.Message, ToastType.Warning);
+            else
+                WallpaperService.StartAutoRefresh(updated);
+        }
+        RefreshLegacyApiReferences();
+        ToastManager.Show("已删除", "旧版 API 元素已从壁纸中删除。", ToastType.Success);
     }
 
     private void RefreshCards()
@@ -42,9 +104,14 @@ public partial class DynamicInfoView : UserControl
             .Select(SourceCardViewModel.Create)
             .ToList();
         SourceCardsItemsControl.ItemsSource = cards;
-        bool isEmpty = cards.Count == 0;
-        EmptyStateBorder.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
-        SavedSourcesPanel.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
+        UpdateEmptyStateVisibility(LegacyApiItemsControl.Items.Count > 0);
+    }
+
+    private void UpdateEmptyStateVisibility(bool hasLegacyApis)
+    {
+        bool hasSources = _sources.Count > 0;
+        EmptyStateBorder.Visibility = !hasSources && !hasLegacyApis ? Visibility.Visible : Visibility.Collapsed;
+        SavedSourcesPanel.Visibility = hasSources ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void AddDynamicDataButton_Click(object sender, RoutedEventArgs e)
@@ -52,6 +119,12 @@ public partial class DynamicInfoView : UserControl
         var dialog = new AddDynamicDataDialog { Owner = Window.GetWindow(this) };
         if (dialog.ShowDialog() == true)
             HandleAddChoice(dialog.SelectedChoice);
+    }
+
+    private void TutorialButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new TutorialCenterWindow { Owner = Window.GetWindow(this) };
+        window.ShowDialog();
     }
 
     private void EmptyWebSelectionButton_Click(object sender, RoutedEventArgs e) =>
@@ -232,6 +305,12 @@ public partial class DynamicInfoView : UserControl
         return true;
     }
 
+    internal sealed record LegacyApiCardViewModel(
+        string WallpaperName,
+        Guid ElementId,
+        string DisplayText,
+        string EndpointHost);
+
     private void OpenWebDataPickerReview()
     {
         var picker = new WebDataPickerWindow { Owner = Window.GetWindow(this) };
@@ -251,6 +330,8 @@ public partial class DynamicInfoView : UserControl
             _sources.Remove(source);
             return;
         }
+        TutorialEventHub.Publish(TutorialEvents.DynamicSourceSaved,
+            new Dictionary<string, string> { ["SourceId"] = source.Id });
         if (review.AddToDesktop) AddSourceToDesktop(source);
     }
 
@@ -319,6 +400,13 @@ public partial class DynamicInfoView : UserControl
             ToastManager.Show("无法保存壁纸", saveResult.Message, ToastType.Error);
             return;
         }
+
+        TutorialEventHub.Publish(TutorialEvents.DynamicAddedToWallpaper, new Dictionary<string, string>
+        {
+            ["SourceId"] = source.Id,
+            ["WallpaperName"] = integration.Wallpaper.Name,
+            ["ElementId"] = integration.Element!.Id.ToString("N")
+        });
 
         ToastManager.Show("已添加到桌面", $"“{source.Name}”已绑定到当前壁纸。", ToastType.Success);
         var editor = new WallpaperEditorWindow(integration.Wallpaper)

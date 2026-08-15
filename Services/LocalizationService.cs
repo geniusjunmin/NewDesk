@@ -14,7 +14,7 @@ using System.Windows.Threading;
 
 namespace NewDesk.Services;
 
-public sealed record SupportedLanguage(string CultureName, string NativeName);
+public sealed record SupportedLanguage(string CultureName, string NativeName, string FlowDirection = "LTR");
 
 public static class LocalizationService
 {
@@ -24,12 +24,7 @@ public static class LocalizationService
         typeof(LocalizationService),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
 
-    private static readonly SupportedLanguage[] Languages =
-    [
-        new("zh-CN", "简体中文"), new("zh-TW", "繁體中文"), new("en-US", "English"),
-        new("ja-JP", "日本語"), new("ko-KR", "한국어"), new("fr-FR", "Français"),
-        new("de-DE", "Deutsch"), new("es-ES", "Español")
-    ];
+    private static readonly IReadOnlyList<SupportedLanguage> Languages = LoadLanguages();
 
     private static readonly ConditionalWeakTable<DependencyObject, ElementState> ElementStates = new();
     private static readonly HashSet<string> UserDataBindingNames = new(StringComparer.OrdinalIgnoreCase)
@@ -109,6 +104,35 @@ public static class LocalizationService
         string neutral = cultureName.Split('-', '_')[0];
         return Languages.FirstOrDefault(language => language.CultureName.StartsWith(neutral + "-", StringComparison.OrdinalIgnoreCase))?.CultureName
                ?? "zh-CN";
+    }
+
+    private static IReadOnlyList<SupportedLanguage> LoadLanguages()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Resources", "Localization", "languages.json");
+        try
+        {
+            if (File.Exists(path))
+            {
+                var manifests = JsonSerializer.Deserialize<List<LanguageManifest>>(File.ReadAllText(path), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (manifests is { Count: > 0 })
+                    return manifests.Where(item => !string.IsNullOrWhiteSpace(item.Culture) && !string.IsNullOrWhiteSpace(item.NativeName))
+                        .Select(item => new SupportedLanguage(item.Culture, item.NativeName, item.FlowDirection ?? "LTR")).ToList();
+            }
+        }
+        catch (Exception ex) { AppDataPath.LogError("LocalizationService.LoadLanguages", ex); }
+        return
+        [
+            new("zh-CN", "简体中文"), new("zh-TW", "繁體中文"), new("en-US", "English"),
+            new("ja-JP", "日本語"), new("ko-KR", "한국어"), new("fr-FR", "Français"),
+            new("de-DE", "Deutsch"), new("es-ES", "Español")
+        ];
+    }
+
+    private sealed class LanguageManifest
+    {
+        public string Culture { get; set; } = string.Empty;
+        public string NativeName { get; set; } = string.Empty;
+        public string? FlowDirection { get; set; }
     }
 
     private static void ApplyLanguage(string cultureName, bool notify)
