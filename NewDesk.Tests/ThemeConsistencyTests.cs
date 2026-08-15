@@ -157,6 +157,19 @@ public sealed class ThemeConsistencyTests
     }
 
     [Fact]
+    public void HelpPage_DoesNotExposeRepositoryOrIssueFeedbackActions()
+    {
+        string root = FindProjectRoot();
+        string view = File.ReadAllText(Path.Combine(root, "Views", "HelpView.xaml"));
+        string code = File.ReadAllText(Path.Combine(root, "Views", "HelpView.xaml.cs"));
+
+        Assert.DoesNotContain("GitHubButton", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("FeedbackButton", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("github.com/geniusjunmin/NewDesk", code, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("FeedbackButton_Click", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LegacyDialogs_DoNotForceTheOldLightOnlyPalette()
     {
         string root = FindProjectRoot();

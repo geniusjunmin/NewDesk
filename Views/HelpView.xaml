@@ -8,7 +8,7 @@
             <Grid Margin="0,0,0,20">
                 <StackPanel>
                     <TextBlock Text="? 帮助与关于" Style="{StaticResource Header1TextStyle}"/>
-                    <TextBlock Text="关于 NewDesk、快捷键指南与开发者反馈" Style="{StaticResource SubHeaderTextStyle}" Margin="0,4,0,0"/>
+                    <TextBlock Text="关于 NewDesk、快捷键指南与教程中心" Style="{StaticResource SubHeaderTextStyle}" Margin="0,4,0,0"/>
                 </StackPanel>
             </Grid>
 
@@ -42,8 +42,6 @@
                     <TextBlock Text="NewDesk 是一款轻量、现代的 Windows 桌面效率助手，集成了安全密码管理、重要日期提醒、动态桌面壁纸轮播与 API 信息挂件等核心功能。" Style="{StaticResource BodyTextStyle}" TextWrapping="Wrap" Margin="0,0,0,16"/>
                     <WrapPanel>
                         <Button x:Name="OpenDataFolderButton" Content="📁 打开数据目录" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="OpenDataFolderButton_Click"/>
-                        <Button x:Name="GitHubButton" Content="🌐 访问 GitHub 仓库" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="GitHubButton_Click"/>
-                        <Button x:Name="FeedbackButton" Content="💬 提交问题反馈" Style="{StaticResource SecondaryButton}" Margin="0,0,8,8" Click="FeedbackButton_Click"/>
                     </WrapPanel>
                 </StackPanel>
             </Border>

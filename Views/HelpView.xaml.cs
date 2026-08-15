@@ -55,35 +55,4 @@ public partial class HelpView : UserControl
         }
     }
 
-    private void GitHubButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "https://github.com/geniusjunmin/NewDesk",
-                UseShellExecute = true
-            });
-        }
-        catch
-        {
-            // Ignore
-        }
-    }
-
-    private void FeedbackButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = "https://github.com/geniusjunmin/NewDesk/issues",
-                UseShellExecute = true
-            });
-        }
-        catch
-        {
-            // Ignore
-        }
-    }
 }
