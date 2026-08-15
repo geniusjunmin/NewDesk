@@ -53,6 +53,76 @@ public sealed class DynamicDataPhase7CoreTests
     }
 
     [Fact]
+    public void Presentation_ApplyToSynchronizesWallpaperCacheWithPrefixAndSuffix()
+    {
+        var source = new DynamicDataSource
+        {
+            Id = "bitcoin",
+            LastCachedValue = "46,546.25GBP",
+            LastCachedTime = DateTime.Now
+        };
+        DynamicValuePresentationResult presentation = DynamicValuePresentationService.Build(
+            source.LastCachedValue,
+            new DynamicValuePresentation
+            {
+                Kind = DynamicValuePresentationKind.Number,
+                DecimalPlaces = 2,
+                Prefix = "比特币：",
+                Suffix = " GBP"
+            });
+
+        DynamicValuePresentationService.ApplyTo(source, presentation);
+        string rendered = WallpaperTextRenderer.GetRenderText(
+            new TextElementState
+            {
+                Text = "{比特币}",
+                DynamicType = "DataSource",
+                DataSourceId = source.Id
+            },
+            [source]);
+
+        Assert.Equal("比特币：46546.25 GBP", presentation.Preview);
+        Assert.Equal(presentation.Preview, source.LastCachedValue);
+        Assert.Equal(presentation.Preview, rendered);
+    }
+
+    [Fact]
+    public void RefreshCachedPreview_ReappliesPreservedPresentationAfterBrowserReselection()
+    {
+        var source = new DynamicDataSource
+        {
+            TransformMode = DynamicDataTransformMode.Script,
+            TransformScript = "{\"version\":1,\"steps\":[{\"op\":\"replace\",\"old\":\",\",\"new\":\"\"}]}",
+            FormatPrefix = "价格：",
+            FormatSuffix = " 元"
+        };
+
+        DynamicValuePresentationService.RefreshCachedPreview(source, "1,234");
+
+        Assert.Equal("价格：1234 元", source.LastCachedValue);
+    }
+
+    [Fact]
+    public void EnsureCachedPreviewHasAffixes_RepairsLegacyRawCacheOnlyOnce()
+    {
+        var source = new DynamicDataSource
+        {
+            LastCachedValue = "1,234",
+            TransformMode = DynamicDataTransformMode.Script,
+            TransformScript = "{\"version\":1,\"steps\":[{\"op\":\"replace\",\"old\":\",\",\"new\":\"\"}]}",
+            FormatPrefix = "价格：",
+            FormatSuffix = " 元"
+        };
+
+        bool repaired = DynamicValuePresentationService.EnsureCachedPreviewHasAffixes(source);
+        bool repairedAgain = DynamicValuePresentationService.EnsureCachedPreviewHasAffixes(source);
+
+        Assert.True(repaired);
+        Assert.False(repairedAgain);
+        Assert.Equal("价格：1234 元", source.LastCachedValue);
+    }
+
+    [Fact]
     public void SourceFactory_UsesNearbyLabelAndVerifiedRecipe()
     {
         var selection = new WebElementSelection

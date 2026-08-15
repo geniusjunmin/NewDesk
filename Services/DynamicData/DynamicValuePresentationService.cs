@@ -63,6 +63,37 @@ public static class DynamicValuePresentationService
         source.TransformScript = result.TransformScript;
         source.FormatPrefix = result.Prefix;
         source.FormatSuffix = result.Suffix;
+        // The cache stores the final display value consumed by wallpaper rendering.
+        // Keep it synchronized with the preview so a newly saved browser selection
+        // does not expose the raw candidate value until its first network refresh.
+        source.LastCachedValue = result.Preview;
+    }
+
+    public static void RefreshCachedPreview(DynamicDataSource source, string rawValue)
+    {
+        DynamicValueTransformResult transformed = DynamicValueTransformService.Apply(
+            rawValue,
+            source.TransformMode,
+            source.TransformScript);
+        string value = transformed.IsSuccess ? transformed.Value : rawValue;
+        source.LastCachedValue = (source.FormatPrefix ?? string.Empty) +
+                                 value +
+                                 (source.FormatSuffix ?? string.Empty);
+    }
+
+    public static bool EnsureCachedPreviewHasAffixes(DynamicDataSource source)
+    {
+        if (string.IsNullOrEmpty(source.LastCachedValue)) return false;
+        string prefix = source.FormatPrefix ?? string.Empty;
+        string suffix = source.FormatSuffix ?? string.Empty;
+        if (prefix.Length == 0 && suffix.Length == 0) return false;
+
+        bool hasPrefix = prefix.Length == 0 || source.LastCachedValue.StartsWith(prefix, StringComparison.Ordinal);
+        bool hasSuffix = suffix.Length == 0 || source.LastCachedValue.EndsWith(suffix, StringComparison.Ordinal);
+        if (hasPrefix && hasSuffix) return false;
+
+        RefreshCachedPreview(source, source.LastCachedValue);
+        return true;
     }
 
     private static string NumberFormat(int decimalPlaces) =>

@@ -76,6 +76,7 @@ public static class DynamicDataService
             {
                 string json = File.ReadAllText(path);
                 _sources = JsonSerializer.Deserialize<List<DynamicDataSource>>(json) ?? GetDefaultPresets();
+                bool requiresSave = false;
                 // Generated-text sources from older releases are intentionally ignored.
                 // Numeric checks preserve compatibility without retaining the removed
                 // enum members or network implementation.
@@ -83,8 +84,11 @@ public static class DynamicDataService
                         (int)source.Type == 1 ||
                         source.Recipe != null && (int)source.Recipe.AcquisitionKind == 3) > 0)
                 {
-                    SaveSources(_sources);
+                    requiresSave = true;
                 }
+                foreach (DynamicDataSource source in _sources)
+                    requiresSave |= DynamicValuePresentationService.EnsureCachedPreviewHasAffixes(source);
+                if (requiresSave) SaveSources(_sources);
             }
             else
             {
@@ -141,6 +145,7 @@ public static class DynamicDataService
         {
             foreach (var src in sources)
             {
+                DynamicValuePresentationService.EnsureCachedPreviewHasAffixes(src);
                 var keysToMove = src.Headers.Keys.Where(k => SensitiveHeaders.Contains(k)).ToList();
                 foreach (var k in keysToMove)
                 {

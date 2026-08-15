@@ -197,6 +197,7 @@ public partial class DynamicDataReviewDialog : Window
                 source.TransformScript = string.Empty;
                 FormattingFallbackApplied = true;
             }
+            DynamicValuePresentationService.RefreshCachedPreview(source, candidate.DisplayValue);
         }
         else
         {
