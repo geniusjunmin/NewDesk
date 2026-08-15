@@ -35,7 +35,7 @@
                 <Button Grid.Column="2" Content="↻" Style="{StaticResource SecondaryButton}" Width="42" Margin="0,0,8,0" Click="ReloadButton_Click"/>
                 <TextBox x:Name="UrlTextBox" Grid.Column="3" VerticalContentAlignment="Center"
                          tutorial:TutorialTarget.Id="web-picker.url"
-                         Text="https://www.bing.com" Margin="0,0,8,0" KeyDown="UrlTextBox_KeyDown"/>
+                         Text="https://www.google.com" Margin="0,0,8,0" KeyDown="UrlTextBox_KeyDown"/>
                 <Button Grid.Column="4" Content="打开" Style="{StaticResource SecondaryButton}" Width="72" Margin="0,0,8,0" Click="OpenButton_Click"/>
                 <Button x:Name="StartSelectionButton" Grid.Column="5" Content="🎯 开始选取"
                         tutorial:TutorialTarget.Id="web-picker.start-selection"
